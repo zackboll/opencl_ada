@@ -1,0 +1,9 @@
+# Alire and GPRbuild output, including the separate consumer in tests/
+alire/
+alire.lock
+config/
+obj/
+lib/
+bin/
+*.o
+*.ali

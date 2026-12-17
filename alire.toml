@@ -1,0 +1,15 @@
+name = "opencl_ada"
+description = "Ada 2022 bindings for the OpenCL host API"
+version = "0.1.0-dev"
+authors = ["Zack Boll"]
+maintainers = ["Zack Boll <4860920+zackboll@users.noreply.github.com>"]
+maintainers-logins = ["zackboll"]
+licenses = "Apache-2.0"
+website = "https://github.com/zackboll/opencl_ada"
+tags = ["opencl", "ada", "bindings", "compute", "gpu"]
+project-files = ["opencl_ada.gpr"]
+
+[[actions]]
+type = "test"
+directory = "tests"
+command = ["alr", "-n", "run"]

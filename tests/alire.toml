@@ -1,0 +1,11 @@
+name = "opencl_ada_tests"
+description = "ABI checks and live platform discovery for opencl_ada"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_smoke"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = ".." }
