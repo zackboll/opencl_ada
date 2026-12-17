@@ -31,7 +31,13 @@ jobs:
       - name: Check the C ABI and discover a real CPU device
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
-        run: alr -n test
+        run: |
+          status=0
+          alr -n test || status=$?
+          if test -f alire/alr_test_local.log; then
+            cat alire/alr_test_local.log
+          fi
+          exit "$status"
       - name: Verify the loader's no-platform error path
         run: |
           empty=$(mktemp -d)
