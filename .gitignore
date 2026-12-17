@@ -7,3 +7,6 @@ lib/
 bin/
 *.o
 *.ali
+
+# Python generator bytecode
+__pycache__/

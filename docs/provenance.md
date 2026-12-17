@@ -4,33 +4,39 @@
 build files were written for this project. No source, tests, examples or
 documentation were imported from another Ada binding.
 
-## Current declarations
+## Pinned Khronos inputs
 
-The two entry points in [OpenCL.Raw](../src/opencl-raw.ads) were translated
-by hand from the Khronos [OpenCL-Headers v2026.05.29 release](https://github.com/KhronosGroup/OpenCL-Headers/tree/6fe718c31a45fe25151362a72ef041c3a1047cbd).
-The release commit is `6fe718c31a45fe25151362a72ef041c3a1047cbd`.
+The [manifest](../upstream/khronos/manifest.json) records the repository,
+release, immutable commit, repository-relative path and SHA-256 for every
+vendored file. The files are unmodified, including their notices.
 
-| Upstream input | Used here |
-| --- | --- |
-| [CL/cl_platform.h](https://github.com/KhronosGroup/OpenCL-Headers/blob/6fe718c31a45fe25151362a72ef041c3a1047cbd/CL/cl_platform.h) | Fixed-width integer types |
-| [CL/cl.h](https://github.com/KhronosGroup/OpenCL-Headers/blob/6fe718c31a45fe25151362a72ef041c3a1047cbd/CL/cl.h) | Handle types, device mask, status codes, platform and device queries |
-| [CL/cl_ext.h](https://github.com/KhronosGroup/OpenCL-Headers/blob/6fe718c31a45fe25151362a72ef041c3a1047cbd/CL/cl_ext.h) | `CL_PLATFORM_NOT_FOUND_KHR` |
+| Upstream input | Role | File-level license and copyright |
+| --- | --- | --- |
+| OpenCL-Docs [xml/cl.xml](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/xml/cl.xml) | API declarations and availability inventory | Apache-2.0 **with the exceptions in the XML**; copyright 2013–2026 The Khronos Group Inc. |
+| OpenCL-Headers [CL/cl.h](https://github.com/KhronosGroup/OpenCL-Headers/blob/6fe718c31a45fe25151362a72ef041c3a1047cbd/CL/cl.h) | C handles, constants and prototypes | Apache-2.0; copyright (c) 2008–2026 The Khronos Group Inc. |
+| OpenCL-Headers [CL/cl_ext.h](https://github.com/KhronosGroup/OpenCL-Headers/blob/6fe718c31a45fe25151362a72ef041c3a1047cbd/CL/cl_ext.h) | `CL_PLATFORM_NOT_FOUND_KHR` | Apache-2.0; copyright (c) 2008–2026 The Khronos Group Inc. |
+| OpenCL-Headers [CL/cl_platform.h](https://github.com/KhronosGroup/OpenCL-Headers/blob/6fe718c31a45fe25151362a72ef041c3a1047cbd/CL/cl_platform.h) | C scalar declarations and calling conventions | Apache-2.0; copyright (c) 2008–2026 The Khronos Group Inc. |
+| OpenCL-Headers [CL/cl_version.h](https://github.com/KhronosGroup/OpenCL-Headers/blob/6fe718c31a45fe25151362a72ef041c3a1047cbd/CL/cl_version.h) | Transitive include; header version macros | Apache-2.0; copyright (c) 2018–2026 The Khronos Group Inc. |
 
-Copyright (c) 2008-2026 The Khronos Group Inc. The headers are distributed
-under the [Apache License 2.0](../LICENSE). In the Ada translation, function
-names use Ada spelling, opaque handles have separate private types, and
-pointer parameters use anonymous access types. The external names match the
-OpenCL C ABI. No headers, drivers or runtime binaries are bundled.
+Verified directly against upstream: annotated tag `v3.1.2` peels to
+`219be24fc8947c68ee45b4d25b55a92b8f799f29` (OpenCL-Docs; release published
+2026-09-17); `v2026.05.29` peels to `6fe718c31a45fe25151362a72ef041c3a1047cbd`
+(OpenCL-Headers; published 2026-05-29). The headers and XML both identify
+OpenCL 3.1, but the header snapshot predates the registry and is not assumed
+to encode the same API revision. Only the selected bootstrap declarations
+are compared between them. Compare any future additions individually.
 
-The C helper under `tests/` compiles against the **installed** headers.
-The release above records the design input. A local build does not fetch it.
+The OpenCL-Docs [top-level license guidance](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/LICENSE)
+points to file-level terms. The XML preserves the full generated-code
+attribution and combination exceptions in its opening comment. The generated
+Ada retains attribution regardless of the attribution exception. The project
+[LICENSE](../LICENSE) is byte-identical to the pinned
+[OpenCL-Headers LICENSE](https://github.com/KhronosGroup/OpenCL-Headers/blob/6fe718c31a45fe25151362a72ef041c3a1047cbd/LICENSE).
+No proprietary specification prose, driver or runtime binary is bundled.
 
-## Future generation
-
-A candidate source for the generator is the
-[Khronos XML registry at v3.1.2](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/xml/cl.xml).
-The registry is not an input to the current build. Review its file-level
-license and exceptions when adding it. Record the exact input commits,
-file checksums, generator version and regeneration command with the output.
-Keep upstream notices and mark adaptations. Use the official specifications
-for behavior and write examples and explanatory prose independently.
+The [generated binding](../src/opencl-raw.ads) is an Apache-2.0 adaptation.
+The generator, policies, tests and original documentation are independently
+developed under Apache-2.0. No other Ada binding was used. Ordinary builds
+compile the committed Ada; the generator reads the local registry, while the
+ABI test compiles against the pinned headers. Neither workflow fetches
+Khronos files. See the [generator guide](generator/README.md) for updates.

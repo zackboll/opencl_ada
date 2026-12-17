@@ -18,6 +18,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify pinned inputs, generator tests and committed artifacts
+        run: |
+          python3 --version
+          python3 tools/generate_bindings.py --verify-inputs
+          PYTHONPATH=tools python3 -m unittest discover -s tools/tests -v
+          python3 tools/generate_bindings.py --check
       - name: Install the OpenCL loader, headers and CPU implementation
         run: |
           sudo apt-get update
@@ -27,7 +33,14 @@ jobs:
           version: '2.1.1'
           cache: false
       - name: Build the static library
-        run: alr -n build
+        run: |
+          uname -m
+          alr --version
+          dpkg-query -W ocl-icd-libopencl1 ocl-icd-opencl-dev pocl-opencl-icd
+          alr -n build
+          alr -n exec -- gnatls --version
+          alr -n exec -- gcc --version
+          alr -n exec -- gprbuild --version
       - name: Check the C ABI and discover a real CPU device
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
@@ -41,4 +54,7 @@ jobs:
       - name: Verify the loader's no-platform error path
         run: |
           empty=$(mktemp -d)
+          trap 'rmdir "$empty"' EXIT
           OCL_ICD_VENDORS="$empty" ./tests/bin/opencl_smoke --expect-no-platform
+      - name: Exercise independent ABI mutation checks
+        run: python3 tools/tests/qualify_abi_mutations.py
