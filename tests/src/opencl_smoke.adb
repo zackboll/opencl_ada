@@ -9,11 +9,12 @@ with System;
 procedure OpenCL_Smoke is
    package CL renames OpenCL.Raw;
    package C renames Interfaces.C;
-   use type C.int, CL.Int, CL.UInt, CL.Platform_ID, CL.Device_ID;
+   use type C.int, C.size_t;
+   use type CL.Int, CL.UInt, CL.Platform_ID, CL.Device_ID;
 
    function ABI_Matches
-     (Int_Bytes, UInt_Bytes, Mask_Bytes : C.size_t;
-      Platform_Bytes, Device_Bytes     : C.size_t;
+     (Int_Bytes, UInt_Bytes, Mask_Bytes  : C.size_t;
+      Platform_Bytes, Device_Bytes      : C.size_t;
       Success, No_Devices, No_Platforms : CL.Int;
       All_Devices                       : CL.Device_Type) return C.int
      with Import, Convention => C, External_Name => "opencl_abi_matches";
