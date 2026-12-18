@@ -28,8 +28,18 @@ jobs:
           PYTHONPATH=tools python3 -m unittest discover -s tools/tests -v
           python3 tools/generate_bindings.py --check
   linux:
-    name: Ada 2022 / PoCL
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            name: Ada 2022 / PoCL
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            name: Ada 2022 / PoCL (AArch64)
+            arch: aarch64
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,8 +60,11 @@ jobs:
           version: '2.1.1'
           cache: false
       - name: Build the static library
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
         run: |
           uname -m
+          test "$(uname -m)" = "$EXPECTED_ARCH"
           alr --version
           dpkg-query -W ocl-icd-libopencl1 ocl-icd-opencl-dev pocl-opencl-icd
           alr -n build
@@ -68,6 +81,10 @@ jobs:
             cat alire/alr_test_local.log
           fi
           exit "$status"
+      - name: Build the Ada-only library and run the independent Alire consumer
+        env:
+          OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
+        run: sh tools/tests/qualify_consumer.sh
       - name: Verify the loader's no-platform error path
         run: |
           empty=$(mktemp -d)
@@ -75,3 +92,13 @@ jobs:
           OCL_ICD_VENDORS="$empty" ./tests/bin/opencl_smoke --expect-no-platform
       - name: Exercise independent ABI mutation checks
         run: python3 tools/tests/qualify_abi_mutations.py
+      - name: Check integrated patch whitespace
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ]; then
+            git fetch --no-tags --depth=1 origin "$BASE"
+            git diff --check "$BASE" HEAD
+          else
+            git diff-tree --root --check -r HEAD
+          fi

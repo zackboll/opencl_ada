@@ -23,8 +23,8 @@ Verified directly against upstream: annotated tag `v3.1.2` peels to
 2026-09-17); `v2026.05.29` peels to `6fe718c31a45fe25151362a72ef041c3a1047cbd`
 (OpenCL-Headers; published 2026-05-29). The headers and XML both identify
 OpenCL 3.1, but the header snapshot predates the registry and is not assumed
-to encode the same API revision. Only the selected bootstrap declarations
-are compared between them. Compare any future additions individually.
+to encode the same API revision. The [OPENCL-003 reconciliation](qualification/opencl-003.md#registryheader-reconciliation)
+compares the selected discovery declarations. Compare future additions individually.
 
 The OpenCL-Docs [top-level license guidance](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/LICENSE)
 points to file-level terms. The XML preserves the full generated-code
@@ -40,3 +40,13 @@ developed under Apache-2.0. No other Ada binding was used. Ordinary builds
 compile the committed Ada; the generator reads the local registry, while the
 ABI test compiles against the pinned headers. Neither workflow fetches
 Khronos files. See the [generator guide](generator/README.md) for updates.
+
+The caller guidance and runtime test semantics are based on the pinned
+OpenCL-Docs [OpenCL Platform Layer](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_platform_layer.asciidoc)
+(copyright 2017–2026 The Khronos Group Inc., CC-BY-4.0). No source or
+specification prose from that file is bundled. Ada interoperability follows
+the language-defined `Interfaces`/`Interfaces.C` packages (Ada 2022 Reference
+Manual, [Annex B](https://www.ada-auth.org/standards/22rm/html/RM-B.html))
+and GNAT's target layouts, tested directly by the C oracle. No new generator
+or consumer dependencies were introduced. PoCL (MIT) and ocl-icd (BSD-2-Clause)
+remain external runtime qualification tools; no binaries are bundled.

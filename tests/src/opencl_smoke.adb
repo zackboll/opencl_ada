@@ -2,6 +2,8 @@
 
 with Ada.Command_Line;
 with Ada.Text_IO;
+with Device_Information;
+with Info_ABI;
 with Interfaces.C;
 with OpenCL.Raw;
 with System;
@@ -88,6 +90,8 @@ begin
    Ada.Text_IO.Put_Line ("PASS: OpenCL type sizes, alignments, signedness, handles and constants");
    Check_Imports;
    Ada.Text_IO.Put_Line ("PASS: imported OpenCL call ABI and public formal names");
+   Info_ABI;
+   Ada.Text_IO.Put_Line ("PASS: information-query layouts, ranges, constants and call ABI");
 
    Status := CL.Get_Platform_IDs
      (Num_Entries => 0, Platforms => null, Num_Platforms => Count'Access);
@@ -115,22 +119,32 @@ begin
 
       for Platform of Platforms loop
          Check (Platform /= CL.Null_Platform, "null platform ID");
+          Device_Information.Check_Platform (Platform);
          declare
-            Device : aliased CL.Device_ID := CL.Null_Device;
             Total  : aliased CL.UInt := 0;
          begin
             Status := CL.Get_Device_IDs
-              (Platform, CL.Device_Type_All, 1, Device'Access, Total'Access);
+               (Platform, CL.Device_Type_All, 0, null, Total'Access);
             if Status /= CL.Device_Not_Found then
-               Check (Status = CL.Success, "clGetDeviceIDs:" & Status'Image);
-               Check (Total > 0 and then Device /= CL.Null_Device,
-                      "expected a device count and a non-null device ID");
+                Check (Status = CL.Success and then Total > 0, "clGetDeviceIDs (count):" & Status'Image);
                Ada.Text_IO.Put_Line ("Devices on platform:" & Total'Image);
-               Found := True;
+                declare
+                   Devices : array (1 .. Total) of aliased CL.Device_ID := [others => CL.Null_Device];
+                   Written : aliased CL.UInt := 0;
+                begin
+                   Status := CL.Get_Device_IDs
+                     (Platform, CL.Device_Type_All, Total, Devices (1)'Access, Written'Access);
+                   Check (Status = CL.Success and then Written = Total, "clGetDeviceIDs (list):" & Status'Image);
+                   for Device of Devices loop
+                      Check (Device /= CL.Null_Device, "null device ID");
+                      Device_Information.Check_Device (Device);
+                      Found := True;
+                   end loop;
+                end;
             end if;
          end;
       end loop;
       Check (Found, "no devices on any OpenCL platform");
    end;
-   Ada.Text_IO.Put_Line ("PASS: live OpenCL platform and device discovery");
+   Ada.Text_IO.Put_Line ("PASS: live OpenCL discovery, information queries and invalid arguments");
 end OpenCL_Smoke;

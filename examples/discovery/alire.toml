@@ -1,0 +1,11 @@
+name = "opencl_discovery"
+description = "Standalone example using the raw OpenCL discovery calls"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_discovery"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

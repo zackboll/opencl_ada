@@ -36,38 +36,74 @@ def main():
         ("constant", [(":= -1001;", ":= -1002;")], None, r"Ada types or constants disagree"),
         ("handle size", [("Device_ID is new System.Address;", "Device_ID is new Interfaces.Unsigned_32;"),
                          ("Device_ID (System.Null_Address)", "0")], None, r"Ada types or constants disagree"),
+        ("size_t width", [("subtype Size_T is Interfaces.C.size_t;",
+                           "subtype Size_T is Interfaces.Unsigned_32;")], None, r"size_t layout/range"),
+        ("cl_bool width", [("type Bool is new Interfaces.Unsigned_32;",
+                            "type Bool is new Interfaces.Unsigned_8;")], None, r"cl_bool layout/range"),
+        ("cl_ulong signedness", [("type ULong is new Interfaces.Unsigned_64;",
+                                  "type ULong is new Interfaces.Integer_64;")], None, r"cl_ulong layout/range"),
+        ("size output pointer indirection", [("subtype Size_T is Interfaces.C.size_t;",
+                                              "subtype Size_T is Interfaces.C.size_t;\n"
+                                              "   type Size_Pointer is access all Size_T with Convention => C;"),
+                                             ("Param_Value_Size_Ret : access Size_T) return Int\n"
+                                              '     with Import, Convention => C, External_Name => "clGetPlatformInfo";',
+                                              "Param_Value_Size_Ret : access Size_Pointer) return Int\n"
+                                              '     with Import, Convention => C, External_Name => "clGetPlatformInfo";')],
+         r"expected an access type.*Size_Pointer|expected type .*Size_Pointer", None),
+        ("platform selector identity", [("Param_Name           : Platform_Info;",
+                                         "Param_Name           : Device_Info;")],
+         r'expected type "Device_Info"', None),
+        ("device selector identity", [("Param_Name           : Device_Info;",
+                                       "Param_Name           : UInt;")], r'expected type "UInt"', None),
+        ("platform info parameter order", [("Param_Name           : Platform_Info;\n"
+                                             "      Param_Value_Size     : Size_T;",
+                                             "Param_Value_Size     : Size_T;\n"
+                                             "      Param_Name           : Platform_Info;")],
+         None, r"clGetPlatformInfo import disagrees with the C signature"),
+        ("device info parameter order", [("Param_Name           : Device_Info;\n"
+                                           "      Param_Value_Size     : Size_T;",
+                                           "Param_Value_Size     : Size_T;\n"
+                                           "      Param_Name           : Device_Info;")],
+         None, r"clGetDeviceInfo import disagrees with the C signature"),
+        ("platform info symbol", [('"clGetPlatformInfo"', '"clGetRenamedPlatformInfo"')],
+         r"undefined reference.*clGetRenamedPlatformInfo", None),
+        ("device info symbol", [('"clGetDeviceInfo"', '"clGetRenamedDeviceInfo"')],
+         r"undefined reference.*clGetRenamedDeviceInfo", None),
     )
+    # Each mutation starts with the input sources, not build products or the
+    # artifacts/diagnostics left behind by another mutation.
     with TemporaryDirectory(prefix="opencl-abi-mutations-") as directory:
-        root = Path(directory)
+        template = Path(directory) / "pristine"
+        template.mkdir()
         for filename in ("alire.toml", "opencl_ada.gpr"):
-            shutil.copy2(ROOT / filename, root)
-        shutil.copytree(ROOT / "src", root / "src")
-        shutil.copytree(ROOT / "upstream/khronos/headers", root / "upstream/khronos/headers")
-        shutil.copytree(ROOT / "tests/src", root / "tests/src")
+            shutil.copy2(ROOT / filename, template)
+        shutil.copytree(ROOT / "src", template / "src")
+        shutil.copytree(ROOT / "upstream/khronos/headers", template / "upstream/khronos/headers")
+        shutil.copytree(ROOT / "tests/src", template / "tests/src")
         for filename in ("alire.toml", "opencl_ada_tests.gpr"):
-            shutil.copy2(ROOT / "tests" / filename, root / "tests")
-        spec = root / "src/opencl-raw.ads"
-        pristine = spec.read_text()
-        vendors = root / "empty"
-        vendors.mkdir()
-        build = ["alr", "-n", "build", "--", "-f"]
-        smoke = ["env", f"OCL_ICD_VENDORS={vendors}", "tests/bin/opencl_smoke", "--expect-no-platform"]
-        run(build, root / "tests")
-        run(smoke, root)
-        for label, changes, build_failure, smoke_failure in mutations:
-            modified = pristine
+            shutil.copy2(ROOT / "tests" / filename, template / "tests")
+        for index, (label, changes, build_failure, smoke_failure) in enumerate(
+                (("unmodified control", (), None, None), *mutations)):
+            root = Path(directory) / f"case-{index}"
+            shutil.copytree(template, root)
+            spec = root / "src/opencl-raw.ads"
+            modified = spec.read_text()
             for old, new in changes:
                 if modified.count(old) != 1:
                     raise RuntimeError(f"{label}: mutation anchor missing or ambiguous")
                 modified = modified.replace(old, new)
             spec.write_text(modified)
+            vendors = root / "empty"
+            vendors.mkdir()
+            build = ["alr", "-n", "build", "--", "-f"]
+            smoke = ["env", f"OCL_ICD_VENDORS={vendors}", "tests/bin/opencl_smoke", "--expect-no-platform"]
             run(build, root / "tests", build_failure)
-            if smoke_failure:
+            if build_failure is None:
                 run(smoke, root, smoke_failure)
-            print(f"PASS: {label} rejected by {'compiler/linker' if build_failure else 'ABI probe'}", flush=True)
-        spec.write_text(pristine)
-        run(build, root / "tests")
-        run(smoke, root)
+            outcome = ("rejected by compiler/linker" if build_failure else
+                       "rejected by ABI probe" if smoke_failure else "passed")
+            print(f"PASS: {label} {outcome}", flush=True)
+            shutil.rmtree(root)
 
 
 if __name__ == "__main__":

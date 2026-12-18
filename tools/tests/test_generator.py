@@ -4,10 +4,11 @@ from dataclasses import replace
 from pathlib import Path
 import re
 import unittest
+from unittest.mock import patch
 
 from generate_bindings import artifacts
-from generator import commands, policy, provenance, registry
-from generator.ada_types import Scalar, resolve
+from generator import commands, emit, policy, provenance, registry
+from generator.ada_types import NativeInteger, Scalar, resolve
 from generator.constants import evaluate, literal
 from generator.dependencies import order
 from generator.model import Constant, RegistryError, Unsupported
@@ -317,6 +318,101 @@ class PinnedRegistryTests(unittest.TestCase):
 
     def test_deterministic_emission(self):
         self.assertEqual(artifacts(self.pins, self.data), artifacts(self.pins, self.data))
+
+    def test_opencl_fixed_width_integers_and_typedef_chains(self):
+        for name, bits, signed, alignment in (
+            ("cl_char", 8, True, None), ("cl_uchar", 8, False, None),
+            ("cl_short", 16, True, 2), ("cl_ushort", 16, False, 2),
+            ("cl_int", 32, True, 4), ("cl_uint", 32, False, 4),
+            ("cl_long", 64, True, 8), ("cl_ulong", 64, False, 8),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(resolve(self.api, name)[0], Scalar(bits, signed, alignment))
+        for name in ("cl_bool", "cl_platform_info", "cl_device_info"):
+            self.assertEqual(resolve(self.api, name), (Scalar(32, False, 4), ("uint32_t", "cl_uint", name)))
+        self.assertEqual(resolve(self.api, "cl_bitfield"),
+                         (Scalar(64, False, 8), ("uint64_t", "cl_ulong", "cl_bitfield")))
+
+    def test_native_size_and_writable_pointers(self):
+        self.assertEqual(resolve(self.api, "size_t"), (NativeInteger("Interfaces.C.size_t"), ("size_t",)))
+        ada, _, _ = emit.raw(self.api, self.pins)
+        self.assertIn("subtype Size_T is Interfaces.C.size_t;", ada)
+        for symbol, handle, selector in (("clGetPlatformInfo", "cl_platform_id", "cl_platform_info"),
+                                         ("clGetDeviceInfo", "cl_device_id", "cl_device_info")):
+            with self.subTest(symbol=symbol):
+                cmd = self.api.commands[symbol]
+                self.assertEqual(commands.dependencies(self.api, cmd),
+                                 ("cl_int", handle, selector, "size_t", "size_t"))
+                _, params = commands.lower(self.api, cmd)
+                self.assertEqual([p.render(policy.TYPES) for p in params[-3:]],
+                                 ["Size_T", "System.Address", "access Size_T"])
+
+    def test_native_typedef_and_unsupported_alignment(self):
+        new_alias = b'<type category="define">typedef <type>size_t</type> <name>native_size</name>%s;</type>'
+        base = self.data.replace(b"</types>", new_alias + b"</types>", 1)
+        api = registry.parse(base.replace(b"%s", b""), external_types=policy.EXTERNAL_TYPES)
+        self.assertEqual(resolve(api, "native_size"),
+                         (NativeInteger("Interfaces.C.size_t"), ("size_t", "native_size")))
+        api = registry.parse(base.replace(b"%s", b" __attribute__((aligned(32)))"),
+                             external_types=policy.EXTERNAL_TYPES)
+        with self.assertRaisesRegex(Unsupported, "native integer alignment"):
+            resolve(api, "native_size")
+        for name, alignment in (("cl_char", 2), ("cl_uchar", 2), ("cl_ulong", 4)):
+            types = {**self.api.types, name: replace(self.api.types[name], alignment=alignment)}
+            with self.subTest(name=name), self.assertRaisesRegex(Unsupported, "non-natural alignment"):
+                resolve(replace(self.api, types=types), name)
+
+    def test_native_declarations_fail_closed(self):
+        for name in (b"size_t", b"void"):
+            with self.subTest(name=name):
+                old = b'<type category="basetype" requires="CL/cl_platform.h" name="' + name + b'"/>'
+                self.assertEqual(self.data.count(old), 1)
+                self.assert_semantic_rejection(self.data.replace(old, old[:-2] + b">untrusted</type>"),
+                                               "basetype must not contain a declaration body")
+                self.assert_semantic_rejection(self.data.replace(old, b""), "unknown dependency")
+
+    def test_info_pointer_forms_still_unsupported(self):
+        cmd = self.api.commands["clGetPlatformInfo"]
+        slot = cmd.parameters[-2]
+        for kwargs, diagnostic in (({"const": True}, "const-qualified"), ({"pointers": 2}, "pointer-to-pointer"),
+                                   ({"array": ""}, "array declarator"), ({"kind": "unclassified"}, "unclassified")):
+            parameters = (*cmd.parameters[:-2], replace(slot, type=replace(slot.type, **kwargs)), cmd.parameters[-1])
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(Unsupported, diagnostic):
+                commands.dependencies(self.api, replace(cmd, parameters=parameters))
+        with self.assertRaisesRegex(Unsupported, "pointer result"):
+            commands.dependencies(self.api, replace(cmd, result=slot.type))
+        with self.assertRaisesRegex(RegistryError, "missing command return type"):
+            commands.dependencies(self.api, replace(cmd, result=None))
+
+    def test_discovery_selection_dependencies_and_collisions(self):
+        for missing, diagnostic in (("size_t", "select Ada mappings for size_t"),
+                                    ("cl_bool", "CL_FALSE: select Ada mapping for cl_bool")):
+            with self.subTest(missing=missing), patch.object(policy, "TYPES", {
+                    name: ada for name, ada in policy.TYPES.items() if name != missing}):
+                with self.assertRaisesRegex(RegistryError, diagnostic):
+                    emit.raw(self.api, self.pins)
+        with patch.dict(policy.TYPES, {"cl_device_info": "platform_info"}):
+            with self.assertRaisesRegex(RegistryError, "Ada identifier collision"):
+                emit.raw(self.api, self.pins)
+
+    def test_selected_constants_outside_abi_range_or_grammar(self):
+        for name, expression, error, message in (
+            ("CL_TRUE", "0x100000000", RegistryError, "unsigned 32-bit"),
+            ("CL_DEVICE_NAME", "-1", RegistryError, "unsigned 32-bit"),
+            ("CL_INVALID_DEVICE", "0x80000000", RegistryError, "signed 32-bit"),
+            ("CL_PLATFORM_NAME", "1 << 2", Unsupported, "not a supported integer literal"),
+        ):
+            constants = {**self.api.constants, name: replace(self.api.constants[name], expression=expression)}
+            with self.subTest(name=name), self.assertRaisesRegex(error, message):
+                emit.raw(replace(self.api, constants=constants), self.pins)
+
+    def test_discovery_version_membership(self):
+        for symbol in ("clGetPlatformInfo", "clGetDeviceInfo"):
+            self.assertEqual([m.owner for m in self.api.memberships["command", symbol]], ["CL_VERSION_1_0"])
+        for symbol, owner in (("CL_DEVICE_TYPE_CUSTOM", "CL_VERSION_1_2"),
+                              ("CL_PLATFORM_NOT_FOUND_KHR", "cl_khr_icd"),
+                              ("CL_DEVICE_MAX_WORK_ITEM_SIZES", "CL_VERSION_1_0")):
+            self.assertEqual([m.owner for m in self.api.memberships["enum", symbol]], [owner])
 
     def test_pinned_registry_basetype_with_contradictory_body(self):
         old = b'<type category="basetype" requires="CL/cl_platform.h" name="int32_t"/>'

@@ -5,7 +5,7 @@ from collections import Counter
 from dataclasses import asdict
 import json
 
-from . import commands, policy
+from . import commands, policy, target
 from .ada_types import resolve
 from .constants import evaluate
 from .model import Unsupported
@@ -28,15 +28,15 @@ def status(kind, name, item, registry, emitted, dependencies):
             commands.dependencies(registry, item)
     except Unsupported as exc:
         return "unsupported", str(exc)
-    return "deferred", "outside the bootstrap declaration selection"
+    return "deferred", "outside the discovery declaration selection"
 
 
 def reports(registry, pins, emitted, dependencies):
     versions = sorted(registry.versions, key=lambda key: tuple(map(int, registry.versions[key].split("."))))
     report = {
-        "schema_version": 1,
+        "schema_version": 2,
         "inputs": pins,
-        "target": policy.ABI_PROFILE,
+        "target": target.PROFILE,
         "scope": "declaration inventory only; not runtime or device-feature coverage",
         "extensions": registry.extensions,
         "external_type_requirements": [
@@ -46,6 +46,8 @@ def reports(registry, pins, emitted, dependencies):
         "symbols": {},
         "core_versions": [],
         "totals": {},
+        "synthesized": [{"ada": f"OpenCL.Raw.{ada}", "kind": "null handle", "for": name}
+                        for name, ada in sorted(policy.NULL_HANDLES.items())],
     }
     version_rows = {key: {} for key in versions}
     for kind, section, table in (("command", "commands", registry.commands), ("type", "types", registry.types),
@@ -104,10 +106,13 @@ def markdown(report):
         lines.append(f"| {kind.title()} | {row['registered']} | {row['generated']} | "
                      f"{row['deferred']} | {row['unsupported']} |")
     lines += ["", f"Extensions inventoried: {len(report['extensions'])}.",
-              "Registry type counts include external include and C base-type definitions. The two",
-              "Ada null-handle constants are synthesized helpers, not registry constants.", "",
+              "Registry type counts include external include and C base-type definitions.",
+              "`void *` uses `System.Address`; there is no separate Ada declaration for `void`.",
+              "Synthesized helpers (not registry constants): " +
+              ", ".join(f"`{row['ada']}`" for row in report["synthesized"]) + ".", "",
               "## Generated commands", ""]
     for name, row in report["symbols"]["commands"].items():
         if row["ada"]:
-            lines.append(f"- `{name}` → `{row['ada']}`")
+            membership = ", ".join(m["owner"] for m in row["membership"] if m["action"] == "require")
+            lines.append(f"- `{name}` → `{row['ada']}` ({membership})")
     return "\n".join(lines) + "\n"

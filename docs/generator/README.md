@@ -34,12 +34,14 @@ an isolated copy and verify drift and input-integrity diagnostics.
    guessing. Extension conditions, core removals and aliases are inventoried,
    not interpreted as loader dispatch or proof of availability.
 3. `ada_types.py` resolves typedef chains using a dependency walk with cycle
-   checks. `constants.py` recognizes signed decimal, hex, an optional `U`
+   checks and lowers supported declarators (value, typed pointer, or untyped
+   address). `constants.py` recognizes signed decimal, hex, an optional `U`
    suffix, bit positions and explicit aliases, then range-checks selected
    values. It is not a general C evaluator. `commands.py` lowers ordered
    declarators to imports with original symbol names. `policy.py` selects
    symbols, constant types and explicit public spelling overrides; it does
-   not contain the imported parameter lists or constant values.
+   not contain the imported parameter lists or constant values. `target.py`
+   describes the GNAT/Linux ABI policy independently of the registry.
 4. `emit.py` applies selection and emits the Ada package. `coverage.py` accounts
    for actual emitted identities and reports omissions. Selection order is
    fixed in policy; graph traversal follows explicit dependencies; inventory
@@ -88,20 +90,15 @@ the live calls to the loader. Separately run the controlled mutation checks:
 python3 tools/tests/qualify_abi_mutations.py
 ```
 
-Selected integers map from exact-width `intN_t`/`uintN_t` to Ada `Interfaces`
-types. No assumption is made about C `long`. `cl_device_type` resolves
-through `cl_bitfield` and `cl_ulong` to `uint64_t`; intermediate typedefs do
-not need separate Ada declarations. Opaque `struct tag *` handles become
-distinct private derivations of `System.Address`. The two bootstrap null
-constants use `System.Null_Address`. A single writable object pointer becomes
-nullable anonymous `access` to the corresponding Ada type. Nullability here
-is representational; passing `null` is valid only when the C API permits it.
-
-Qualification is for Linux x86-64 with its C ABI, GNAT fixed-width layouts,
-8-bit storage units, natural scalar alignment and address-sized handles.
-Linux AArch64 would need independent layout, call and loader tests. Windows
-requires target policies for `CL_API_CALL`/`CL_CALLBACK`, export conventions
-and loader linking; neither Windows nor other targets are qualified.
+Selected exact-width integers resolve through checked typedef chains and inherit
+the appropriate Ada `Interfaces` layout. The fixed-width typedefs become distinct
+Ada integer types even when C considers them compatible. Native `size_t` lowers
+to `Interfaces.C.size_t`, without a generator-supplied width or alignment.
+Unclassified native C types are not mapped by name similarity. A single
+writable object pointer becomes nullable anonymous `access` to the corresponding
+Ada type; `void *` instead maps to `System.Address` and does not require an Ada
+type declaration for `void`. See the [ABI guide](../abi.md) for alignment,
+calling convention rules, consumer contracts and qualification limits.
 Structures, unions, callbacks, arrays, const-qualified pointers, pointer
 results, multiple indirections, platform includes, command alias emission
 and complex macros are not lowered. The IR can retain them for later work.
@@ -130,9 +127,10 @@ is not selected; for constants it means the expression is understood, not
 that a type has been assigned. Unsupported entries have no current lowering
 rule. Invalid data fail validation rather than becoming an omission.
 
-The only qualified runtime functions discover platforms and devices. Parsed
-versions/extensions and generated declarations do not prove any device's
-features or claim full support for any OpenCL version.
+The JSON lists synthesized Ada helpers separately from registry counts.
+Runtime qualification exercises platform/device discovery and their information
+queries. Parsed versions/extensions and generated declarations do not prove
+any device's features or claim full support for any OpenCL version.
 
 ## Update pinned Khronos inputs
 

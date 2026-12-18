@@ -17,6 +17,7 @@ project OpenCL_Ada_Tests is
 
    package Linker is
       for Default_Switches ("Ada") use
-        ("-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetDeviceIDs");
+         ("-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetDeviceIDs",
+          "-Wl,--wrap=clGetPlatformInfo", "-Wl,--wrap=clGetDeviceInfo");
    end Linker;
 end OpenCL_Ada_Tests;

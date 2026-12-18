@@ -8,8 +8,8 @@ regression test for later generated declarations.
 | --- | --- | --- |
 | OPENCL-001 | Ada 2022, Alire, licensing and Linux CI | Static build, C size and constant checks, live discovery and empty-loader test |
 | OPENCL-002 | Deterministic thin-binding generator | Generator, pinned inputs, declaration inventory and bootstrap ABI probes delivered for qualification and independent review |
-| OPENCL-003 | Declaration-level ABI and coverage verification | Generate or independently model C/Ada ABI probes for selected layouts and call signatures, reconcile header/registry revisions, and add target-specific policies before expanding the binding |
-| OPENCL-004 | Typed platform and device discovery | Query names, versions and capabilities with explicit error handling |
+| OPENCL-003 | ABI type mapping and raw discovery queries | Four generated imports, pinned-header reconciliation, independent ABI probes and PoCL string/scalar/array queries |
+| OPENCL-004 | Typed platform and device discovery | Separate opt-in Ada layer for safe enumeration and typed results, with explicit errors and handling of count/size changes; leave the raw binding unchanged |
 | OPENCL-005 | Contexts and queues | Test ownership, retain/release and cleanup after failed initialization |
 | OPENCL-006 | Typed buffers | Validate sizes and bounds and round-trip data |
 | OPENCL-007 | Programs and kernels | Build a kernel, report compiler diagnostics and verify vector addition |

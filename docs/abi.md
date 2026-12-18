@@ -1,0 +1,73 @@
+# Raw ABI and target policy
+
+[`OpenCL.Raw`](../src/opencl-raw.ads) is a thin static Ada library interface
+to the system OpenCL ICD loader. It does not allocate, retain/release objects,
+translate errors to exceptions, or dispatch through extension pointers.
+See [reconciliation](qualification/opencl-003.md#registryheader-reconciliation)
+for the upstream sources and [qualification](qualification/opencl-003.md)
+for observed results, separate from declaration coverage.
+
+| C declaration | Ada representation |
+| --- | --- |
+| `cl_char`, `cl_short`, `cl_int`, `cl_long` | Distinct derivations of `Interfaces.Integer_8`, `_16`, `_32`, `_64` |
+| `cl_uchar`, `cl_ushort`, `cl_uint`, `cl_ulong` | Distinct derivations of `Interfaces.Unsigned_8`, `_16`, `_32`, `_64`; not native C `long` |
+| `cl_bool` | Full unsigned 32-bit integer, including values outside `False_Value`/`True_Value`; neither Ada `Boolean` nor C `_Bool` |
+| `cl_platform_info`, `cl_device_info` | Distinct unsigned 32-bit selector types, not Ada enumerations; C considers the typedefs compatible |
+| `cl_bitfield`, `cl_device_type` | Unsigned 64-bit modular arithmetic; `Device_Type_All` preserves the registry value, not all 64 bits set |
+| `size_t` | `Size_T`, a subtype of `Interfaces.C.size_t`; width/alignment come from the target compiler |
+| `cl_platform_id`, `cl_device_id` | Distinct private, address-sized types derived from `System.Address`; not structures to dereference; null is constructed from `System.Null_Address` |
+| Writable `T *` | Nullable `access T` to one aliased object (or to the first element of contiguous storage); a thin pointer |
+| Writable `void *` | `System.Address`; represents `NULL` as `System.Null_Address`, not an access-to-address or an Ada array descriptor |
+
+The registry describes C types and shapes; [`target.py`](../tools/generator/target.py)
+selects the GNAT/Linux conventions. Exact-width scalars inherit the GNAT
+`Interfaces` layouts for an eight-bit storage unit and natural alignments of
+1, 2, 4 and 8 bytes. Registry alignment attributes must agree with that policy;
+arbitrary requested alignments are not silently accepted. Addresses and
+typed pointers follow the GNAT target ABI. No size or alignment clause forces
+native width to 64 bits. The test oracle explicitly compares sizes, alignment,
+ranges, and live C call behavior; on Linux x86-64, data pointers and `size_t`
+are both eight bytes and eight-byte aligned.
+
+`CL_API_CALL` expands to nothing with the default Linux headers; imports use
+`Convention => C` and the exact registry symbol. `CL_API_ENTRY` is empty by
+default there. `CL_CALLBACK` is also empty on Linux, but callbacks are not
+lowered. The Windows header branch uses `__stdcall` for `CL_API_CALL` and
+`CL_CALLBACK`; this generator has no Windows ABI profile or fallback. GNAT's
+`Linker_Options ("-lOpenCL")` links the system loader, not PoCL directly.
+GNU ld interposition is test-only. Build with GNAT supporting Ada 2022 and
+GPRbuild. No macOS, Windows, 32-bit or other ABI is claimed. Linux x86-64 and
+native Linux AArch64 are tested as separate CI jobs; only successful runs on
+the exact integrated revision count as qualification.
+
+## Counting and retrieving values
+
+- To count platforms/devices, pass `Num_Entries => 0`, a null list pointer,
+  and `Count'Access` for the corresponding `Num_Platforms` or `Num_Devices`
+  output. For a list, pass a positive capacity and access to its first aliased
+  handle, with that many contiguous slots. The optional count output reports
+  the total, not the number written; consume at most the number that fit.
+  A count and a list obtained by separate calls may differ. Check every return
+  status before using outputs. An empty ICD can return `Platform_Not_Found_KHR`.
+- To size an information value, pass `0`, `System.Null_Address`, and access to
+  an aliased `Size_T`. On success, it receives the number of **bytes** required.
+  For the second call, pass the byte capacity and the address of writable
+  storage. `Param_Value_Size_Ret => null` is allowed when no byte count is
+  wanted. A null value address means no value storage; the capacity is then
+  ignored. An invalid selector, or too small a capacity with a non-null value
+  address, can return `Invalid_Value`.
+- Provide the actual capacity, alignment and lifetime for the selected C
+  type until the call returns. Do not pass the address of an access variable
+  instead of the target's address. Only thin pointers/addresses cross the raw
+  ABI; no Ada string/array descriptors cross it. The caller interprets bytes
+  only on success and owns the storage.
+- All selected string queries return C characters and a terminator included
+  in the returned byte count. Use a dynamically sized `Interfaces.C.char_array`
+  and its first element's address. Check the reported length and terminator
+  before converting within that bounded buffer. `Device_Max_Work_Item_Sizes`
+  returns one contiguous native `Size_T` per `Device_Max_Work_Item_Dimensions`;
+  allocate a correctly aligned array and validate the returned byte count.
+
+The [standalone example](../examples/discovery/src/opencl_discovery.adb) shows the
+two-call pattern. Generated version/extension membership is not a guarantee of
+runtime feature availability.

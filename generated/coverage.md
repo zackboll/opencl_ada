@@ -8,10 +8,10 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 2 | 23 | 41 | 5/55 | 3/314 |
+| 1.0 | 66 | 4 | 35 | 27 | 15/55 | 31/314 |
 | 1.1 | 8 | 0 | 2 | 6 | 0/1 | 0/32 |
-| 1.2 | 15 | 0 | 3 | 12 | 0/9 | 0/91 |
-| 2.0 | 13 | 0 | 0 | 13 | 0/7 | 0/53 |
+| 1.2 | 15 | 0 | 4 | 11 | 0/9 | 1/91 |
+| 2.0 | 13 | 0 | 1 | 12 | 0/7 | 0/53 |
 | 2.1 | 7 | 0 | 4 | 3 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 0 | 2 | 0/0 | 0/4 |
 | 3.0 | 3 | 0 | 0 | 3 | 0/13 | 0/35 |
@@ -19,15 +19,18 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 2 | 48 | 202 |
-| Types | 249 | 5 | 156 | 88 |
-| Constants | 1334 | 4 | 1261 | 69 |
+| Commands | 252 | 4 | 79 | 169 |
+| Types | 249 | 16 | 147 | 86 |
+| Constants | 1334 | 33 | 1232 | 69 |
 
 Extensions inventoried: 156.
-Registry type counts include external include and C base-type definitions. The two
-Ada null-handle constants are synthesized helpers, not registry constants.
+Registry type counts include external include and C base-type definitions.
+`void *` uses `System.Address`; there is no separate Ada declaration for `void`.
+Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Device`, `OpenCL.Raw.Null_Platform`.
 
 ## Generated commands
 
-- `clGetDeviceIDs` → `OpenCL.Raw.Get_Device_IDs`
-- `clGetPlatformIDs` → `OpenCL.Raw.Get_Platform_IDs`
+- `clGetDeviceIDs` → `OpenCL.Raw.Get_Device_IDs` (CL_VERSION_1_0)
+- `clGetDeviceInfo` → `OpenCL.Raw.Get_Device_Info` (CL_VERSION_1_0)
+- `clGetPlatformIDs` → `OpenCL.Raw.Get_Platform_IDs` (CL_VERSION_1_0)
+- `clGetPlatformInfo` → `OpenCL.Raw.Get_Platform_Info` (CL_VERSION_1_0)
