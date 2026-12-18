@@ -40,7 +40,7 @@ jobs:
           - runner: ubuntu-24.04-arm
             name: Ada 2022 / PoCL (AArch64)
             arch: aarch64
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,6 +62,7 @@ jobs:
           python3 tools/tests/verify_program_loader.py
           python3 tools/tests/verify_kernel_loader.py
           python3 tools/tests/verify_argument_loader.py
+          python3 tools/tests/verify_execution_loader.py
       - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
         with:
           version: '2.1.1'
@@ -100,12 +101,17 @@ jobs:
       - name: Repeat deterministic argument scenarios 20 times
         run: |
           for i in $(seq 20); do timeout 30 ./tests/arguments/bin/argument_mock || exit; done
-      - name: Build the Ada-only distribution and run all eight independent Alire consumers
+      - name: Repeat deterministic execution scenarios 20 times
+        run: |
+          for i in $(seq 20); do timeout 30 ./tests/execution/bin/execution_mock || exit; done
+      - name: Build the Ada-only distribution and run all nine independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
       - name: Qualify public GNATdoc output
         run: |
+          alr -n settings --global --set origins.archive.download_cmd \
+            'curl ${URL} -fL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 100 -o ${DEST}'
           alr -n install --prefix="$RUNNER_TEMP/opencl-gnatdoc" gnatdoc_bin=26.0.0
           GNATDOC="$RUNNER_TEMP/opencl-gnatdoc/bin/gnatdoc" sh tools/tests/qualify_gnatdoc.sh
       - name: Verify the loader's no-platform error path
@@ -129,7 +135,9 @@ jobs:
         run: python3 tools/tests/qualify_kernel_mutations.py
       - name: Exercise argument ABI and ownership transaction negative controls
         run: python3 tools/tests/qualify_argument_mutations.py
-      - name: Verify exact OPENCL-004 through OPENCL-009 declarations, license and pins
+      - name: Exercise execution ABI and synchronous dispatch negative controls
+        run: python3 tools/tests/qualify_execution_mutations.py
+      - name: Verify exact OPENCL-004 through OPENCL-010-R1 declarations, license and pins
         run: |
           git fetch --no-tags --depth=1 origin \
             35f4535ccaca9357a2f4dc6c1a4258c3443661d3 \
@@ -137,7 +145,8 @@ jobs:
             5a9fb9c66c8fd789243c93644815c495862f4338 \
             1965bfdbc282fa8db3ea92a5976c5850a5620248 \
             10b0a88a9ebdd431675948860a9f2c18c482474c \
-            211190703baf44070370d2db4944ca5cd0bfd44d
+            211190703baf44070370d2db4944ca5cd0bfd44d \
+            ee193e8bf29e4e71b1b672be468ad244e9a43a8f
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

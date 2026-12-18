@@ -141,6 +141,10 @@ PROGRAM_DOCS = {
     "clSetKernelArg": ["Zero-based index, native byte size, and address of read-only argument storage.",
                        "Pass System.Null_Address where allowed (e.g. local memory). Argument bytes",
                        "are copied during the call; the kernel does not retain memory objects."],
+    "clEnqueueNDRangeKernel": ["Enqueue without waiting for completion. Geometry pointers, when",
+                               "supplied, address Work_Dim contiguous native size_t values.",
+                               "Offsets, local sizes, wait list and event output may be null",
+                               "under the native contract. No Ada array descriptors are passed."],
 }
 
 

@@ -36,3 +36,14 @@ for entity in Argument_Index Scalar_Representation Binding_State Argument_Limits
     grep -Eiq ">$entity<" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes the managed argument API'
+page=$(grep -ilF '<h1>OpenCL.Execution</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Run Work_Size Work_Vector No_Geometry Limits Default_Limits Execution_State \
+              Validation_Step Execution_Result Local_Memory_Report Byte_Observation Capacity_Decision; do
+    grep -Eiq ">$entity<" "$page"
+done
+page=$(grep -ilF '<h1>OpenCL.Discovery.Devices</h1>' "$out"/*.html)
+for entity in Local_Memory_Size Address_Bits Double_Precision Supports_Out_Of_Order; do
+    grep -Eiq ">$entity<" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes execution and device capabilities'

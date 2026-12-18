@@ -154,15 +154,56 @@ package body OpenCL.Discovery.Devices is
       return Get_Sizes (Query'Access, Budget.Max_Information_Bytes, Budget.Max_Attempts, Shape'Access);
    end Max_Work_Item_Sizes;
 
-   function Global_Memory_Size (Item : Device; Budget : Limits := Default_Limits)
-                                return Bytes.Result is
-      Value : constant Memory_Query.Output.Result := Get_Memory (Item, CL.Device_Global_Mem_Size, Budget);
+   function Memory_Size (Item : Device; Selector : CL.Device_Info; Budget : Limits)
+                         return Bytes.Result is
+      Value : constant Memory_Query.Output.Result := Get_Memory (Item, Selector, Budget);
    begin
       if Value.Kind = R.Success then
          return (Kind => R.Success, Status => Value.Status, Value => Byte_Count (Value.Value));
       end if;
       return Bytes.Failed (Value.Kind, Value.Status);
-   end Global_Memory_Size;
+   end Memory_Size;
+
+   function Global_Memory_Size (Item : Device; Budget : Limits := Default_Limits)
+                                return Bytes.Result is
+     (Memory_Size (Item, CL.Device_Global_Mem_Size, Budget));
+
+   function Local_Memory_Size (Item : Device; Budget : Limits := Default_Limits)
+                               return Bytes.Result is
+     (Memory_Size (Item, CL.Device_Local_Mem_Size, Budget));
+
+   function Address_Bits (Item : Device; Budget : Limits := Default_Limits)
+                          return Counts.Result is
+      Reply : constant Counts.Result := Unsigned_Info (Item, CL.Device_Address_Bits, Budget);
+   begin
+      if Reply.Kind = R.Success and then Reply.Value not in 32 | 64 then
+         return Counts.Failed (R.Inconsistent_Response);
+      end if;
+      return Reply;
+   end Address_Bits;
+
+   function Double_Precision (Item : Device; Budget : Limits := Default_Limits)
+                               return Availability.Result is
+      Value : constant Memory_Query.Output.Result := Get_Memory (Item, CL.Device_Double_FP_Config, Budget);
+      use type CL.ULong;
+   begin
+      if Value.Kind /= R.Success then
+         return Availability.Failed (Value.Kind, Value.Status);
+      end if;
+      return (Kind => R.Success, Status => Value.Status, Value => Value.Value /= 0);
+   end Double_Precision;
+
+   function Supports_Out_Of_Order (Item : Device; Budget : Limits := Default_Limits)
+                                   return Availability.Result is
+      Value : constant Memory_Query.Output.Result := Get_Memory (Item, CL.Device_Queue_Properties, Budget);
+      use type CL.Command_Queue_Properties;
+   begin
+      if Value.Kind /= R.Success then
+         return Availability.Failed (Value.Kind, Value.Status);
+      end if;
+      return (Kind => R.Success, Status => Value.Status,
+              Value => (CL.Command_Queue_Properties (Value.Value) and CL.Queue_Out_Of_Order_Exec_Mode_Enable) /= 0);
+   end Supports_Out_Of_Order;
 
    function Available (Item : Device; Budget : Limits := Default_Limits)
                        return Availability.Result is

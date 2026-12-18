@@ -8,9 +8,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 33 | 25 | 8 | 36/55 | 95/314 |
+| 1.0 | 66 | 34 | 24 | 8 | 37/55 | 104/314 |
 | 1.1 | 8 | 0 | 8 | 0 | 0/1 | 4/32 |
-| 1.2 | 15 | 0 | 12 | 3 | 0/9 | 2/91 |
+| 1.2 | 15 | 0 | 12 | 3 | 1/9 | 5/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 34 | 164 | 54 |
-| Types | 249 | 39 | 135 | 75 |
-| Constants | 1334 | 102 | 1163 | 69 |
+| Commands | 252 | 35 | 163 | 54 |
+| Types | 249 | 41 | 133 | 75 |
+| Constants | 1334 | 114 | 1151 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -38,6 +38,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clCreateContextFromType` → `OpenCL.Raw.Create_Context_From_Type` (CL_VERSION_1_0)
 - `clCreateKernel` → `OpenCL.Raw.Create_Kernel` (CL_VERSION_1_0)
 - `clCreateProgramWithSource` → `OpenCL.Raw.Create_Program_With_Source` (CL_VERSION_1_0)
+- `clEnqueueNDRangeKernel` → `OpenCL.Raw.Enqueue_ND_Range_Kernel` (CL_VERSION_1_0)
 - `clEnqueueReadBuffer` → `OpenCL.Raw.Enqueue_Read_Buffer` (CL_VERSION_1_0)
 - `clEnqueueWriteBuffer` → `OpenCL.Raw.Enqueue_Write_Buffer` (CL_VERSION_1_0)
 - `clFinish` → `OpenCL.Raw.Finish` (CL_VERSION_1_0)

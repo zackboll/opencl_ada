@@ -214,3 +214,13 @@ are independent of the generator. `clEnqueueNDRangeKernel` remains deferred.
    synthetic parser tests and independent ABI and runtime evidence. Commit
    the pins and related outputs together. CI checks updates; it never
    changes the pins or commits generated files.
+
+### OPENCL-011: NDRange
+
+Select `clEnqueueNDRangeKernel`, its six geometry/argument errors, device
+local memory and address width, and the executable binary-type selector and
+value. Device double-precision and host-queue properties support portable
+qualification decisions. The existing const-scalar-pointer and writable
+event-pointer lowering is reused; there are no synthetic additions. The
+independent pinned-header oracle checks native calls and constants, while
+coverage remains a declaration inventory, not a runtime support statement.

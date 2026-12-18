@@ -134,6 +134,23 @@ package OpenCL.Discovery.Devices is
    --  @param Budget Information byte bound; this scalar query does not retry.
    --  @return The full-width memory byte count or a failure.
 
+   function Local_Memory_Size (Item : Device; Budget : Limits := Default_Limits)
+                               return Bytes.Result;
+   --  Query CL_DEVICE_LOCAL_MEM_SIZE as a full-width cl_ulong byte count.
+
+   function Address_Bits (Item : Device; Budget : Limits := Default_Limits)
+                          return Counts.Result;
+   --  Return 32 or 64, the width of the device address space.
+
+   function Double_Precision (Item : Device; Budget : Limits := Default_Limits)
+                               return Availability.Result;
+   --  Whether the native double-precision configuration has any bits set.
+   --  This OpenCL 1.2 query does not establish a particular language feature.
+
+   function Supports_Out_Of_Order (Item : Device; Budget : Limits := Default_Limits)
+                                   return Availability.Result;
+   --  Whether the device advertises out-of-order host command queues.
+
    function Available (Item : Device; Budget : Limits := Default_Limits)
                        return Availability.Result;
    --  Query availability; reject any cl_bool other than CL_FALSE or CL_TRUE.
