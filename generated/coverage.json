@@ -2,21 +2,21 @@
   "core_versions": [
     {
       "commands": {
-        "deferred": 23,
-        "generated": 2,
+        "deferred": 35,
+        "generated": 4,
         "registered": 66,
-        "unsupported": 41
+        "unsupported": 27
       },
       "constants": {
-        "deferred": 266,
-        "generated": 3,
+        "deferred": 238,
+        "generated": 31,
         "registered": 314,
         "unsupported": 45
       },
       "feature": "CL_VERSION_1_0",
       "types": {
-        "deferred": 43,
-        "generated": 5,
+        "deferred": 33,
+        "generated": 15,
         "registered": 55,
         "unsupported": 7
       },
@@ -46,14 +46,14 @@
     },
     {
       "commands": {
-        "deferred": 3,
+        "deferred": 4,
         "generated": 0,
         "registered": 15,
-        "unsupported": 12
+        "unsupported": 11
       },
       "constants": {
-        "deferred": 86,
-        "generated": 0,
+        "deferred": 85,
+        "generated": 1,
         "registered": 91,
         "unsupported": 5
       },
@@ -68,10 +68,10 @@
     },
     {
       "commands": {
-        "deferred": 0,
+        "deferred": 1,
         "generated": 0,
         "registered": 13,
-        "unsupported": 13
+        "unsupported": 12
       },
       "constants": {
         "deferred": 53,
@@ -973,7 +973,7 @@
       "repository": "https://github.com/KhronosGroup/OpenCL-Docs"
     }
   },
-  "schema_version": 1,
+  "schema_version": 2,
   "scope": "declaration inventory only; not runtime or device-feature coverage",
   "symbols": {
     "commands": {
@@ -1040,7 +1040,7 @@
             "owner": "CL_VERSION_2_1"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clCommandBarrierWithWaitListKHR": {
@@ -1390,7 +1390,7 @@
             "owner": "cl_intel_accelerator"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clCreateBuffer": {
@@ -1415,8 +1415,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clCreateBufferWithProperties": {
         "abi_annotations": {
@@ -1514,7 +1514,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clCreateCommandQueueWithProperties": {
@@ -1658,7 +1658,7 @@
             "owner": "cl_khr_gl_event"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clCreateFromD3D10BufferKHR": {
@@ -1858,8 +1858,8 @@
             "owner": "cl_khr_dx9_media_sharing"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clCreateFromEGLImageKHR": {
         "abi_annotations": {
@@ -2195,7 +2195,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clCreatePipe": {
@@ -2370,7 +2370,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clCreateSamplerWithProperties": {
@@ -2508,7 +2508,7 @@
             "owner": "CL_VERSION_1_1"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clDeinitLayer": {
@@ -2526,7 +2526,7 @@
             "owner": "cl_loader_layers"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clDeviceMemAllocINTEL": {
@@ -2788,7 +2788,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clEnqueueBarrierWithWaitList": {
@@ -2858,7 +2858,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueCopyBufferRect": {
@@ -2908,7 +2908,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueCopyImage": {
@@ -3115,7 +3115,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clEnqueueMarkerWithWaitList": {
@@ -3185,7 +3185,7 @@
             "owner": "cl_intel_unified_shared_memory"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueMemcpyINTEL": {
@@ -3209,7 +3209,7 @@
             "owner": "cl_intel_unified_shared_memory"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueMemsetINTEL": {
@@ -3232,7 +3232,7 @@
             "owner": "cl_intel_unified_shared_memory"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueMigrateMemINTEL": {
@@ -3391,7 +3391,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueReadBufferRect": {
@@ -3764,7 +3764,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueSVMMapARM": {
@@ -3791,7 +3791,7 @@
             "owner": "cl_arm_shared_virtual_memory"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueSVMMemFill": {
@@ -3816,7 +3816,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueSVMMemFillARM": {
@@ -3841,7 +3841,7 @@
             "owner": "cl_arm_shared_virtual_memory"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueSVMMemcpy": {
@@ -3867,7 +3867,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueSVMMemcpyARM": {
@@ -3893,7 +3893,7 @@
             "owner": "cl_arm_shared_virtual_memory"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueSVMMigrateMem": {
@@ -3943,7 +3943,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueSVMUnmapARM": {
@@ -3967,7 +3967,7 @@
             "owner": "cl_arm_shared_virtual_memory"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueSignalSemaphoresKHR": {
@@ -4042,7 +4042,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueWaitForEvents": {
@@ -4118,7 +4118,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clEnqueueWriteBufferRect": {
@@ -4219,7 +4219,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clFinish": {
@@ -4240,7 +4240,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clFlush": {
@@ -4261,7 +4261,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clGetAcceleratorInfoINTEL": {
@@ -4285,8 +4285,8 @@
             "owner": "cl_intel_accelerator"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetCommandBufferInfoKHR": {
         "abi_annotations": {},
@@ -4307,8 +4307,8 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetCommandQueueInfo": {
         "abi_annotations": {
@@ -4331,8 +4331,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetContextInfo": {
         "abi_annotations": {
@@ -4355,8 +4355,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetDeviceAndHostTimer": {
         "abi_annotations": {
@@ -4377,7 +4377,7 @@
             "owner": "CL_VERSION_2_1"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clGetDeviceIDs": {
@@ -4427,8 +4427,8 @@
             "owner": "cl_khr_d3d10_sharing"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetDeviceIDsFromD3D11KHR": {
         "abi_annotations": {
@@ -4453,8 +4453,8 @@
             "owner": "cl_khr_d3d11_sharing"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetDeviceIDsFromDX9INTEL": {
         "abi_annotations": {
@@ -4479,8 +4479,8 @@
             "owner": "cl_intel_dx9_media_sharing"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetDeviceIDsFromDX9MediaAdapterKHR": {
         "abi_annotations": {
@@ -4505,8 +4505,8 @@
             "owner": "cl_khr_dx9_media_sharing"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetDeviceIDsFromVA_APIMediaAdapterINTEL": {
         "abi_annotations": {
@@ -4531,8 +4531,8 @@
             "owner": "cl_intel_va_api_media_sharing"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetDeviceImageInfoQCOM": {
         "abi_annotations": {},
@@ -4554,14 +4554,14 @@
             "owner": "cl_qcom_ext_host_ptr"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clGetDeviceInfo": {
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Get_Device_Info",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_device_id",
@@ -4578,8 +4578,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "clGetEventInfo": {
         "abi_annotations": {
@@ -4602,8 +4602,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetEventProfilingInfo": {
         "abi_annotations": {
@@ -4626,8 +4626,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetExtensionFunctionAddress": {
         "abi_annotations": {
@@ -4741,8 +4741,8 @@
             "owner": "cl_khr_gl_sharing"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetHostTimer": {
         "abi_annotations": {
@@ -4763,7 +4763,7 @@
             "owner": "CL_VERSION_2_1"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clGetICDLoaderInfoOCLICD": {
@@ -4784,8 +4784,8 @@
             "owner": "cl_loader_info"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetImageInfo": {
         "abi_annotations": {
@@ -4808,8 +4808,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetImageRequirementsInfoEXT": {
         "abi_annotations": {
@@ -4861,8 +4861,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetKernelInfo": {
         "abi_annotations": {
@@ -4885,8 +4885,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetKernelSubGroupInfo": {
         "abi_annotations": {
@@ -4910,7 +4910,7 @@
             "owner": "CL_VERSION_2_1"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clGetKernelSubGroupInfoKHR": {
@@ -4935,7 +4935,7 @@
             "owner": "cl_khr_subgroups"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clGetKernelSuggestedLocalWorkSize": {
@@ -5008,8 +5008,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetLayerInfo": {
         "abi_annotations": {},
@@ -5029,8 +5029,8 @@
             "owner": "cl_loader_layers"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetMemAllocInfoINTEL": {
         "abi_annotations": {},
@@ -5075,8 +5075,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetMutableCommandInfoKHR": {
         "abi_annotations": {},
@@ -5097,8 +5097,8 @@
             "owner": "cl_khr_command_buffer_mutable_dispatch"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetPipeInfo": {
         "abi_annotations": {
@@ -5121,8 +5121,8 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetPlatformIDs": {
         "abi_annotations": {
@@ -5150,7 +5150,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Get_Platform_Info",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_int",
@@ -5167,8 +5167,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "clGetProgramBuildInfo": {
         "abi_annotations": {
@@ -5192,8 +5192,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetProgramInfo": {
         "abi_annotations": {
@@ -5216,8 +5216,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetSVMPointerInfoKHR": {
         "abi_annotations": {},
@@ -5286,8 +5286,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetSemaphoreHandleForTypeKHR": {
         "abi_annotations": {
@@ -5311,8 +5311,8 @@
             "owner": "cl_khr_external_semaphore"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetSemaphoreInfoKHR": {
         "abi_annotations": {
@@ -5335,8 +5335,8 @@
             "owner": "cl_khr_semaphore"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clGetSupportedD3D10TextureFormatsINTEL": {
         "abi_annotations": {},
@@ -5538,7 +5538,7 @@
             "owner": "cl_khr_icd"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clIcdSetPlatformDispatchDataKHR": {
@@ -5558,8 +5558,8 @@
             "owner": "cl_khr_icd"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clImportMemoryARM": {
         "abi_annotations": {
@@ -5673,7 +5673,7 @@
             "owner": "cl_APPLE_ContextLoggingFunctions"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "bare void declarator; procedure lowering not implemented",
         "status": "unsupported"
       },
       "clLogMessagesToStdoutAPPLE": {
@@ -5695,7 +5695,7 @@
             "owner": "cl_APPLE_ContextLoggingFunctions"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "bare void declarator; procedure lowering not implemented",
         "status": "unsupported"
       },
       "clLogMessagesToSystemLogAPPLE": {
@@ -5717,7 +5717,7 @@
             "owner": "cl_APPLE_ContextLoggingFunctions"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "bare void declarator; procedure lowering not implemented",
         "status": "unsupported"
       },
       "clMemBlockingFreeINTEL": {
@@ -5737,8 +5737,8 @@
             "owner": "cl_intel_unified_shared_memory"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clMemFreeINTEL": {
         "abi_annotations": {},
@@ -5757,8 +5757,8 @@
             "owner": "cl_intel_unified_shared_memory"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
-        "status": "unsupported"
+        "reason": "outside the discovery declaration selection",
+        "status": "deferred"
       },
       "clReImportSemaphoreSyncFdKHR": {
         "abi_annotations": {
@@ -5801,7 +5801,7 @@
             "owner": "cl_intel_accelerator"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseCommandBufferKHR": {
@@ -5820,7 +5820,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseCommandQueue": {
@@ -5841,7 +5841,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseContext": {
@@ -5862,7 +5862,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseDevice": {
@@ -5883,7 +5883,7 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseDeviceEXT": {
@@ -5904,7 +5904,7 @@
             "owner": "cl_ext_device_fission"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseEvent": {
@@ -5925,7 +5925,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseKernel": {
@@ -5946,7 +5946,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseMemObject": {
@@ -5967,7 +5967,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseProgram": {
@@ -5988,7 +5988,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseSampler": {
@@ -6009,7 +6009,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clReleaseSemaphoreKHR": {
@@ -6030,7 +6030,7 @@
             "owner": "cl_khr_semaphore"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRemapCommandBufferKHR": {
@@ -6074,7 +6074,7 @@
             "owner": "cl_intel_accelerator"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainCommandBufferKHR": {
@@ -6093,7 +6093,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainCommandQueue": {
@@ -6114,7 +6114,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainContext": {
@@ -6135,7 +6135,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainDevice": {
@@ -6156,7 +6156,7 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainDeviceEXT": {
@@ -6177,7 +6177,7 @@
             "owner": "cl_ext_device_fission"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainEvent": {
@@ -6198,7 +6198,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainKernel": {
@@ -6219,7 +6219,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainMemObject": {
@@ -6240,7 +6240,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainProgram": {
@@ -6261,7 +6261,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainSampler": {
@@ -6282,7 +6282,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clRetainSemaphoreKHR": {
@@ -6303,7 +6303,7 @@
             "owner": "cl_khr_semaphore"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clSVMAlloc": {
@@ -6395,7 +6395,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "bare void declarator; procedure lowering not implemented",
         "status": "unsupported"
       },
       "clSVMFreeARM": {
@@ -6416,7 +6416,7 @@
             "owner": "cl_arm_shared_virtual_memory"
           }
         ],
-        "reason": "void: no ABI mapping for basetype void",
+        "reason": "bare void declarator; procedure lowering not implemented",
         "status": "unsupported"
       },
       "clSVMFreeWithPropertiesKHR": {
@@ -6461,7 +6461,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clSetContentSizeBufferPoCL": {
@@ -6482,7 +6482,7 @@
             "owner": "cl_pocl_content_size"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clSetContextDestructorCallback": {
@@ -6527,7 +6527,7 @@
             "owner": "CL_VERSION_2_1"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clSetEventCallback": {
@@ -6573,7 +6573,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clSetKernelArgDevicePointerEXT": {
@@ -6596,7 +6596,7 @@
             "owner": "cl_ext_buffer_device_address"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clSetKernelArgMemPointerINTEL": {
@@ -6687,7 +6687,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clSetKernelExecInfoARM": {
@@ -6711,7 +6711,7 @@
             "owner": "cl_arm_shared_virtual_memory"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clSetMemObjectDestructorAPPLE": {
@@ -6775,7 +6775,7 @@
             "owner": "cl_qcom_perf_hint"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clSetProgramReleaseCallback": {
@@ -6822,7 +6822,7 @@
             "owner": "CL_VERSION_2_2"
           }
         ],
-        "reason": "size_t: no ABI mapping for basetype size_t",
+        "reason": "const-qualified declarator",
         "status": "unsupported"
       },
       "clSetUserEventStatus": {
@@ -6843,7 +6843,7 @@
             "owner": "CL_VERSION_1_1"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clSharedMemAllocINTEL": {
@@ -6888,7 +6888,7 @@
             "owner": "cl_khr_terminate_context"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clUnloadCompiler": {
@@ -6909,7 +6909,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clUnloadPlatformCompiler": {
@@ -6930,7 +6930,7 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "clUpdateMutableCommandsKHR": {
@@ -12099,7 +12099,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_AVAILABLE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Available",
         "expression": "0x1027",
         "form": "value",
         "group": "cl_device_info",
@@ -12111,8 +12111,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_AVAILABLE_ASYNC_QUEUES_AMD": {
         "ada": null,
@@ -12606,7 +12606,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_EXTENSIONS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Extensions",
         "expression": "0x1030",
         "form": "value",
         "group": "cl_device_info",
@@ -12618,8 +12618,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_EXTENSIONS_WITH_VERSION": {
         "ada": null,
@@ -12958,7 +12958,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_GLOBAL_MEM_SIZE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Global_Mem_Size",
         "expression": "0x101F",
         "form": "value",
         "group": "cl_device_info",
@@ -12970,8 +12970,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_GLOBAL_VARIABLE_PREFERRED_TOTAL_SIZE": {
         "ada": null,
@@ -13854,7 +13854,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_MAX_COMPUTE_UNITS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Max_Compute_Units",
         "expression": "0x1002",
         "form": "value",
         "group": "cl_device_info",
@@ -13866,8 +13866,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_MAX_CONSTANT_ARGS": {
         "ada": null,
@@ -14112,7 +14112,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_MAX_WORK_GROUP_SIZE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Max_Work_Group_Size",
         "expression": "0x1004",
         "form": "value",
         "group": "cl_device_info",
@@ -14124,8 +14124,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_MAX_WORK_GROUP_SIZES": {
         "ada": null,
@@ -14160,7 +14160,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Max_Work_Item_Dimensions",
         "expression": "0x1003",
         "form": "value",
         "group": "cl_device_info",
@@ -14172,11 +14172,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_MAX_WORK_ITEM_SIZES": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Max_Work_Item_Sizes",
         "expression": "0x1005",
         "form": "value",
         "group": "cl_device_info",
@@ -14188,8 +14188,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_MAX_WRITE_IMAGE_ARGS": {
         "ada": null,
@@ -14288,7 +14288,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_NAME": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Name",
         "expression": "0x102B",
         "form": "value",
         "group": "cl_device_info",
@@ -14300,8 +14300,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_NATIVE_VECTOR_WIDTH_CHAR": {
         "ada": null,
@@ -15360,7 +15360,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_PROFILE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Profile",
         "expression": "0x102E",
         "form": "value",
         "group": "cl_device_info",
@@ -15372,8 +15372,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PROFILING_TIMER_OFFSET_AMD": {
         "ada": null,
@@ -16336,7 +16336,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_TYPE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Type_Info",
         "expression": "0x1000",
         "form": "value",
         "group": "cl_device_info",
@@ -16348,11 +16348,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_TYPE_ACCELERATOR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Type_Accelerator",
         "expression": "3",
         "form": "bitpos",
         "group": "cl_device_type",
@@ -16364,8 +16364,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_TYPE_ALL": {
         "ada": "OpenCL.Raw.Device_Type_All",
@@ -16384,7 +16384,7 @@
         "status": "generated"
       },
       "CL_DEVICE_TYPE_CPU": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Type_CPU",
         "expression": "1",
         "form": "bitpos",
         "group": "cl_device_type",
@@ -16396,11 +16396,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_TYPE_CUSTOM": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Type_Custom",
         "expression": "4",
         "form": "bitpos",
         "group": "cl_device_type",
@@ -16412,11 +16412,11 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_TYPE_DEFAULT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Type_Default",
         "expression": "0",
         "form": "bitpos",
         "group": "cl_device_type",
@@ -16428,11 +16428,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_TYPE_GPU": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Type_GPU",
         "expression": "2",
         "form": "bitpos",
         "group": "cl_device_type",
@@ -16444,8 +16444,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_TYPE_RESERVED0_QCOM": {
         "ada": null,
@@ -16489,7 +16489,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_VENDOR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Vendor",
         "expression": "0x102C",
         "form": "value",
         "group": "cl_device_info",
@@ -16501,11 +16501,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_VENDOR_ID": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Vendor_ID",
         "expression": "0x1001",
         "form": "value",
         "group": "cl_device_info",
@@ -16517,11 +16517,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_VERSION": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Version",
         "expression": "0x102F",
         "form": "value",
         "group": "cl_device_info",
@@ -16533,8 +16533,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_WARP_SIZE_NV": {
         "ada": null,
@@ -16761,7 +16761,7 @@
         "status": "deferred"
       },
       "CL_DRIVER_VERSION": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Driver_Version",
         "expression": "0x102D",
         "form": "value",
         "group": "cl_device_info",
@@ -16773,8 +16773,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DX9_MEDIA_SURFACE_ALREADY_ACQUIRED_KHR": {
         "ada": null,
@@ -17213,7 +17213,7 @@
         "status": "deferred"
       },
       "CL_FALSE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.False_Value",
         "expression": "0",
         "form": "value",
         "group": "cl_bool",
@@ -17225,8 +17225,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_FILTER_LINEAR": {
         "ada": null,
@@ -19005,7 +19005,7 @@
         "status": "deferred"
       },
       "CL_INVALID_DEVICE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Device",
         "expression": "-33",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -19017,8 +19017,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_DEVICE_PARTITION_COUNT": {
         "ada": null,
@@ -19517,7 +19517,7 @@
         "status": "deferred"
       },
       "CL_INVALID_PLATFORM": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Platform",
         "expression": "-32",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -19529,8 +19529,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_PROGRAM": {
         "ada": null,
@@ -19661,7 +19661,7 @@
         "status": "deferred"
       },
       "CL_INVALID_VALUE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Value",
         "expression": "-30",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -19673,8 +19673,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_VA_API_MEDIA_ADAPTER_INTEL": {
         "ada": null,
@@ -24359,7 +24359,7 @@
         "status": "deferred"
       },
       "CL_PLATFORM_EXTENSIONS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Platform_Extensions",
         "expression": "0x0904",
         "form": "value",
         "group": "cl_platform_info",
@@ -24371,8 +24371,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PLATFORM_EXTENSIONS_WITH_VERSION": {
         "ada": null,
@@ -24455,7 +24455,7 @@
         "status": "deferred"
       },
       "CL_PLATFORM_NAME": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Platform_Name",
         "expression": "0x0902",
         "form": "value",
         "group": "cl_platform_info",
@@ -24467,8 +24467,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PLATFORM_NOT_FOUND_KHR": {
         "ada": "OpenCL.Raw.Platform_Not_Found_KHR",
@@ -24519,7 +24519,7 @@
         "status": "deferred"
       },
       "CL_PLATFORM_PROFILE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Platform_Profile",
         "expression": "0x0900",
         "form": "value",
         "group": "cl_platform_info",
@@ -24531,8 +24531,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PLATFORM_SEMAPHORE_EXPORT_HANDLE_TYPES_KHR": {
         "ada": null,
@@ -24615,7 +24615,7 @@
         "status": "deferred"
       },
       "CL_PLATFORM_VENDOR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Platform_Vendor",
         "expression": "0x0903",
         "form": "value",
         "group": "cl_platform_info",
@@ -24627,11 +24627,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PLATFORM_VERSION": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Platform_Version",
         "expression": "0x0901",
         "form": "value",
         "group": "cl_platform_info",
@@ -24643,8 +24643,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PREFERRED_DEVICES_FOR_D3D10_KHR": {
         "ada": null,
@@ -27376,7 +27376,7 @@
         "status": "deferred"
       },
       "CL_TRUE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.True_Value",
         "expression": "1",
         "form": "value",
         "group": "cl_bool",
@@ -27388,8 +27388,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_UCHAR_MAX": {
         "ada": null,
@@ -29288,7 +29288,7 @@
             "owner": "cl_khr_gl_event"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_GLuint": {
@@ -29324,7 +29324,7 @@
             "owner": "cl_intel_accelerator"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_accelerator_intel": {
@@ -29340,7 +29340,7 @@
             "owner": "cl_intel_accelerator"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_accelerator_type_intel": {
@@ -29358,7 +29358,7 @@
             "owner": "cl_intel_accelerator"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_addressing_mode": {
@@ -29376,11 +29376,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_bitfield": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Bitfield",
         "constant_dependencies": [],
         "dependencies": [
           "cl_ulong"
@@ -29394,11 +29394,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "used by an emitted mapping; no separate Ada declaration",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_bool": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Bool",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -29412,8 +29412,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_buffer_create_type": {
         "ada": null,
@@ -29430,7 +29430,7 @@
             "owner": "CL_VERSION_1_1"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_buffer_region": {
@@ -29466,7 +29466,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_channel_order": {
@@ -29484,7 +29484,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_channel_type": {
@@ -29502,11 +29502,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_char": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Char",
         "constant_dependencies": [],
         "dependencies": [
           "int8_t",
@@ -29521,8 +29521,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_command_buffer_flags_khr": {
         "ada": null,
@@ -29539,7 +29539,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_buffer_info_khr": {
@@ -29557,7 +29557,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_buffer_khr": {
@@ -29573,7 +29573,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_buffer_properties_khr": {
@@ -29591,7 +29591,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_buffer_state_khr": {
@@ -29609,7 +29609,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_buffer_update_type_khr": {
@@ -29627,7 +29627,7 @@
             "owner": "cl_khr_command_buffer_mutable_dispatch"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_properties_khr": {
@@ -29645,7 +29645,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_queue": {
@@ -29661,7 +29661,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_queue_capabilities_intel": {
@@ -29679,7 +29679,7 @@
             "owner": "cl_intel_command_queue_families"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_queue_info": {
@@ -29697,7 +29697,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_queue_properties": {
@@ -29715,7 +29715,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_command_type": {
@@ -29733,7 +29733,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_context": {
@@ -29749,7 +29749,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_context_info": {
@@ -29767,7 +29767,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_context_memory_initialize_khr": {
@@ -29785,7 +29785,7 @@
             "owner": "cl_khr_initialize_memory"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_context_properties": {
@@ -29821,7 +29821,7 @@
             "owner": "cl_img_safety_mechanisms"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_d3d10_device_set_khr": {
@@ -29839,7 +29839,7 @@
             "owner": "cl_khr_d3d10_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_d3d10_device_source_khr": {
@@ -29857,7 +29857,7 @@
             "owner": "cl_khr_d3d10_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_d3d11_device_set_khr": {
@@ -29875,7 +29875,7 @@
             "owner": "cl_khr_d3d11_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_d3d11_device_source_khr": {
@@ -29893,7 +29893,7 @@
             "owner": "cl_khr_d3d11_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_affinity_domain": {
@@ -29911,7 +29911,7 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_atomic_capabilities": {
@@ -29929,7 +29929,7 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_command_buffer_capabilities_khr": {
@@ -29947,7 +29947,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_controlled_termination_capabilities_arm": {
@@ -29965,7 +29965,7 @@
             "owner": "cl_arm_controlled_kernel_termination"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_device_enqueue_capabilities": {
@@ -29983,7 +29983,7 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_exec_capabilities": {
@@ -30001,7 +30001,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_feature_capabilities_intel": {
@@ -30019,7 +30019,7 @@
             "owner": "cl_intel_device_attribute_query"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_fp_atomic_capabilities_ext": {
@@ -30037,7 +30037,7 @@
             "owner": "cl_ext_float_atomics"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_fp_config": {
@@ -30055,7 +30055,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_id": {
@@ -30075,7 +30075,7 @@
         "status": "generated"
       },
       "cl_device_info": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Info",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -30089,8 +30089,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_device_integer_dot_product_acceleration_properties": {
         "ada": null,
@@ -30143,7 +30143,7 @@
             "owner": "CL_VERSION_3_1"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_integer_dot_product_capabilities_khr": {
@@ -30161,7 +30161,7 @@
             "owner": "cl_khr_integer_dot_product"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_kernel_clock_capabilities_khr": {
@@ -30179,7 +30179,7 @@
             "owner": "cl_khr_kernel_clock"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_local_mem_type": {
@@ -30197,7 +30197,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_mem_cache_type": {
@@ -30215,7 +30215,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_partition_property": {
@@ -30251,7 +30251,7 @@
             "owner": "cl_ext_device_fission"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_pci_bus_info_khr": {
@@ -30287,7 +30287,7 @@
             "owner": "cl_arm_scheduling_controls"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_scheduling_controls_capabilities_img": {
@@ -30305,7 +30305,7 @@
             "owner": "cl_img_scheduling_controls"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_svm_capabilities": {
@@ -30323,7 +30323,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_svm_capabilities_arm": {
@@ -30341,7 +30341,7 @@
             "owner": "cl_arm_shared_virtual_memory"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_terminate_capability_khr": {
@@ -30359,7 +30359,7 @@
             "owner": "cl_khr_terminate_context"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_device_type": {
@@ -30395,7 +30395,7 @@
             "owner": "cl_intel_unified_shared_memory"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_diagnostic_verbose_level_intel": {
@@ -30413,7 +30413,7 @@
             "owner": "cl_intel_driver_diagnostics"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_double": {
@@ -30450,7 +30450,7 @@
             "owner": "cl_intel_dx9_media_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_dx9_device_source_intel": {
@@ -30468,7 +30468,7 @@
             "owner": "cl_intel_dx9_media_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_dx9_media_adapter_set_khr": {
@@ -30486,7 +30486,7 @@
             "owner": "cl_khr_dx9_media_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_dx9_media_adapter_type_khr": {
@@ -30504,7 +30504,7 @@
             "owner": "cl_khr_dx9_media_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_dx9_surface_info_khr": {
@@ -30562,7 +30562,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_event_info": {
@@ -30580,7 +30580,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_external_memory_handle_type_khr": {
@@ -30598,7 +30598,7 @@
             "owner": "cl_khr_external_memory"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_external_semaphore_handle_type_khr": {
@@ -30616,7 +30616,7 @@
             "owner": "cl_khr_external_semaphore"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_filter_mode": {
@@ -30634,7 +30634,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_float": {
@@ -30671,7 +30671,7 @@
             "owner": "cl_khr_gl_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_gl_object_type": {
@@ -30689,7 +30689,7 @@
             "owner": "cl_khr_gl_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_gl_platform_info": {
@@ -30707,7 +30707,7 @@
             "owner": "cl_khr_gl_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_gl_texture_info": {
@@ -30725,7 +30725,7 @@
             "owner": "cl_khr_gl_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_half": {
@@ -30737,7 +30737,7 @@
         ],
         "kind": "typedef",
         "membership": [],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_icd_dispatch": {
@@ -30764,7 +30764,7 @@
             "owner": "cl_loader_info"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_image_desc": {
@@ -30822,7 +30822,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_image_pitch_info_qcom": {
@@ -30840,7 +30840,7 @@
             "owner": "cl_qcom_ext_host_ptr"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_image_requirements_info_ext": {
@@ -30858,7 +30858,7 @@
             "owner": "cl_ext_image_requirements_info"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_import_properties_arm": {
@@ -30911,7 +30911,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_kernel_allocation_info_intel": {
@@ -30950,7 +30950,7 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_kernel_arg_address_qualifier": {
@@ -30968,7 +30968,7 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_kernel_arg_info": {
@@ -30986,7 +30986,7 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_kernel_arg_type_qualifier": {
@@ -31004,7 +31004,7 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_kernel_exec_info": {
@@ -31022,7 +31022,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_kernel_exec_info_arm": {
@@ -31040,7 +31040,7 @@
             "owner": "cl_arm_shared_virtual_memory"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_kernel_info": {
@@ -31058,7 +31058,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_kernel_sub_group_info": {
@@ -31087,7 +31087,7 @@
             "owner": "cl_khr_subgroups"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_kernel_work_group_info": {
@@ -31105,7 +31105,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_khronos_vendor_id": {
@@ -31123,7 +31123,7 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_layer_api_version": {
@@ -31141,7 +31141,7 @@
             "owner": "cl_loader_layers"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_layer_info": {
@@ -31159,7 +31159,7 @@
             "owner": "cl_loader_layers"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_layer_properties": {
@@ -31177,11 +31177,11 @@
             "owner": "cl_loader_layers"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_long": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Long",
         "constant_dependencies": [],
         "dependencies": [
           "int64_t",
@@ -31196,8 +31196,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_map_flags": {
         "ada": null,
@@ -31214,7 +31214,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem": {
@@ -31230,7 +31230,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_advice_intel": {
@@ -31248,7 +31248,7 @@
             "owner": "cl_intel_unified_shared_memory"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_alloc_flags_img": {
@@ -31259,7 +31259,7 @@
         ],
         "kind": "typedef",
         "membership": [],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_alloc_flags_intel": {
@@ -31277,7 +31277,7 @@
             "owner": "cl_intel_unified_shared_memory"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_android_native_buffer_host_ptr": {
@@ -31314,7 +31314,7 @@
             "owner": "cl_ext_buffer_device_address"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_ext_host_ptr": {
@@ -31362,7 +31362,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_info": {
@@ -31380,7 +31380,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_info_intel": {
@@ -31398,7 +31398,7 @@
             "owner": "cl_intel_unified_shared_memory"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_ion_host_ptr": {
@@ -31436,7 +31436,7 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_migration_flags_ext": {
@@ -31454,7 +31454,7 @@
             "owner": "cl_ext_migrate_memobject"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_object_type": {
@@ -31472,7 +31472,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_properties": {
@@ -31490,7 +31490,7 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mem_properties_intel": {
@@ -31514,7 +31514,7 @@
             "owner": "cl_intel_create_buffer_with_properties"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mipmap_filter_mode_img": {
@@ -31532,7 +31532,7 @@
             "owner": "cl_img_generate_mipmap"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_motion_estimation_desc_intel": {
@@ -31568,7 +31568,7 @@
             "owner": "cl_khr_command_buffer_mutable_dispatch"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mutable_command_khr": {
@@ -31584,7 +31584,7 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mutable_dispatch_arg_khr": {
@@ -31622,7 +31622,7 @@
             "owner": "cl_khr_command_buffer_mutable_dispatch"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_mutable_dispatch_config_khr": {
@@ -31682,7 +31682,7 @@
             "owner": "cl_khr_command_buffer_mutable_dispatch"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_name_version": {
@@ -31742,7 +31742,7 @@
             "owner": "cl_qcom_perf_hint"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_pipe_info": {
@@ -31760,7 +31760,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_pipe_properties": {
@@ -31796,7 +31796,7 @@
             "owner": "cl_khr_command_buffer_multi_device"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_platform_id": {
@@ -31816,7 +31816,7 @@
         "status": "generated"
       },
       "cl_platform_info": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Platform_Info",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -31830,8 +31830,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_profiling_info": {
         "ada": null,
@@ -31848,7 +31848,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_program": {
@@ -31864,7 +31864,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_program_binary_type": {
@@ -31882,7 +31882,7 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_program_build_info": {
@@ -31900,7 +31900,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_program_info": {
@@ -31918,7 +31918,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_properties": {
@@ -31936,7 +31936,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_queue_family_properties_intel": {
@@ -31977,7 +31977,7 @@
             "owner": "cl_khr_priority_hints"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_queue_properties": {
@@ -31995,7 +31995,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_queue_properties_khr": {
@@ -32013,7 +32013,7 @@
             "owner": "cl_khr_create_command_queue"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_queue_throttle_khr": {
@@ -32031,7 +32031,7 @@
             "owner": "cl_khr_throttle_hints"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_sampler": {
@@ -32047,7 +32047,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_sampler_info": {
@@ -32065,7 +32065,7 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_sampler_properties": {
@@ -32083,7 +32083,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_semaphore_info_khr": {
@@ -32101,7 +32101,7 @@
             "owner": "cl_khr_semaphore"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_semaphore_khr": {
@@ -32123,7 +32123,7 @@
             "owner": "cl_khr_external_semaphore"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_semaphore_payload_khr": {
@@ -32141,7 +32141,7 @@
             "owner": "cl_khr_semaphore"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_semaphore_properties_khr": {
@@ -32159,7 +32159,7 @@
             "owner": "cl_khr_semaphore"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_semaphore_reimport_properties_khr": {
@@ -32177,7 +32177,7 @@
             "owner": "cl_khr_external_semaphore_sync_fd"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_semaphore_type_khr": {
@@ -32195,11 +32195,11 @@
             "owner": "cl_khr_semaphore"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_short": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Short",
         "constant_dependencies": [],
         "dependencies": [
           "int16_t",
@@ -32214,8 +32214,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_svm_alloc_access_flags_khr": {
         "ada": null,
@@ -32232,7 +32232,7 @@
             "owner": "cl_khr_unified_svm"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_svm_alloc_properties_khr": {
@@ -32250,7 +32250,7 @@
             "owner": "cl_khr_unified_svm"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_svm_capabilities_khr": {
@@ -32268,7 +32268,7 @@
             "owner": "cl_khr_unified_svm"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_svm_free_flags_khr": {
@@ -32286,7 +32286,7 @@
             "owner": "cl_khr_unified_svm"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_svm_free_properties_khr": {
@@ -32304,7 +32304,7 @@
             "owner": "cl_khr_unified_svm"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_svm_mem_flags": {
@@ -32322,7 +32322,7 @@
             "owner": "CL_VERSION_2_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_svm_mem_flags_arm": {
@@ -32340,7 +32340,7 @@
             "owner": "cl_arm_shared_virtual_memory"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_svm_pointer_info_khr": {
@@ -32358,7 +32358,7 @@
             "owner": "cl_khr_unified_svm"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_sync_point_khr": {
@@ -32376,11 +32376,11 @@
             "owner": "cl_khr_command_buffer"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_uchar": {
-        "ada": null,
+        "ada": "OpenCL.Raw.UChar",
         "constant_dependencies": [],
         "dependencies": [
           "stdint",
@@ -32395,8 +32395,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_uint": {
         "ada": "OpenCL.Raw.UInt",
@@ -32418,7 +32418,7 @@
         "status": "generated"
       },
       "cl_ulong": {
-        "ada": null,
+        "ada": "OpenCL.Raw.ULong",
         "constant_dependencies": [],
         "dependencies": [
           "stdint",
@@ -32433,8 +32433,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "used by an emitted mapping; no separate Ada declaration",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_unified_shared_memory_type_intel": {
         "ada": null,
@@ -32457,11 +32457,11 @@
             "owner": "cl_intel_kernel_allocations_info"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_ushort": {
-        "ada": null,
+        "ada": "OpenCL.Raw.UShort",
         "constant_dependencies": [],
         "dependencies": [
           "stdint",
@@ -32476,8 +32476,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_va_api_device_set_intel": {
         "ada": null,
@@ -32494,7 +32494,7 @@
             "owner": "cl_intel_va_api_media_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_va_api_device_source_intel": {
@@ -32512,7 +32512,7 @@
             "owner": "cl_intel_va_api_media_sharing"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_version": {
@@ -32530,7 +32530,7 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "cl_version_khr": {
@@ -32548,7 +32548,7 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "outside the discovery declaration selection",
         "status": "deferred"
       },
       "d3d10.h": {
@@ -32660,7 +32660,7 @@
         ],
         "kind": "basetype",
         "membership": [],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "used by an emitted mapping; no separate Ada declaration",
         "status": "deferred"
       },
       "int32_t": {
@@ -32682,7 +32682,7 @@
         ],
         "kind": "basetype",
         "membership": [],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "used by an emitted mapping; no separate Ada declaration",
         "status": "deferred"
       },
       "int8_t": {
@@ -32693,7 +32693,7 @@
         ],
         "kind": "basetype",
         "membership": [],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "used by an emitted mapping; no separate Ada declaration",
         "status": "deferred"
       },
       "intptr_t": {
@@ -32708,15 +32708,15 @@
         "status": "unsupported"
       },
       "size_t": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Size_T",
         "constant_dependencies": [],
         "dependencies": [
           "CL/cl_platform.h"
         ],
         "kind": "basetype",
         "membership": [],
-        "reason": "size_t: no ABI mapping for basetype size_t",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "stdint": {
         "ada": null,
@@ -32735,7 +32735,7 @@
         ],
         "kind": "basetype",
         "membership": [],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "used by an emitted mapping; no separate Ada declaration",
         "status": "deferred"
       },
       "uint32_t": {
@@ -32768,7 +32768,7 @@
         ],
         "kind": "basetype",
         "membership": [],
-        "reason": "outside the bootstrap declaration selection",
+        "reason": "used by an emitted mapping; no separate Ada declaration",
         "status": "deferred"
       },
       "unsigned char": {
@@ -32810,8 +32810,8 @@
         ],
         "kind": "basetype",
         "membership": [],
-        "reason": "void: no ABI mapping for basetype void",
-        "status": "unsupported"
+        "reason": "used by an emitted mapping; no separate Ada declaration",
+        "status": "deferred"
       },
       "wtypes.h": {
         "ada": null,
@@ -32824,25 +32824,37 @@
       }
     }
   },
-  "target": "Linux x86-64 C ABI; no calling convention overrides",
+  "synthesized": [
+    {
+      "ada": "OpenCL.Raw.Null_Device",
+      "for": "cl_device_id",
+      "kind": "null handle"
+    },
+    {
+      "ada": "OpenCL.Raw.Null_Platform",
+      "for": "cl_platform_id",
+      "kind": "null handle"
+    }
+  ],
+  "target": "GNAT/Linux C ABI with OpenCL ICD; qualification recorded separately",
   "totals": {
     "commands": {
-      "deferred": 48,
-      "generated": 2,
+      "deferred": 79,
+      "generated": 4,
       "registered": 252,
-      "unsupported": 202
+      "unsupported": 169
     },
     "constants": {
-      "deferred": 1261,
-      "generated": 4,
+      "deferred": 1232,
+      "generated": 33,
       "registered": 1334,
       "unsupported": 69
     },
     "types": {
-      "deferred": 156,
-      "generated": 5,
+      "deferred": 147,
+      "generated": 16,
       "registered": 249,
-      "unsupported": 88
+      "unsupported": 86
     }
   }
 }

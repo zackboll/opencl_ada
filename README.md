@@ -3,8 +3,9 @@
 [![CI](https://github.com/zackboll/opencl_ada/actions/workflows/ci.yml/badge.svg)](https://github.com/zackboll/opencl_ada/actions/workflows/ci.yml)
 
 An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
-development version (`0.1.0-dev`) can enumerate platforms and devices through
-the system OpenCL loader. It has no kernel execution or buffer API yet.
+development version (`0.1.0-dev`) enumerates platforms and devices and queries
+their information through the system OpenCL loader. It has no kernel execution
+or buffer API yet.
 
 ## Build and run
 
@@ -22,9 +23,9 @@ alr test
 ```
 
 The test builds a [separate Ada consumer](tests/src/opencl_smoke.adb) pinned to
-the checkout. It compares sizes, alignments, signedness, null handles,
-constants and call behavior with the pinned Khronos C headers, then requires
-a real platform and a non-null device ID. To select PoCL on a system with
+the checkout. It compares representations, ranges, constants and call
+behavior with the pinned Khronos C headers, then runs string, scalar, array
+and error-path queries against a real CPU device. To select PoCL on a system with
 multiple ICDs, run `OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr test`.
 A result of `-1001` means the loader could not find a platform. Check that
 a vendor ICD or PoCL is installed and visible.
@@ -68,10 +69,16 @@ begin
 end Count_Platforms;
 ```
 
-[OpenCL.Raw](src/opencl-raw.ads) preserves C status codes and caller-owned
-storage. For a list query, pass the first element of an array of aliased
-handles and a capacity that fits the array. The current build targets
-Linux x86-64. Other platforms and calling conventions are unverified.
+[OpenCL.Raw](src/opencl-raw.ads) also provides `Get_Platform_Info` and
+`Get_Device_Info`. Use a size query with `System.Null_Address`, then pass the
+address of storage sized and aligned for the value. See the [raw ABI guide](docs/abi.md)
+for caller responsibilities and target support. Run the standalone Ada-only
+consumer against the local crate:
+
+```sh
+cd examples/discovery
+OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run
+```
 
 ## Development
 
@@ -88,7 +95,8 @@ PYTHONPATH=tools python3 -m unittest discover -s tools/tests -v
 
 The [coverage report](generated/coverage.md) inventories the registry; it is
 not a claim of complete support for any OpenCL version. See the
-[generator guide](docs/generator/README.md), [source provenance](docs/provenance.md)
-and [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
+[generator guide](docs/generator/README.md), [source provenance](docs/provenance.md),
+[qualification record](docs/qualification/opencl-003.md) and
+[roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).
