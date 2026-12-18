@@ -148,8 +148,19 @@ Raw imports preserve registry ABI annotations and membership separately:
 legacy queue creation is core 1.0, deprecated in 2.0; the modern symbol
 is core 2.0. See [queue qualification](../qualification/opencl-006.md).
 
+The six memory and transfer symbols are core 1.0 declarations. The
+`cl_mem_flags` chain resolves through `cl_bitfield` to unsigned 64-bit
+storage; `cl_mem` and `cl_event` lower to distinct opaque handles. Their
+null values are separately counted as synthesized helpers. Transfer
+parameters retain `const` in the parsed and lowered models even when
+`void *` and `const void *` render identically as `System.Address`.
+Event wait-list and output pointers render as distinct nullable access
+forms. Allocation size, offset and transfer length all derive from `size_t`.
+See [buffer qualification](../qualification/opencl-007.md).
+
 Runtime qualification exercises platform/device discovery, managed contexts
-and host command queues. Parsed versions/extensions and generated
+and host command queues, buffer ownership and bounded blocking transfers.
+Parsed versions/extensions and generated
 declarations do not establish a device feature or full support for any
 OpenCL version.
 

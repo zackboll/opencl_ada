@@ -63,3 +63,12 @@ flush on release. The Platform Layer `clReleaseContext` contract explicitly
 includes attached queues in context lifetime. Queue Ada code and its test
 fixtures are independent implementations; expected C types and calls in the
 oracle are written against the unchanged pinned headers, not the Ada output.
+
+OPENCL-007 uses those same immutable inputs. Memory-object and transfer
+signatures, typedefs and enumerants are selected from `cl.xml` and ABI-tested
+using an independent oracle compiled against pinned `CL/cl.h` and its pinned
+includes. The OpenCL Runtime Layer informs lifetime, memory flags, metadata
+and transfer semantics. The managed implementation, mock reference and
+byte-storage model, and test programs were independently written for this
+repository without consulting or adapting a previous Ada OpenCL binding.
+No new upstream source or dependency is bundled.

@@ -51,12 +51,29 @@ package OpenCL.Raw is
    --  Unsigned cl_ulong-based property word in the pinned headers.
    type Queue_Properties is new Interfaces.Unsigned_64;
    --  Unsigned element of a command queue property list.
+
+   type Mem is private;
+   --  Opaque memory identity. Copying this value does not retain it.
+
+   type Mem_Flags is new Interfaces.Unsigned_64;
+   --  Full-width unsigned memory flag bitfield.
+   type Mem_Info is new Interfaces.Unsigned_32;
+   --  Selector for the type and layout of memory information.
+   type Mem_Object_Type is new Interfaces.Unsigned_32;
+   --  Native memory object kind.
+
+   type Event is private;
+   --  Opaque event identity; no managed event API is provided.
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
    --  No native context identity.
    Null_Command_Queue : constant Command_Queue;
    --  No native queue identity.
+   Null_Mem : constant Mem;
+   --  No native memory or event identity.
+   Null_Event : constant Event;
+   --  No native memory or event identity.
 
    Success : constant Int := 0;
    Device_Not_Found : constant Int := -1;
@@ -129,6 +146,22 @@ package OpenCL.Raw is
    --  Khronos CL_INVALID_COMMAND_QUEUE.
    Invalid_Queue_Properties : constant Int := -35;
    --  Khronos CL_INVALID_QUEUE_PROPERTIES.
+   Mem_Type : constant Mem_Info := 16#1100#;
+   Mem_Flags_Info : constant Mem_Info := 16#1101#;
+   Mem_Size : constant Mem_Info := 16#1102#;
+   Mem_Reference_Count : constant Mem_Info := 16#1105#;
+   Mem_Context : constant Mem_Info := 16#1106#;
+   Mem_Object_Buffer : constant Mem_Object_Type := 16#10F0#;
+   Mem_Read_Write : constant Mem_Flags := 16#1#;
+   Mem_Write_Only : constant Mem_Flags := 16#2#;
+   Mem_Read_Only : constant Mem_Flags := 16#4#;
+   Mem_Object_Allocation_Failure : constant Int := -4;
+   Invalid_Mem_Object : constant Int := -38;
+   Invalid_Host_Ptr : constant Int := -37;
+   Invalid_Buffer_Size : constant Int := -61;
+   Invalid_Event_Wait_List : constant Int := -57;
+   Misaligned_Sub_Buffer_Offset : constant Int := -13;
+   Exec_Status_Error_For_Events_In_Wait_List : constant Int := -14;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -305,13 +338,111 @@ package OpenCL.Raw is
    --  @param Item A live native queue.
    --  @return The native OpenCL status.
 
+   function Create_Buffer
+     (On_Context  : Context;
+      Flags       : Mem_Flags;
+      Size        : Size_T;
+      Host_Ptr    : System.Address;
+      Errcode_Ret : access Int) return Mem
+     with Import, Convention => C, External_Name => "clCreateBuffer";
+   --  Create one owned memory reference on success.
+   --  @param On_Context The native parent context.
+   --  @param Flags Native creation flags, subject to the OpenCL contract.
+   --  @param Size Allocation size in native bytes.
+   --  @param Host_Ptr Null or host storage per the selected flags.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return The memory handle, or null on failure.
+
+   function Retain_Mem_Object
+     (Item : Mem) return Int
+     with Import, Convention => C, External_Name => "clRetainMemObject";
+   --  Acquire one additional native memory reference on success.
+   --  @param Item A live native memory object.
+   --  @return The native OpenCL status.
+
+   function Release_Mem_Object
+     (Item : Mem) return Int
+     with Import, Convention => C, External_Name => "clReleaseMemObject";
+   --  Release one native memory reference.
+   --  @param Item A live native memory object.
+   --  @return The native OpenCL status.
+
+   function Get_Mem_Object_Info
+     (Item                 : Mem;
+      Param_Name           : Mem_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetMemObjectInfo";
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+   --  @param Item A live native memory object.
+   --  @param Param_Name Selector determining the native value layout.
+   --  @param Param_Value_Size Capacity in bytes (zero for a size query).
+   --  @param Param_Value Writable aligned storage or System.Null_Address.
+   --  @param Param_Value_Size_Ret Optional writable byte count.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Read_Buffer
+     (Item                    : Command_Queue;
+      Buffer                  : Mem;
+      Blocking_Read           : Bool;
+      Offset                  : Size_T;
+      Size                    : Size_T;
+      Ptr                     : System.Address;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueReadBuffer";
+   --  Enqueue a buffer transfer under the native OpenCL lifetime rules.
+   --  @param Item A live native command queue.
+   --  @param Buffer A live buffer in the same native context.
+   --  @param Blocking_Read CL_TRUE or CL_FALSE.
+   --  @param Offset Offset in buffer bytes.
+   --  @param Size Number of bytes to transfer.
+   --  @param Ptr Writable destination; must remain valid until completion.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Write_Buffer
+     (Item                    : Command_Queue;
+      Buffer                  : Mem;
+      Blocking_Write          : Bool;
+      Offset                  : Size_T;
+      Size                    : Size_T;
+      Ptr                     : System.Address;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueWriteBuffer";
+   --  Enqueue a buffer transfer under the native OpenCL lifetime rules.
+   --  @param Item A live native command queue.
+   --  @param Buffer A live buffer in the same native context.
+   --  @param Blocking_Write CL_TRUE or CL_FALSE.
+   --  @param Offset Offset in buffer bytes.
+   --  @param Size Number of bytes to transfer.
+   --  @param Ptr Read-only source; must remain valid until completion.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
 private
    type Platform_ID is new System.Address;
    type Device_ID is new System.Address;
    type Context is new System.Address;
    type Command_Queue is new System.Address;
+   type Mem is new System.Address;
+   type Event is new System.Address;
    Null_Platform : constant Platform_ID := Platform_ID (System.Null_Address);
    Null_Device : constant Device_ID := Device_ID (System.Null_Address);
    Null_Context : constant Context := Context (System.Null_Address);
    Null_Command_Queue : constant Command_Queue := Command_Queue (System.Null_Address);
+   Null_Mem : constant Mem := Mem (System.Null_Address);
+   Null_Event : constant Event := Event (System.Null_Address);
 end OpenCL.Raw;

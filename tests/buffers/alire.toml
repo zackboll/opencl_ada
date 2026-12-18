@@ -1,0 +1,11 @@
+name = "opencl_buffer_tests"
+description = "Pinned-header memory ABI, deterministic transfers and PoCL qualification"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+project-files = ["buffer_tests.gpr"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

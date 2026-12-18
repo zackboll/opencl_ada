@@ -55,8 +55,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ocl-icd-opencl-dev pocl-opencl-icd
-      - name: Verify required queue symbols in the system OpenCL loader
-        run: python3 tools/tests/verify_queue_loader.py
+      - name: Verify required queue and buffer symbols in the system OpenCL loader
+        run: |
+          python3 tools/tests/verify_queue_loader.py
+          python3 tools/tests/verify_buffer_loader.py
       - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
         with:
           version: '2.1.1'
@@ -73,7 +75,7 @@ jobs:
           alr -n exec -- gnatls --version
           alr -n exec -- gcc --version
           alr -n exec -- gprbuild --version
-      - name: Check the C ABI, typed lifecycle and discovery mocks, and PoCL
+      - name: Check the C ABI, deterministic mocks, and PoCL
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: |
@@ -83,10 +85,17 @@ jobs:
             cat alire/alr_test_local.log
           fi
           exit "$status"
-      - name: Build the Ada-only distribution and run all four independent Alire consumers
+      - name: Repeat deterministic buffer scenarios 20 times
+        run: |
+          for i in $(seq 20); do timeout 30 ./tests/buffers/bin/buffer_mock || exit; done
+      - name: Build the Ada-only distribution and run all five independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
+      - name: Qualify public GNATdoc output
+        run: |
+          alr -n install --prefix="$RUNNER_TEMP/opencl-gnatdoc" gnatdoc_bin=26.0.0
+          GNATDOC="$RUNNER_TEMP/opencl-gnatdoc/bin/gnatdoc" sh tools/tests/qualify_gnatdoc.sh
       - name: Verify the loader's no-platform error path
         run: |
           empty=$(mktemp -d)
@@ -100,11 +109,14 @@ jobs:
         run: python3 tools/tests/qualify_context_mutations.py
       - name: Exercise queue ABI and parent-child lifetime negative controls
         run: python3 tools/tests/qualify_queue_mutations.py
-      - name: Verify exact OPENCL-004 and OPENCL-005 declarations, license and pins
+      - name: Exercise buffer ABI, ownership and transfer negative controls
+        run: python3 tools/tests/qualify_buffer_mutations.py
+      - name: Verify exact OPENCL-004, OPENCL-005 and OPENCL-006 declarations, license and pins
         run: |
           git fetch --no-tags --depth=1 origin \
             35f4535ccaca9357a2f4dc6c1a4258c3443661d3 \
-            458f59f56b1ffb4389d0432fc0cca05f2a61b22b
+            458f59f56b1ffb4389d0432fc0cca05f2a61b22b \
+            5a9fb9c66c8fd789243c93644815c495862f4338
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

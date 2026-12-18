@@ -387,10 +387,17 @@ class PinnedRegistryTests(unittest.TestCase):
             commands.dependencies(self.api, replace(cmd, result=None))
 
     def test_discovery_selection_dependencies_and_collisions(self):
+        # Isolate the discovery policy: transfers also consume cl_bool as a
+        # formal, which would fail earlier than the constant-specific check.
+        discovery = {name: ada for name, ada in policy.COMMANDS.items()
+                     if name in ("clGetPlatformIDs", "clGetPlatformInfo", "clGetDeviceIDs", "clGetDeviceInfo")}
+        overrides = {key: value for key, value in policy.PARAM_NAMES.items() if key[0] in discovery}
         for missing, diagnostic in (("size_t", "select Ada mappings for size_t"),
                                     ("cl_bool", "CL_FALSE: select Ada mapping for cl_bool")):
             with self.subTest(missing=missing), patch.object(policy, "TYPES", {
-                    name: ada for name, ada in policy.TYPES.items() if name != missing}):
+                    name: ada for name, ada in policy.TYPES.items() if name != missing}), \
+                    patch.object(policy, "COMMANDS", discovery), patch.object(policy, "PARAM_NAMES", overrides), \
+                    patch.object(policy, "CALLBACKS", {}):
                 with self.assertRaisesRegex(RegistryError, diagnostic):
                     emit.raw(self.api, self.pins)
         with patch.dict(policy.TYPES, {"cl_device_info": "platform_info"}):
@@ -504,6 +511,52 @@ class PinnedRegistryTests(unittest.TestCase):
             members = self.api.memberships["command", name]
             self.assertEqual([m.owner for m in members if m.kind == "feature" and m.action == "require"],
                              ["CL_VERSION_" + version])
+
+    def test_transfer_pointer_qualifiers_and_order(self):
+        for direction, const in (("Read", False), ("Write", True)):
+            with self.subTest(direction=direction):
+                cmd = self.api.commands[f"clEnqueue{direction}Buffer"]
+                result, args = commands.lower(self.api, cmd)
+                self.assertEqual(result.render(policy.TYPES), "Int")
+                self.assertEqual([p.name for p in cmd.parameters], [
+                    "command_queue", "buffer", "blocking_" + direction.lower(), "offset", "size", "ptr",
+                    "num_events_in_wait_list", "event_wait_list", "event"])
+                self.assertEqual([arg.render(policy.TYPES) for arg in args], [
+                    "Command_Queue", "Mem", "Bool", "Size_T", "Size_T", "System.Address", "UInt",
+                    "access constant Event", "access Event"])
+                for slots in ([p.type for p in cmd.parameters], args):
+                    self.assertEqual([slots[i].const for i in (5, 7, 8)], [const, True, False])
+
+    def test_memory_typedefs_and_nullable_handles(self):
+        self.assertEqual(resolve(self.api, "cl_mem_flags"),
+                         (Scalar(64, False, 8), ("uint64_t", "cl_ulong", "cl_bitfield", "cl_mem_flags")))
+        for name in ("cl_mem_info", "cl_mem_object_type"):
+            self.assertEqual(resolve(self.api, name), (Scalar(32, False, 4), ("uint32_t", "cl_uint", name)))
+        ada, _, _ = emit.raw(self.api, self.pins)
+        for name in ("Mem", "Event"):
+            self.assertIn(f"type {name} is new System.Address;", ada)
+            self.assertIn(f"Null_{name} : constant {name} := {name} (System.Null_Address);", ada)
+
+    def test_memory_command_selection_and_core_membership(self):
+        _, emitted, _ = emit.raw(self.api, self.pins)
+        for name, output, signature in (
+                ("clCreateBuffer", "Mem", ["Context", "Mem_Flags", "Size_T", "System.Address", "access Int"]),
+                ("clRetainMemObject", "Int", ["Mem"]), ("clReleaseMemObject", "Int", ["Mem"]),
+                ("clGetMemObjectInfo", "Int", ["Mem", "Mem_Info", "Size_T", "System.Address", "access Size_T"]),
+                ("clEnqueueReadBuffer", "Int", None), ("clEnqueueWriteBuffer", "Int", None)):
+            with self.subTest(name=name):
+                self.assertIn(name, emitted["command"])
+                result, args = commands.lower(self.api, self.api.commands[name])
+                self.assertEqual(result.render(policy.TYPES), output)
+                if signature is not None:
+                    self.assertEqual([arg.render(policy.TYPES) for arg in args], signature)
+                self.assertEqual([m.owner for m in self.api.memberships["command", name]
+                                  if m.kind == "feature" and m.action == "require"], ["CL_VERSION_1_0"])
+
+    def test_missing_event_dependency_is_rejected(self):
+        with patch.dict(policy.TYPES, {k: v for k, v in policy.TYPES.items() if k != "cl_event"}, clear=True):
+            with self.assertRaisesRegex(RegistryError, "clEnqueueReadBuffer: select Ada mappings for cl_event"):
+                emit.raw(self.api, self.pins)
 
     def test_queue_key_has_distinct_type_and_one_registry_identity(self):
         ada, emitted, _ = emit.raw(self.api, self.pins)
