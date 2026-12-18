@@ -8,7 +8,8 @@ with OpenCL.Raw;
 with OpenCL.Results;
 
 package OpenCL.Kernels is
-   --  Named kernels, bounded metadata and typed arguments; no execution.
+   --  Named kernels, bounded metadata and typed arguments. See OpenCL.Execution
+   --  for synchronous dispatch.
    --  The caller must synchronize access, closure and finalization of the
    --  same owner, and keep input owners and borrowed devices live during calls.
 
@@ -248,7 +249,8 @@ package OpenCL.Kernels is
      (Owner : Kernel; Device : Discovery.Device; Budget : Discovery.Limits := Discovery.Default_Limits)
       return Memory_Sizes.Result;
    --  Native query, including implementation requirements and (per spec)
-   --  dynamic argument bytes. Do not add Bound_Local_Memory_Bytes to it.
+   --  dynamic argument bytes. Do not add Bound_Local_Memory_Bytes to report
+   --  actual consumption; execution may sum them as a conservative bound.
    --  @param Owner An open kernel.
    --  @param Device The explicit non-null borrowed device identity.
    --  @param Budget Bounds native metadata storage.

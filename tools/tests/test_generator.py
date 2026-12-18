@@ -624,8 +624,7 @@ class PinnedRegistryTests(unittest.TestCase):
                 self.assertEqual(actual.render(policy.TYPES), result)
                 self.assertEqual([arg.render(policy.TYPES) for arg in args], formals)
                 self.assertIn(name, policy.COMMANDS)
-        for name in ("clEnqueueNDRangeKernel", "clCreateKernelsInProgram",
-                     "clCloneKernel", "clGetKernelArgInfo"):
+        for name in ("clCreateKernelsInProgram", "clCloneKernel", "clGetKernelArgInfo"):
             self.assertNotIn(name, policy.COMMANDS)
 
     def test_set_kernel_arg_const_void(self):
@@ -636,6 +635,18 @@ class PinnedRegistryTests(unittest.TestCase):
                          ["Kernel", "UInt", "Size_T", "System.Address"])
         self.assertEqual((cmd.parameters[3].type.base, cmd.parameters[3].type.pointers), ("void", 1))
         self.assertTrue(args[3].const)
+
+    def test_ndrange_signature(self):
+        cmd = self.api.commands["clEnqueueNDRangeKernel"]
+        self.assertIn(cmd.name, policy.COMMANDS)
+        result, args = commands.lower(self.api, cmd)
+        self.assertEqual(result.render(policy.TYPES), "Int")
+        self.assertEqual([a.render(policy.TYPES) for a in args],
+                         ["Command_Queue", "Kernel", "UInt", *["access constant Size_T"] * 3,
+                          "UInt", "access constant Event", "access Event"])
+        self.assertEqual([p.name for p in cmd.parameters[2:]],
+                         ["work_dim", "global_work_offset", "global_work_size", "local_work_size",
+                          "num_events_in_wait_list", "event_wait_list", "event"])
 
     def test_kernel_argument_float_whitelist(self):
         ada, _, _ = emit.raw(self.api, self.pins)

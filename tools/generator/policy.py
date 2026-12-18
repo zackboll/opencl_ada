@@ -21,7 +21,8 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clGetProgramInfo": "Get_Program_Info", "clGetProgramBuildInfo": "Get_Program_Build_Info",
             "clCreateKernel": "Create_Kernel", "clRetainKernel": "Retain_Kernel",
             "clReleaseKernel": "Release_Kernel", "clGetKernelInfo": "Get_Kernel_Info",
-            "clGetKernelWorkGroupInfo": "Get_Kernel_Work_Group_Info", "clSetKernelArg": "Set_Kernel_Arg"}
+            "clGetKernelWorkGroupInfo": "Get_Kernel_Work_Group_Info", "clSetKernelArg": "Set_Kernel_Arg",
+            "clEnqueueNDRangeKernel": "Enqueue_ND_Range_Kernel"}
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
@@ -36,7 +37,8 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_program": "Program", "cl_program_info": "Program_Info",
          "cl_program_build_info": "Program_Build_Info", "cl_build_status": "Build_Status",
          "cl_kernel": "Kernel", "cl_kernel_info": "Kernel_Info",
-         "cl_kernel_work_group_info": "Kernel_Work_Group_Info", "cl_float": "Float", "cl_double": "Double"}
+         "cl_kernel_work_group_info": "Kernel_Work_Group_Info", "cl_float": "Float", "cl_double": "Double",
+         "cl_program_binary_type": "Program_Binary_Type", "cl_device_fp_config": "Device_FP_Config"}
 # Only these exact scalar typedefs (not their aliases or pointer forms) are qualified.
 FLOAT_TYPEDEFS = {"cl_float": ("float", 4, "Interfaces.C.C_float"),
                   "cl_double": ("double", 8, "Interfaces.C.double")}
@@ -57,6 +59,7 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clGetProgramBuildInfo", "device"): "On_Device",
                ("clCreateKernel", "program"): "On_Program",
                ("clGetKernelWorkGroupInfo", "device"): "On_Device",
+               ("clEnqueueNDRangeKernel", "kernel"): "On_Kernel",
                **{(name, "kernel"): "Item" for name in
                    ("clRetainKernel", "clReleaseKernel", "clGetKernelInfo", "clGetKernelWorkGroupInfo",
                     "clSetKernelArg")},
@@ -65,10 +68,11 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                    "clGetProgramBuildInfo")},
                **{(name, "memobj"): "Item" for name in
                   ("clRetainMemObject", "clReleaseMemObject", "clGetMemObjectInfo")},
-               **{(name, "event"): "Event_Ret" for name in ("clEnqueueReadBuffer", "clEnqueueWriteBuffer")},
+               **{(name, "event"): "Event_Ret" for name in
+                   ("clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel")},
                **{(name, "command_queue"): "Item" for name in
                   ("clRetainCommandQueue", "clReleaseCommandQueue", "clGetCommandQueueInfo", "clFlush", "clFinish",
-                   "clEnqueueReadBuffer", "clEnqueueWriteBuffer")}}
+                    "clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel")}}
 CALLBACKS = {("clCreateContext", "pfn_notify"): "Context_Notify",
              ("clCreateContextFromType", "pfn_notify"): "Context_Notify",
              ("clBuildProgram", "pfn_notify"): "Program_Notify"}
@@ -184,6 +188,18 @@ CONSTANTS = {
     "CL_INVALID_ARG_INDEX": ("Invalid_Arg_Index", "cl_int"),
     "CL_INVALID_ARG_VALUE": ("Invalid_Arg_Value", "cl_int"),
     "CL_INVALID_ARG_SIZE": ("Invalid_Arg_Size", "cl_int"),
+    "CL_INVALID_KERNEL_ARGS": ("Invalid_Kernel_Args", "cl_int"),
+    "CL_INVALID_WORK_DIMENSION": ("Invalid_Work_Dimension", "cl_int"),
+    "CL_INVALID_WORK_GROUP_SIZE": ("Invalid_Work_Group_Size", "cl_int"),
+    "CL_INVALID_WORK_ITEM_SIZE": ("Invalid_Work_Item_Size", "cl_int"),
+    "CL_INVALID_GLOBAL_OFFSET": ("Invalid_Global_Offset", "cl_int"),
+    "CL_INVALID_GLOBAL_WORK_SIZE": ("Invalid_Global_Work_Size", "cl_int"),
+    "CL_DEVICE_LOCAL_MEM_SIZE": ("Device_Local_Mem_Size", "cl_device_info"),
+    "CL_DEVICE_ADDRESS_BITS": ("Device_Address_Bits", "cl_device_info"),
+    "CL_DEVICE_DOUBLE_FP_CONFIG": ("Device_Double_FP_Config", "cl_device_info"),
+    "CL_DEVICE_QUEUE_PROPERTIES": ("Device_Queue_Properties", "cl_device_info"),
+    "CL_PROGRAM_BINARY_TYPE": ("Program_Binary_Type_Info", "cl_program_build_info"),
+    "CL_PROGRAM_BINARY_TYPE_EXECUTABLE": ("Program_Binary_Type_Executable", "cl_program_binary_type"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

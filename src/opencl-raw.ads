@@ -83,6 +83,8 @@ package OpenCL.Raw is
    --  Selector for per-device kernel work-group information.
    type Float is new Interfaces.C.C_float;
    type Double is new Interfaces.C.double;
+   type Program_Binary_Type is new Interfaces.Unsigned_32;
+   type Device_FP_Config is new Interfaces.Unsigned_64;
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -219,6 +221,18 @@ package OpenCL.Raw is
    Invalid_Arg_Index : constant Int := -49;
    Invalid_Arg_Value : constant Int := -50;
    Invalid_Arg_Size : constant Int := -51;
+   Invalid_Kernel_Args : constant Int := -52;
+   Invalid_Work_Dimension : constant Int := -53;
+   Invalid_Work_Group_Size : constant Int := -54;
+   Invalid_Work_Item_Size : constant Int := -55;
+   Invalid_Global_Offset : constant Int := -56;
+   Invalid_Global_Work_Size : constant Int := -63;
+   Device_Local_Mem_Size : constant Device_Info := 16#1023#;
+   Device_Address_Bits : constant Device_Info := 16#100D#;
+   Device_Double_FP_Config : constant Device_Info := 16#1032#;
+   Device_Queue_Properties : constant Device_Info := 16#102A#;
+   Program_Binary_Type_Info : constant Program_Build_Info := 16#1184#;
+   Program_Binary_Type_Executable : constant Program_Binary_Type := 16#4#;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -617,6 +631,22 @@ package OpenCL.Raw is
    --  Zero-based index, native byte size, and address of read-only argument storage.
    --  Pass System.Null_Address where allowed (e.g. local memory). Argument bytes
    --  are copied during the call; the kernel does not retain memory objects.
+
+   function Enqueue_ND_Range_Kernel
+     (Item                    : Command_Queue;
+      On_Kernel               : Kernel;
+      Work_Dim                : UInt;
+      Global_Work_Offset      : access constant Size_T;
+      Global_Work_Size        : access constant Size_T;
+      Local_Work_Size         : access constant Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueNDRangeKernel";
+   --  Enqueue without waiting for completion. Geometry pointers, when
+   --  supplied, address Work_Dim contiguous native size_t values.
+   --  Offsets, local sizes, wait list and event output may be null
+   --  under the native contract. No Ada array descriptors are passed.
 
 private
    type Platform_ID is new System.Address;

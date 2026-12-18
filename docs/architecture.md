@@ -416,7 +416,8 @@ charged its previous size. `Bound_Local_Memory_Bytes` reports only requested
 dynamic bytes and fails if any slot is uncertain. It is distinct from native
 `CL_KERNEL_LOCAL_MEM_SIZE` (implementation/compiler requirements, static and
 per spec dynamic bytes), and from device-wide capacity. Do not add the dynamic
-total to the native value or use either as a guarantee of launch fit.
+total to the native value to report actual consumption or use either as a
+guarantee of launch fit.
 
 `Arguments_Ready` checks that all native indices have a known managed binding
 (including the vacuously ready zero-argument kernel). It does not prove that
@@ -428,3 +429,61 @@ parallel. Raw borrowing remains non-owning; an external native kernel retain
 does not extend argument-buffer lifetimes. After managed closure, external
 Raw users must own any buffer references they still need. Direct Raw argument
 mutation invalidates managed bookkeeping; inspections cannot detect it.
+
+## Managed synchronous execution
+
+`OpenCL.Execution.Run` takes an open managed queue and kernel. Every native
+argument index must have a known managed assignment and there must be no
+pending cleanup. The preflight queries both native context identities, the
+queue's device and the kernel's associated program, and checks both per-device
+build status and executable binary type. Binary-type discovery requires OpenCL
+1.2. No owner is constructed for the borrowed program, and there is no implicit
+build or extra retain. The original program and context owners may already
+have closed or finalized.
+
+Geometry vectors accept any integer lower bound; elements in increasing index
+order are X, Y, Z. Global sizes must have one to three positive elements. Empty
+offsets or local sizes pass null. Offsets, sizes and offset-plus-extent are
+checked against host and device `size_t`; products are checked before
+multiplication. `Limits` defaults to 16,777,216 global work-items and the
+standard discovery metadata budget. Explicit local sizes must divide the
+corresponding global sizes and fit the per-dimension, device-wide and
+kernel-specific limits. Three zero compile-time dimensions mean no requirement;
+three positive values require matching explicit local sizes (implicit higher
+dimensions are one). Mixed zeros are invalid metadata. Preferred multiples
+are only hints. When allowed and omitted, local-size selection is the runtime's
+responsibility; the binding imposes no uniformity policy on that choice.
+
+Local memory is preflighted by comparing the sum of the native kernel
+observation and the managed dynamic requests against the device capacity,
+using subtraction to avoid overflow. The result keeps all three observations
+and the capacity decision separate. Some PoCL runtimes omit dynamic requests
+from the native query. This policy still rejects an oversized dynamic request,
+but it may double-count dynamic bytes on runtimes that report them, rejecting
+otherwise valid launches. The bound is not actual memory consumption and
+acceptance does not guarantee native resource availability.
+
+Successful validation calls enqueue exactly once with zero event count and
+null event pointers, followed by exactly one Finish only if enqueue succeeded.
+There is no implicit Flush, retry, event creation or per-command event status.
+The result distinguishes preflight rejection (including metadata-query errors
+with their exact native status), enqueue failure, queue-wide completion and
+accepted enqueue with unknown completion. Each native phase has a separate
+exact status, including success, when called.
+
+Finish can block for an implementation-dependent duration and include unrelated
+prior work. No timeout or cancellation is provided. On unknown completion,
+do not assume outputs are ready and do not automatically resubmit. Keep the
+same queue available for explicit `Command_Queues.Finish` recovery before
+conflicting operations. A successful Finish is queue-wide synchronization;
+it does not retrieve a per-command outcome or create dependencies between
+otherwise unordered commands. For out-of-order queues, establish required
+ordering beforehand, e.g. with completed blocking writes or a prior Finish.
+
+Callers must synchronize execution with argument mutation, raw handle use,
+owner closure/finalization, and conflicting device-buffer use. Concurrent
+mutation of the same queue or kernel is not supported. Geometry arrays are
+private to the invocation and live through enqueue only. Managed buffer
+references remain in the kernel's argument state. Native commands hold the
+resources they need; native release is not cancellation. Keep a managed
+buffer owner for host readback; a borrowed argument identity cannot create one.

@@ -16,7 +16,8 @@ regression test for later generated declarations.
 | OPENCL-008 | Managed source programs and synchronous builds | [Qualification](qualification/opencl-008.md) of program ownership, context attachment, explicit device selection and bounded per-device build diagnostics |
 | OPENCL-009 | Managed named kernel ownership and typed metadata | [Qualification](qualification/opencl-009.md) of kernel/program/context attachments and explicit-device work-group queries |
 | OPENCL-010 | Typed kernel arguments, without execution | [Qualification](qualification/opencl-010.md) of scalar representations, buffer references, replacement/cleanup and local-memory accounting |
-| OPENCL-011 (recommended) | First synchronous managed NDRange path | Qualify queue/kernel context and device compatibility, dimension/size and local-memory limits, argument readiness and actual scalar/buffer consumption; define completion and failure semantics |
+| OPENCL-011 | Synchronous managed NDRange path | [Qualification](qualification/opencl-011.md) of launch preflight, queue-wide completion and verified CPU computation |
+| OPENCL-012 (recommended) | Managed event ownership and explicit dependencies | Qualify native retain/release, per-command observation and event lifetime before adding asynchronous operations or altering buffer-transfer lifetimes |
 | Later | Extended programs and arguments, events, images, samplers | Qualify dependency chains, profiling and nonblocking operations separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
 | Later | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |
@@ -50,3 +51,8 @@ launch geometry, events, profiling, nonblocking operations, kernel argument
 introspection, half, vectors, structures/unions, arbitrary records or managed
 address arguments, images, samplers, and SVM. OPENCL-011 should verify the values
 actually consumed by kernels, not assume that PoCL assignment success did so.
+
+OPENCL-011 defers managed event objects and wait lists, per-command event
+execution status, profiling, asynchronous kernel execution, nonblocking
+transfers, explicit nonuniform work-groups, automatic launch-size tuning,
+multi-device scheduling, images, samplers and SVM.

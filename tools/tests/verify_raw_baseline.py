@@ -13,7 +13,8 @@ BASELINES = {"OPENCL-004": "35f4535ccaca9357a2f4dc6c1a4258c3443661d3",
              "OPENCL-006": "5a9fb9c66c8fd789243c93644815c495862f4338",
              "OPENCL-007": "1965bfdbc282fa8db3ea92a5976c5850a5620248",
              "OPENCL-008": "10b0a88a9ebdd431675948860a9f2c18c482474c",
-             "OPENCL-009": "211190703baf44070370d2db4944ca5cd0bfd44d"}
+             "OPENCL-009": "211190703baf44070370d2db4944ca5cd0bfd44d",
+             "OPENCL-010-R1": "ee193e8bf29e4e71b1b672be468ad244e9a43a8f"}
 
 
 def git(*args):

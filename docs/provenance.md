@@ -97,3 +97,13 @@ scalar layout. The pinned [Runtime Layer](https://github.com/KhronosGroup/OpenCL
 defines copied argument storage, non-retention, resource-failure uncertainty
 and local-memory selector semantics. No prior Ada OpenCL binding was consulted,
 copied or adapted. No vendored file, attribution or license changed.
+
+OPENCL-011 uses the same independent `cl.xml` and C header pins for NDRange,
+associated selectors and status codes. The managed launch policy and the C
+execution fixtures were written for this repository without consulting,
+copying or adapting a prior Ada OpenCL binding. The pinned Runtime Layer's
+[NDRange](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L11998),
+[kernel release](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L10887)
+and [Finish](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L14638)
+sections define enqueue acceptance, deferred destruction and queue-wide
+completion. No upstream files, attributions or license changed.

@@ -6,8 +6,9 @@ An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
 development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
 host transfers, source programs with synchronous compilation and bounded
-diagnostics, and named kernels with typed metadata and argument bindings. It
-uses the system OpenCL loader. It does not execute kernels or manage events.
+diagnostics, and named kernels with typed metadata, argument bindings and
+bounded synchronous NDRange execution. It uses the system OpenCL loader.
+There are no managed events, asynchronous launches or nonblocking transfers.
 
 ## Build and run
 
@@ -161,6 +162,33 @@ the original Buffer owner is safe after assignment. Check `Assignment` and
 `Arguments_Ready` is bookkeeping, not a signature or launch check. See the
 [argument contracts](docs/architecture.md#managed-kernel-arguments).
 
+### Run a managed kernel
+
+Run the complete [vector-addition example](examples/vector_add/src/opencl_vector_add.adb)
+as a standalone Alire consumer:
+
+```sh
+cd examples/vector_add
+OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run
+```
+
+The example discovers a CPU device, builds an OpenCL C program, writes two
+buffers, binds the buffers and a typed bias, and checks all 256 results against
+`(A + 3 * B + Bias) mod 256`. All resources are managed; the example uses no
+native addresses. `OpenCL.Execution.Run (Queue, Kernel, [256])` asks the
+runtime to select a local size. You can also supply offsets and explicit
+uniform local sizes for one, two or three dimensions.
+
+Inspect `Execution_Result.State`: `Not_Enqueued` identifies where preflight
+stopped, `Enqueue_Failed` preserves the native enqueue status, `Completed`
+means the queue finished, and `Completion_Unknown` means enqueue succeeded
+but Finish did not establish completion. In that last case, do not use the
+output or resubmit automatically. Explicitly `Finish` the same queue before
+conflicting operations. Finish can block without a timeout and does not
+establish prior dependencies for an out-of-order queue. See the
+[execution contract](docs/architecture.md#managed-synchronous-execution)
+for geometry, lifetime, resource limits and the conservative local-memory policy.
+
 ## Development
 
 `OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
@@ -183,7 +211,8 @@ not a claim of complete support for any OpenCL version. See the
 [buffer qualification record](docs/qualification/opencl-007.md),
 [program qualification record](docs/qualification/opencl-008.md),
 [kernel qualification record](docs/qualification/opencl-009.md),
-[argument qualification record](docs/qualification/opencl-010.md) and
+[argument qualification record](docs/qualification/opencl-010.md),
+[execution qualification record](docs/qualification/opencl-011.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

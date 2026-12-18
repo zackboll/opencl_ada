@@ -222,3 +222,17 @@ actual loader export check. Host FP64 layout does not imply device support.
 `cl_bool` is a host API boolean, not a typed OpenCL C kernel bool argument.
 Half, vectors, structures/unions, arbitrary records and byte/address managed
 setters, samplers, images and SVM are out of scope.
+
+## NDRange enqueue
+
+The generated `Enqueue_ND_Range_Kernel` directly imports
+`clEnqueueNDRangeKernel`: queue, kernel, `UInt` dimension count, three
+read-only native `size_t` pointers, `UInt` event count, read-only event-list
+pointer, writable event-output pointer, and signed `Int` status. Optional
+pointers map to native null. The managed path passes first-element pointers
+to contiguous aliased C arrays, never array descriptors; it creates no events.
+The C oracle checks the exact Khronos prototype, pointer alignment and
+ordering, full-width counts, distinct high bits in `size_t` elements, null
+and non-null optional pointers, and writable event output. The local-memory
+capacity selector returns `cl_ulong`, not `size_t`. The system loader symbol
+is checked separately from linker interposition.
