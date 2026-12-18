@@ -127,3 +127,30 @@ signedness/width, selectors and both event-pointer cases. It forwards offsets,
 allocation and transfer lengths above 32 bits but does not allocate that
 much storage. Managed `Byte_Array` component size, alignment and stride are
 checked against C `unsigned char` on each native qualification target.
+
+## Program and compiler information
+
+`Program` is a distinct opaque pointer-sized identity. The selectors
+`Program_Info` and `Program_Build_Info` use `cl_uint` representation;
+`Build_Status` uses signed `cl_int` representation. The negative values for
+none, error and in-progress are not operation return codes.
+
+The pinned `clCreateProgramWithSource` declaration is `const char **` for
+source: pass `access Source_Char_Pointer` to the first of `Count` contiguous,
+aliased pointer slots, each containing a thin C pointer to read-only
+characters. The slots themselves are writable. `Count` is `UInt`;
+`Lengths` is null or points to the first of `Count` contiguous native
+`Size_T` values; each zero length or a null array selects native NUL
+termination. Keep the slots, lengths and source bytes live during the call.
+`Errcode_Ret` is an optional writable `Int` pointer. Raw callers may pass
+multiple sources and control logical byte lengths explicitly.
+
+`Build_Program` takes a native `UInt` count, a nullable thin pointer to the
+device list, a nullable thin pointer to constant option characters, a
+nullable `Program_Notify` C-convention access-to-procedure, and native
+`User_Data`. With a non-null callback, follow OpenCL's lifetime and thread
+rules, and contain all Ada exceptions before returning to C. The oracle
+tests callback forwarding on the calling thread using a library-level Ada
+subprogram. This is not managed callback registration. Program and build
+queries use the same size/storage/returned-size protocol as discovery;
+build queries additionally take a native device identity.

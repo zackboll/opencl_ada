@@ -13,8 +13,9 @@ regression test for later generated declarations.
 | OPENCL-005 | Contexts, native property words, and raw callbacks | [Qualification](qualification/opencl-005.md) of the limited owner, malformed results, release ordering, and native callback ABI |
 | OPENCL-006 | Managed command queues | [Qualification](qualification/opencl-006.md) of explicit creation paths, typed properties, queue queries and native context lifetime; no buffer or execution API |
 | OPENCL-007 | Managed host buffers and bounded, blocking buffer transfers | [Qualification](qualification/opencl-007.md) of memory-object ownership, context attachment, checked offsets and lengths, and exact error propagation |
-| OPENCL-008 (recommended) | Managed source programs and synchronous builds | Qualify program ownership, native context attachment, explicit device selection and bounded build-log retrieval before adding kernel execution |
-| Later | Programs, kernels, events, images, samplers | Report build diagnostics, execute kernels and qualify dependency chains and profiling |
+| OPENCL-008 | Managed source programs and synchronous builds | [Qualification](qualification/opencl-008.md) of program ownership, context attachment, explicit device selection and bounded per-device build diagnostics |
+| OPENCL-009 (recommended) | Managed kernel creation and ownership | Qualify kernel/program attachment, named creation and kernel metadata; leave argument binding and execution to a subsequent milestone |
+| Later | Extended programs, kernel arguments and execution, events, images, samplers | Qualify argument lifetimes, NDRange execution, dependency chains and profiling separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
 | Later | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |
 
@@ -30,3 +31,9 @@ OPENCL-007 explicitly defers nonblocking transfers, managed events and event
 profiling, memory mapping/unmapping, sub-buffers, images, shared virtual
 memory, arbitrary host-pointer lifetime management, programs and kernels,
 device-to-device copies and asynchronous callbacks.
+
+OPENCL-008 explicitly defers program binaries, intermediate-language
+programs, separate compilation and linking, specialization constants,
+compiler unloading, asynchronous builds, managed build callbacks, kernel
+enumeration, kernel creation and ownership, kernel arguments, NDRange
+execution, managed events, and nonblocking memory transfers.

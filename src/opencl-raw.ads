@@ -64,6 +64,15 @@ package OpenCL.Raw is
 
    type Event is private;
    --  Opaque event identity; no managed event API is provided.
+   type Program is private;
+   --  Opaque program identity. Copying this value does not retain it.
+
+   type Program_Info is new Interfaces.Unsigned_32;
+   --  Selector for the type and layout of program information.
+   type Program_Build_Info is new Interfaces.Unsigned_32;
+   --  Selector for per-device build information.
+   type Build_Status is new Interfaces.Integer_32;
+   --  Signed compilation status, distinct from a query's return status.
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -74,6 +83,8 @@ package OpenCL.Raw is
    --  No native memory or event identity.
    Null_Event : constant Event;
    --  No native memory or event identity.
+   Null_Program : constant Program;
+   --  No native program identity.
 
    Success : constant Int := 0;
    Device_Not_Found : constant Int := -1;
@@ -162,8 +173,29 @@ package OpenCL.Raw is
    Invalid_Event_Wait_List : constant Int := -57;
    Misaligned_Sub_Buffer_Offset : constant Int := -13;
    Exec_Status_Error_For_Events_In_Wait_List : constant Int := -14;
+   Program_Reference_Count : constant Program_Info := 16#1160#;
+   Program_Context : constant Program_Info := 16#1161#;
+   Program_Num_Devices : constant Program_Info := 16#1162#;
+   Program_Devices : constant Program_Info := 16#1163#;
+   Program_Build_Status : constant Program_Build_Info := 16#1181#;
+   Program_Build_Options : constant Program_Build_Info := 16#1182#;
+   Program_Build_Log : constant Program_Build_Info := 16#1183#;
+   Build_Success : constant Build_Status := 0;
+   Build_None : constant Build_Status := -1;
+   Build_Error : constant Build_Status := -2;
+   Build_In_Progress : constant Build_Status := -3;
+   Compiler_Not_Available : constant Int := -3;
+   Build_Program_Failure : constant Int := -11;
+   Invalid_Binary : constant Int := -42;
+   Invalid_Build_Options : constant Int := -43;
+   Invalid_Program : constant Int := -44;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
+
+   type Source_Char_Pointer is access constant Interfaces.C.char
+     with Convention => C;
+   --  A thin pointer to read-only source bytes. The native pointer slots
+   --  themselves are not const in the pinned declaration.
 
    type Context_Notify is access procedure
      (Errinfo      : access constant Interfaces.C.char;
@@ -175,6 +207,13 @@ package OpenCL.Raw is
    --  Keep the callback and User_Data valid for the context lifetime.
    --  A release need not destroy the context. Contain all Ada exceptions
    --  before returning to C. Nested callbacks/trampolines are not qualified.
+
+   type Program_Notify is access procedure
+     (Item      : Program;
+      User_Data : System.Address)
+     with Convention => C;
+   --  Nullable C build notification. Keep the callback and User_Data
+   --  valid through notification; contain Ada exceptions before returning to C.
 
    --  Pass zero and null for a count query. For a list query, the caller
    --  supplies at least Num_Entries contiguous aliased elements, passing
@@ -432,6 +471,67 @@ package OpenCL.Raw is
    --  @param Event_Ret Optional writable event handle storage.
    --  @return The native OpenCL status.
 
+   function Create_Program_With_Source
+     (On_Context  : Context;
+      Count       : UInt;
+      Strings     : access Source_Char_Pointer;
+      Lengths     : access constant Size_T;
+      Errcode_Ret : access Int) return Program
+     with Import, Convention => C, External_Name => "clCreateProgramWithSource";
+   --  Create one owned program reference without compiling.
+   --  Strings points to Count contiguous source pointers.
+   --  Lengths is null or points to Count contiguous native size_t values.
+   --  A null Lengths or zero element selects NUL-terminated input.
+   --  Errcode_Ret is optional; keep all storage live through the call.
+
+   function Retain_Program
+     (Item : Program) return Int
+     with Import, Convention => C, External_Name => "clRetainProgram";
+   --  Acquire one native program reference on success.
+
+   function Release_Program
+     (Item : Program) return Int
+     with Import, Convention => C, External_Name => "clReleaseProgram";
+   --  Release one native program reference.
+
+   function Build_Program
+     (Item        : Program;
+      Num_Devices : UInt;
+      Device_List : access constant Device_ID;
+      Options     : access constant Interfaces.C.char;
+      Pfn_Notify  : Program_Notify;
+      User_Data   : System.Address) return Int
+     with Import, Convention => C, External_Name => "clBuildProgram";
+   --  Device_List and Options are nullable under the native contract.
+   --  A null Pfn_Notify selects synchronous compilation.
+
+   function Get_Program_Info
+     (Item                 : Program;
+      Param_Name           : Program_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetProgramInfo";
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+
+   function Get_Program_Build_Info
+     (Item                 : Program;
+      On_Device            : Device_ID;
+      Param_Name           : Program_Build_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetProgramBuildInfo";
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+
 private
    type Platform_ID is new System.Address;
    type Device_ID is new System.Address;
@@ -439,10 +539,12 @@ private
    type Command_Queue is new System.Address;
    type Mem is new System.Address;
    type Event is new System.Address;
+   type Program is new System.Address;
    Null_Platform : constant Platform_ID := Platform_ID (System.Null_Address);
    Null_Device : constant Device_ID := Device_ID (System.Null_Address);
    Null_Context : constant Context := Context (System.Null_Address);
    Null_Command_Queue : constant Command_Queue := Command_Queue (System.Null_Address);
    Null_Mem : constant Mem := Mem (System.Null_Address);
    Null_Event : constant Event := Event (System.Null_Address);
+   Null_Program : constant Program := Program (System.Null_Address);
 end OpenCL.Raw;

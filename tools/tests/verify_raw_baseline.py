@@ -10,7 +10,8 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 BASELINES = {"OPENCL-004": "35f4535ccaca9357a2f4dc6c1a4258c3443661d3",
              "OPENCL-005": "458f59f56b1ffb4389d0432fc0cca05f2a61b22b",
-             "OPENCL-006": "5a9fb9c66c8fd789243c93644815c495862f4338"}
+             "OPENCL-006": "5a9fb9c66c8fd789243c93644815c495862f4338",
+             "OPENCL-007": "1965bfdbc282fa8db3ea92a5976c5850a5620248"}
 
 
 def git(*args):
@@ -34,7 +35,8 @@ def verify(label, base):
             if line in {"", "private", "end OpenCL.Raw;"} or line.startswith("--"):
                 continue
             pending.append(line)
-            if line.endswith(";") and not line.startswith("(") and not pending[0].startswith(("function ", "type Context_Notify is access")):
+            if line.endswith(";") and not line.startswith("(") and not (
+                    pending[0].startswith("function ") or " is access " in pending[0]):
                 records.append(tuple(pending))
                 pending = []
             elif line.startswith("with ") and line.endswith(";"):

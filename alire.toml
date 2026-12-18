@@ -33,3 +33,8 @@ command = ["sh", "run.sh"]
 type = "test"
 directory = "tests/buffers"
 command = ["sh", "run.sh"]
+
+[[actions]]
+type = "test"
+directory = "tests/programs"
+command = ["sh", "run.sh"]

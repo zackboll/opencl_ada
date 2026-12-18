@@ -1,0 +1,41 @@
+--  SPDX-License-Identifier: Apache-2.0
+with "opencl_ada";
+
+project Program_Tests is
+   type Mode is ("abi", "mock", "live");
+   Target : Mode := external ("PROGRAM_TEST_MODE", "abi");
+   for Object_Dir use "obj/" & Target;
+   for Exec_Dir use "bin";
+   for Source_Dirs use (Target);
+   for Main use ("program_" & Target & ".adb");
+   case Target is
+      when "abi" | "mock" =>
+         for Languages use ("Ada", "C");
+      when "live" =>
+         for Languages use ("Ada");
+   end case;
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnata");
+      for Default_Switches ("C") use
+        ("-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread",
+         "-I" & OpenCL_Ada'Project_Dir & "upstream/khronos/headers");
+   end Compiler;
+
+   Program_Wrappers := ("-Wl,--wrap=clCreateProgramWithSource", "-Wl,--wrap=clRetainProgram",
+                        "-Wl,--wrap=clReleaseProgram", "-Wl,--wrap=clBuildProgram",
+                        "-Wl,--wrap=clGetProgramInfo", "-Wl,--wrap=clGetProgramBuildInfo");
+   package Linker is
+      case Target is
+         when "abi" =>
+            for Default_Switches ("Ada") use Program_Wrappers;
+         when "mock" =>
+            for Default_Switches ("Ada") use Program_Wrappers &
+              ("-pthread", "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clRetainContext",
+               "-Wl,--wrap=clReleaseContext", "-Wl,--wrap=clCreateCommandQueue",
+               "-Wl,--wrap=clReleaseCommandQueue", "-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clReleaseMemObject");
+         when "live" =>
+            null;
+      end case;
+   end Linker;
+end Program_Tests;

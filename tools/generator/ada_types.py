@@ -85,14 +85,16 @@ def resolve(registry, name):
     return Scalar(scalar.bits, scalar.signed, alignment), chain
 
 
-def lower_declarator(registry, decl, *, result=False):
+def lower_declarator(registry, decl, *, result=False, source_pointer=None):
     if decl is None:
         raise RegistryError("missing command return type")
     if decl.kind != "object":
         raise Unsupported(f"{decl.kind} declarator: {decl.spelling}")
     if decl.array is not None:
         raise Unsupported("array declarator")
-    if decl.pointers > 1:
+    if source_pointer is not None and (decl.base, decl.pointers, decl.const) != ("char", 2, True):
+        raise Unsupported("source pointer array requires const char **")
+    if decl.pointers > 1 and source_pointer is None:
         raise Unsupported("pointer-to-pointer declarator")
     if result and decl.pointers:
         raise Unsupported("pointer result")
@@ -105,6 +107,8 @@ def lower_declarator(registry, decl, *, result=False):
         validate_basetype(external)
         validate_header_reference(external, registry.types)
         if decl.base == "char":
+            if source_pointer is not None:
+                return LoweredDeclarator(None, access=True, native=source_pointer)
             if decl.pointers == 1 and decl.const:
                 return LoweredDeclarator(None, access=True, const=True, native="Interfaces.C.char")
             raise Unsupported("unqualified C char declarator")

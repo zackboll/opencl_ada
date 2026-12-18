@@ -15,3 +15,10 @@ for entity in Default_Max_Transfer_Bytes Byte_Array Associated_Context Reference
     grep -Fqi "$entity" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes the managed buffer API'
+page=$(grep -ilF '<h1>OpenCL.Programs</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Create_From_Source Close Is_Open Borrow Associated_Context Reference_Count Number_Of_Devices \
+              Associated_Devices Build Build_Status Build_Options Build_Log Default_Max_Source_Bytes Build_Limits; do
+    grep -Eiq ">$entity<" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes the managed program API'
