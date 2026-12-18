@@ -15,8 +15,9 @@ regression test for later generated declarations.
 | OPENCL-007 | Managed host buffers and bounded, blocking buffer transfers | [Qualification](qualification/opencl-007.md) of memory-object ownership, context attachment, checked offsets and lengths, and exact error propagation |
 | OPENCL-008 | Managed source programs and synchronous builds | [Qualification](qualification/opencl-008.md) of program ownership, context attachment, explicit device selection and bounded per-device build diagnostics |
 | OPENCL-009 | Managed named kernel ownership and typed metadata | [Qualification](qualification/opencl-009.md) of kernel/program/context attachments and explicit-device work-group queries |
-| OPENCL-010 (recommended) | Typed kernel arguments, without execution | Qualify exact scalar representations, managed buffer arguments, local-memory arguments and argument-dependent local memory accounting; establish ownership and synchronization rules before launch work |
-| Later | Extended programs, kernel arguments and execution, events, images, samplers | Qualify argument lifetimes, NDRange execution, dependency chains and profiling separately |
+| OPENCL-010 | Typed kernel arguments, without execution | [Qualification](qualification/opencl-010.md) of scalar representations, buffer references, replacement/cleanup and local-memory accounting |
+| OPENCL-011 (recommended) | First synchronous managed NDRange path | Qualify queue/kernel context and device compatibility, dimension/size and local-memory limits, argument readiness and actual scalar/buffer consumption; define completion and failure semantics |
+| Later | Extended programs and arguments, events, images, samplers | Qualify dependency chains, profiling and nonblocking operations separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
 | Later | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |
 
@@ -43,3 +44,9 @@ OPENCL-009 explicitly defers kernel argument binding (typed scalar, buffer and
 local-memory arguments), kernel argument introspection, NDRange execution and
 launch geometry validation, managed events and profiling, asynchronous
 execution, kernel cloning and enumeration, and nonblocking transfers.
+
+OPENCL-010 defers NDRange execution, queue/kernel execution compatibility and
+launch geometry, events, profiling, nonblocking operations, kernel argument
+introspection, half, vectors, structures/unions, arbitrary records or managed
+address arguments, images, samplers, and SVM. OPENCL-011 should verify the values
+actually consumed by kernels, not assume that PoCL assignment success did so.

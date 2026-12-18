@@ -192,3 +192,33 @@ full conformance to any OpenCL version.
 
 [ocl10]: https://registry.khronos.org/OpenCL/specs/opencl-1.0.pdf
 [ocl11]: https://registry.khronos.org/OpenCL/specs/opencl-1.1.pdf
+
+## Kernel argument storage
+
+`Set_Kernel_Arg` imports `clSetKernelArg`: opaque kernel by value, zero-based
+unsigned 32-bit `cl_uint` index, native `size_t` byte count, `const void *`
+as `System.Address`, and signed `cl_int` status. The IR retains constness;
+the Ada address carrier does not enforce it. Pass naturally aligned storage
+live until return; the native call copies its bytes. For a buffer, pass the
+address of a `cl_mem` object containing the handle, with size `sizeof(cl_mem)`
+(8 bytes, 8-byte alignment on the qualified Linux targets), **not** the
+handle as a data address or the allocation size. Local allocation passes a
+null pointer and a positive native byte count in the managed API.
+
+| OpenCL C scalars | Raw Ada types | Width |
+| --- | --- | --- |
+| `char`, `uchar` | `Char`, `UChar` | 8 bits, signed and unsigned |
+| `short`, `ushort` | `Short`, `UShort` | 16 bits, signed and unsigned |
+| `int`, `uint` | `Int`, `UInt` | 32 bits, signed and unsigned |
+| `long`, `ulong` | `Long`, `ULong` | 64 bits, signed and unsigned |
+| `float` | `Float` (`Interfaces.C.C_float` parent) | IEEE binary32 |
+| `double` | `Double` (`Interfaces.C.double` parent) | IEEE binary64 |
+
+The pinned non-Windows Khronos header typedefs `cl_float` and `cl_double` to
+C `float` and `double`; the XML adds their natural 4- and 8-byte alignments.
+The C oracle uses independent sizes, alignments, distinctive bit patterns and
+constants on Linux x86-64 and AArch64. Its wrapped calls are separate from the
+actual loader export check. Host FP64 layout does not imply device support.
+`cl_bool` is a host API boolean, not a typed OpenCL C kernel bool argument.
+Half, vectors, structures/unions, arbitrary records and byte/address managed
+setters, samplers, images and SVM are out of scope.

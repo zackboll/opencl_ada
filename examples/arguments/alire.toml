@@ -1,0 +1,11 @@
+name = "opencl_managed_arguments"
+description = "Standalone typed kernel argument binding without execution"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_managed_arguments"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

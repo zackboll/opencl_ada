@@ -6,8 +6,8 @@ An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
 development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
 host transfers, source programs with synchronous compilation and bounded
-diagnostics, and named kernels with typed metadata. It uses the system
-OpenCL loader. It does not bind kernel arguments, execute kernels, or manage events.
+diagnostics, and named kernels with typed metadata and argument bindings. It
+uses the system OpenCL loader. It does not execute kernels or manage events.
 
 ## Build and run
 
@@ -91,6 +91,7 @@ remains a separate consumer of [OpenCL.Raw](src/opencl-raw.ads); see the
 (cd examples/buffers && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/programs && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/kernels && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+(cd examples/arguments && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
 The [managed context example](examples/contexts/src/opencl_managed_context.adb)
@@ -151,6 +152,15 @@ default 4 KiB native storage cap including the terminator. Work-group queries
 require an explicit device; their results are not launch validation. See the
 [managed kernel contracts](docs/architecture.md#managed-kernels-and-work-group-metadata).
 
+The [managed argument example](examples/arguments/src/opencl_managed_arguments.adb)
+sets a typed `int`, a buffer, and a positive local-memory size, then checks
+readiness and managed dynamic bytes without enqueuing anything. Indices are
+zero-based. Each managed buffer binding retains its own reference, so closing
+the original Buffer owner is safe after assignment. Check `Assignment` and
+`Cleanup` separately: a successful replacement can leave a release to retry.
+`Arguments_Ready` is bookkeeping, not a signature or launch check. See the
+[argument contracts](docs/architecture.md#managed-kernel-arguments).
+
 ## Development
 
 `OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
@@ -172,7 +182,8 @@ not a claim of complete support for any OpenCL version. See the
 [queue qualification record](docs/qualification/opencl-006.md),
 [buffer qualification record](docs/qualification/opencl-007.md),
 [program qualification record](docs/qualification/opencl-008.md),
-[kernel qualification record](docs/qualification/opencl-009.md) and
+[kernel qualification record](docs/qualification/opencl-009.md),
+[argument qualification record](docs/qualification/opencl-010.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

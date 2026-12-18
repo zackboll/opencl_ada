@@ -183,7 +183,19 @@ Parsed versions/extensions and generated
 declarations do not establish a device feature or full support for any
 OpenCL version.
 
+## Kernel argument additions
+
+OPENCL-010 selects only `clSetKernelArg`, its three argument-error constants,
+and `cl_float`/`cl_double` in addition to the previously selected declarations.
+The lowered `const void *` preserves its pointee constness in the IR even
+though it emits the same `System.Address` as a writable void pointer. The
+floating exception is an exact typedef-chain and alignment whitelist using
+GNAT C interop types. It does not add bare floating C roots, floating aliases,
+vectors or any floating command declarators. Pinned-header and loader probes
+are independent of the generator. `clEnqueueNDRangeKernel` remains deferred.
+
 ## Update pinned Khronos inputs
+
 
 1. Choose explicit releases/commits from official Khronos repositories. Use
    `git ls-remote` to verify the tag and peeled commit; review version changes

@@ -8,7 +8,7 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 32 | 26 | 8 | 34/55 | 92/314 |
+| 1.0 | 66 | 33 | 25 | 8 | 36/55 | 95/314 |
 | 1.1 | 8 | 0 | 8 | 0 | 0/1 | 4/32 |
 | 1.2 | 15 | 0 | 12 | 3 | 0/9 | 2/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 33 | 165 | 54 |
-| Types | 249 | 37 | 133 | 79 |
-| Constants | 1334 | 99 | 1166 | 69 |
+| Commands | 252 | 34 | 164 | 54 |
+| Types | 249 | 39 | 135 | 75 |
+| Constants | 1334 | 102 | 1163 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -63,3 +63,4 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clRetainKernel` → `OpenCL.Raw.Retain_Kernel` (CL_VERSION_1_0)
 - `clRetainMemObject` → `OpenCL.Raw.Retain_Mem_Object` (CL_VERSION_1_0)
 - `clRetainProgram` → `OpenCL.Raw.Retain_Program` (CL_VERSION_1_0)
+- `clSetKernelArg` → `OpenCL.Raw.Set_Kernel_Arg` (CL_VERSION_1_0)

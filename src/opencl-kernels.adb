@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with Ada.Unchecked_Deallocation;
 with Interfaces;
 with Interfaces.C;
 with OpenCL.Discovery.Borrowing;
@@ -12,13 +13,17 @@ package body OpenCL.Kernels is
    package D renames Discovery;
    package Views renames D.Borrowing;
    package R renames Results;
-   use type CL.Kernel, CL.Program, CL.Context, CL.Device_ID, CL.Int, CL.Size_T,
-            Interfaces.Unsigned_64, R.Outcome_Kind;
+   use type CL.Kernel, CL.Program, CL.Context, CL.Device_ID, CL.Int, CL.Size_T, CL.Mem, CL.UInt,
+            Interfaces.Unsigned_32, Interfaces.Unsigned_64, R.Outcome_Kind;
 
    package Characters is new Queries.Scratch (C.char_array);
 
    function Is_Open (Owner : Kernel) return Boolean is (Owner.ID /= CL.Null_Kernel);
    function Borrow (Owner : Kernel) return CL.Kernel is (Owner.ID);
+   function Has_Pending_Cleanup (Owner : Kernel) return Boolean is
+     (Owner.Pending /= CL.Null_Mem or else (not Is_Open (Owner) and then Owner.Entries /= null));
+
+   procedure Free is new Ada.Unchecked_Deallocation (Argument_Entry, Entry_Access);
 
    procedure Create
      (Owner : in out Kernel; On_Program : Programs.Program; Name : String;
@@ -27,7 +32,9 @@ package body OpenCL.Kernels is
       Unwritten : constant CL.Int := CL.Int'First;
       Length : constant Interfaces.Unsigned_64 := Name'Length;
    begin
-      if Is_Open (Owner) or else not Programs.Is_Open (On_Program) or else Length = 0 then
+      if Is_Open (Owner) or else Has_Pending_Cleanup (Owner)
+        or else not Programs.Is_Open (On_Program) or else Length = 0
+      then
          Result := (Kind => R.Invalid_Argument, Status => <>);
       elsif Length >= Interfaces.Unsigned_64 (Max_Name_Bytes)
         or else Length >= Interfaces.Unsigned_64 (Natural'Last)
@@ -69,6 +76,49 @@ package body OpenCL.Kernels is
          Result := (Kind => R.Resource_Limit, Status => <>);
    end Create;
 
+   procedure Retry_Cleanup (Owner : in out Kernel; Result : out R.Outcome) is
+      procedure Release (ID : in out CL.Mem) is
+         Code : CL.Int;
+      begin
+         if ID /= CL.Null_Mem then
+            Code := CL.Release_Mem_Object (ID);
+            if Code = CL.Success then
+               ID := CL.Null_Mem;
+            elsif Result.Kind = R.Success then
+               Result := (R.Runtime_Failure, (True, Code));
+            end if;
+         end if;
+      end Release;
+
+      Current : Entry_Access := Owner.Entries;
+      Previous : Entry_Access;
+   begin
+      Result := (Kind => R.Success, Status => <>);
+      Release (Owner.Pending);
+      if not Is_Open (Owner) then
+         while Current /= null loop
+            Release (Current.Memory);
+            if Current.Memory = CL.Null_Mem then
+               declare
+                  Next : constant Entry_Access := Current.Next;
+               begin
+                  if Previous = null then
+                     Owner.Entries := Next;
+                  else
+                     Previous.Next := Next;
+                  end if;
+                  Free (Current);
+                  Owner.Tracked := Owner.Tracked - 1;
+                  Current := Next;
+               end;
+            else
+               Previous := Current;
+               Current := Current.Next;
+            end if;
+         end loop;
+      end if;
+   end Retry_Cleanup;
+
    procedure Close (Owner : in out Kernel; Result : out R.Outcome) is
    begin
       if Is_Open (Owner) then
@@ -82,13 +132,36 @@ package body OpenCL.Kernels is
             Owner.ID := CL.Null_Kernel;
          end;
       end if;
-      Result := (Kind => R.Success, Status => <>);
+      Retry_Cleanup (Owner, Result);
    end Close;
 
    overriding procedure Finalize (Owner : in out Kernel) is
       Ignored : R.Outcome;
+      Current : Entry_Access;
    begin
-      Close (Owner, Ignored);
+      begin
+         Close (Owner, Ignored);
+      exception
+         when others => null;
+      end;
+      --  Preserve the original one-attempt kernel finalization contract.
+      --  If release failed, Retry_Cleanup attempts only the independent
+      --  pending reference. It never releases live argument bindings.
+      if Has_Pending_Cleanup (Owner) then
+         begin
+            Retry_Cleanup (Owner, Ignored);
+         exception
+            when others => null;
+         end;
+      end if;
+      --  A refusing runtime can leave native references outstanding. If the
+      --  kernel was never released, do not drop its potentially live buffers.
+      --  The Ada owner cannot be retried once gone; reclaim its Ada nodes.
+      while Owner.Entries /= null loop
+         Current := Owner.Entries;
+         Owner.Entries := Current.Next;
+         Free (Current);
+      end loop;
    exception
       when others => null;
    end Finalize;
@@ -130,6 +203,308 @@ package body OpenCL.Kernels is
                                  return Counts.Result renames Fetch_Args;
    function Reference_Count (Owner : Kernel; Budget : D.Limits := D.Default_Limits)
                              return Counts.Result renames Fetch_Refs;
+
+   function Find (Owner : Kernel; Index : Argument_Index) return Entry_Access is
+      Entry_Node : Entry_Access := Owner.Entries;
+   begin
+      while Entry_Node /= null and then Entry_Node.Index /= Index loop
+         Entry_Node := Entry_Node.Next;
+      end loop;
+      return Entry_Node;
+   end Find;
+
+   function Validate_Index (Owner : Kernel; Index : Argument_Index; Budget : D.Limits) return R.Outcome is
+      Count : constant Counts.Result := Number_Of_Arguments (Owner, Budget);
+   begin
+      if Count.Kind /= R.Success then
+         return (Count.Kind, Count.Status);
+      elsif Index >= Argument_Index (Count.Value) then
+         return (Kind => R.Invalid_Argument, Status => <>);
+      end if;
+      return (Kind => R.Success, Status => <>);
+   end Validate_Index;
+
+   function Argument_State (Owner : Kernel; Index : Argument_Index; Budget : D.Limits := D.Default_Limits)
+                            return Argument_States.Result
+   is
+      Check : constant R.Outcome := Validate_Index (Owner, Index, Budget);
+      Node : Entry_Access;
+   begin
+      if Check.Kind /= R.Success then
+         return Argument_States.Failed (Check.Kind, Check.Status);
+      end if;
+      Node := Find (Owner, Index);
+      return (Kind => R.Success, Status => <>, Value => (if Node = null then (Kind => Unset) else Node.State));
+   end Argument_State;
+
+   function Number_Of_Assigned_Arguments (Owner : Kernel) return Counts.Result is
+      Node : Entry_Access := Owner.Entries;
+      Count : D.Count := 0;
+   begin
+      if not Is_Open (Owner) then
+         return Counts.Failed (R.Invalid_Argument);
+      end if;
+      while Node /= null loop
+         if Node.State.Kind in Scalar | Buffer | Local_Memory then
+            Count := Count + 1;
+         end if;
+         Node := Node.Next;
+      end loop;
+      return (Kind => R.Success, Status => <>, Value => Count);
+   end Number_Of_Assigned_Arguments;
+
+   function Arguments_Ready (Owner : Kernel; Budget : D.Limits := D.Default_Limits) return Readiness.Result is
+      Count : constant Counts.Result := Number_Of_Arguments (Owner, Budget);
+      Known : D.Count;
+   begin
+      if Count.Kind /= R.Success then
+         return Readiness.Failed (Count.Kind, Count.Status);
+      end if;
+      Known := Number_Of_Assigned_Arguments (Owner).Value;
+      return (Kind => R.Success, Status => <>, Value => Known = Count.Value and then Known = D.Count (Owner.Tracked));
+   end Arguments_Ready;
+
+   function Bound_Local_Memory_Bytes (Owner : Kernel) return Memory_Sizes.Result is
+      Node : Entry_Access := Owner.Entries;
+      Total : D.Byte_Count := 0;
+   begin
+      if not Is_Open (Owner) then
+         return Memory_Sizes.Failed (R.Invalid_Argument);
+      end if;
+      while Node /= null loop
+         if Node.State.Kind = Uncertain then
+            return Memory_Sizes.Failed (R.Inconsistent_Response);
+         end if;
+         Total := Total + Node.Local_Upper_Bound;
+         Node := Node.Next;
+      end loop;
+      return (Kind => R.Success, Status => <>, Value => Total);
+   end Bound_Local_Memory_Bytes;
+
+   function Check_Context (Owner : Kernel; Value : Buffers.Buffer; Budget : D.Limits) return R.Outcome is
+      K_Context : constant Context_Identities.Result := Associated_Context (Owner, Budget);
+   begin
+      if K_Context.Kind /= R.Success then
+         return (K_Context.Kind, K_Context.Status);
+      end if;
+      declare
+         B_Context : constant Buffers.Context_Identities.Result := Buffers.Associated_Context (Value, Budget);
+      begin
+         if B_Context.Kind /= R.Success then
+            return (B_Context.Kind, B_Context.Status);
+         elsif K_Context.Value /= B_Context.Value then
+            return (Kind => R.Invalid_Argument, Status => <>);
+         end if;
+      end;
+      return (Kind => R.Success, Status => <>);
+   end Check_Context;
+
+   function Check_Local_Budget
+     (Owner : Kernel; Index : Argument_Index; Bytes : D.Byte_Count; Limits : Argument_Limits) return Boolean
+   is
+      Remaining : D.Byte_Count := Limits.Max_Local_Total_Bytes;
+      Node : Entry_Access := Owner.Entries;
+   begin
+      if Bytes > Limits.Max_Local_Argument_Bytes or else Bytes > Remaining then
+         return False;
+      end if;
+      Remaining := Remaining - Bytes;
+      while Node /= null loop
+         if Node.Index /= Index then
+            --  For uncertain slots, budget for the old value still being set.
+            if Node.Local_Upper_Bound > Remaining then
+               return False;
+            end if;
+            Remaining := Remaining - Node.Local_Upper_Bound;
+         end if;
+         Node := Node.Next;
+      end loop;
+      return True;
+   end Check_Local_Budget;
+
+   pragma Compile_Time_Error (CL.Size_T'Size > D.Byte_Count'Size, "size_t wider than managed byte count");
+
+   function Validate_Assignment (Owner : Kernel; Index : Argument_Index; Limits : Argument_Limits)
+                                return R.Outcome is
+   begin
+      if not Is_Open (Owner) then
+         return (Kind => R.Invalid_Argument, Status => <>);
+      elsif Has_Pending_Cleanup (Owner) then
+         return (Kind => R.Resource_Limit, Status => <>);
+      end if;
+      return Validate_Index (Owner, Index, Limits.Metadata);
+   end Validate_Assignment;
+
+   --  Only typed setters call this private transaction. Data belongs to the
+   --  caller's stack and is never retained. No allocation after native retain.
+   procedure Assign
+     (Owner : in out Kernel; Index : Argument_Index; State : Binding_State;
+      Size : CL.Size_T; Data : System.Address; Memory : CL.Mem;
+      Result : in out Assignment_Result; Limits : Argument_Limits)
+   is
+      Node : Entry_Access;
+      Created : Boolean := False;
+      Code : CL.Int;
+
+      procedure Discard_Reservation is
+      begin
+         if Created then
+            Owner.Entries := Node.Next;
+            Free (Node);
+            Owner.Tracked := Owner.Tracked - 1;
+         end if;
+      end Discard_Reservation;
+   begin
+      Node := Find (Owner, Index);
+      if Owner.Tracked > Limits.Max_Entries or else (Node = null and then Owner.Tracked = Limits.Max_Entries)
+        or else (State.Kind = Local_Memory and then not Check_Local_Budget (Owner, Index, State.Bytes, Limits))
+      then
+         Result.Assignment := (Kind => R.Resource_Limit, Status => <>);
+         return;
+      end if;
+      if Node = null then
+         begin
+            Node := new Argument_Entry'(Index, (Kind => Unset), CL.Null_Mem, 0, Owner.Entries);
+         exception
+            when Storage_Error =>
+               Result.Assignment := (Kind => R.Resource_Limit, Status => <>);
+               return;
+         end;
+         Owner.Entries := Node;
+         Owner.Tracked := Owner.Tracked + 1;
+         Created := True;
+      end if;
+
+      if Memory /= CL.Null_Mem then
+         Code := CL.Retain_Mem_Object (Memory);
+         if Code /= CL.Success then
+            Discard_Reservation;
+            Result.Assignment := (R.Runtime_Failure, (True, Code));
+            return;
+         end if;
+         Owner.Pending := Memory;
+      end if;
+
+      Code := CL.Set_Kernel_Arg (Owner.ID, Index, Size, Data);
+      if Code = CL.Success then
+         --  Transfer the candidate to the slot and the superseded reference
+         --  to the single cleanup slot, even for equal native identities.
+         Owner.Pending := Node.Memory;
+         Node.Memory := Memory;
+         Node.State := State;
+         Node.Local_Upper_Bound := (if State.Kind = Local_Memory then State.Bytes else 0);
+         Result.Assignment := (R.Success, (True, Code));
+      else
+         Result.Assignment := (R.Runtime_Failure, (True, Code));
+         if Code in CL.Out_Of_Resources | CL.Out_Of_Host_Memory then
+            --  The pinned contract permits the old value or no value, never
+            --  the candidate. Keep the old reference and local upper bound.
+            Node.State := (Kind => Uncertain);
+         else
+            Discard_Reservation;
+         end if;
+      end if;
+      Retry_Cleanup (Owner, Result.Cleanup);
+   end Assign;
+
+   generic
+      type Value_Type is private;
+      Representation : Scalar_Representation;
+   procedure Assign_Scalar
+     (Owner : in out Kernel; Index : Argument_Index; Value : Value_Type;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+
+   procedure Assign_Scalar
+     (Owner : in out Kernel; Index : Argument_Index; Value : Value_Type;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits)
+   is
+      Data : aliased constant Value_Type := Value;
+   begin
+      Result := (Assignment => Validate_Assignment (Owner, Index, Limits), others => <>);
+      if Result.Assignment.Kind = R.Success then
+         Assign (Owner, Index, (Scalar, Representation), Data'Size / System.Storage_Unit,
+                 Data'Address, CL.Null_Mem, Result, Limits);
+      end if;
+   end Assign_Scalar;
+
+   procedure Set_Char is new Assign_Scalar (CL.Char, Signed_8);
+   procedure Set_UChar is new Assign_Scalar (CL.UChar, Unsigned_8);
+   procedure Set_Short is new Assign_Scalar (CL.Short, Signed_16);
+   procedure Set_UShort is new Assign_Scalar (CL.UShort, Unsigned_16);
+   procedure Set_Int is new Assign_Scalar (CL.Int, Signed_32);
+   procedure Set_UInt is new Assign_Scalar (CL.UInt, Unsigned_32);
+   procedure Set_Long is new Assign_Scalar (CL.Long, Signed_64);
+   procedure Set_ULong is new Assign_Scalar (CL.ULong, Unsigned_64);
+   procedure Set_Float is new Assign_Scalar (CL.Float, Binary_32);
+   procedure Set_Double is new Assign_Scalar (CL.Double, Binary_64);
+
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : CL.Char;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) renames Set_Char;
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : CL.UChar;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) renames Set_UChar;
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : CL.Short;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) renames Set_Short;
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : CL.UShort;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) renames Set_UShort;
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : CL.Int;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) renames Set_Int;
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : CL.UInt;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) renames Set_UInt;
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : CL.Long;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) renames Set_Long;
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : CL.ULong;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) renames Set_ULong;
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : CL.Float;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) renames Set_Float;
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : CL.Double;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) renames Set_Double;
+
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Buffers.Buffer;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits)
+   is
+      Data : aliased constant CL.Mem := Buffers.Borrow (Value);
+   begin
+      Result := (others => <>);
+      if not Buffers.Is_Open (Value) or else Data = CL.Null_Mem then
+         return;
+      end if;
+      Result.Assignment := Validate_Assignment (Owner, Index, Limits);
+      if Result.Assignment.Kind = R.Success then
+         Result.Assignment := Check_Context (Owner, Value, Limits.Metadata);
+      end if;
+      if Result.Assignment.Kind = R.Success then
+         Assign (Owner, Index, (Kind => Buffer), Data'Size / System.Storage_Unit, Data'Address, Data, Result, Limits);
+      end if;
+   end Set_Argument;
+
+   procedure Set_Local_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Bytes : D.Byte_Count;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits) is
+      Native_Bytes : constant CL.Size_T := CL.Size_T'Mod (Bytes);
+   begin
+      Result := (Assignment => Validate_Assignment (Owner, Index, Limits), others => <>);
+      if Result.Assignment.Kind /= R.Success then
+         return;
+      elsif Bytes = 0 then
+         Result.Assignment := (Kind => R.Invalid_Argument, Status => <>);
+      elsif D.Byte_Count (Native_Bytes) /= Bytes then
+         Result.Assignment := (Kind => R.Resource_Limit, Status => <>);
+      else
+         Assign (Owner, Index, (Local_Memory, Bytes), Native_Bytes, System.Null_Address,
+                 CL.Null_Mem, Result, Limits);
+      end if;
+   end Set_Local_Argument;
 
    function Get_String (Owner : Kernel; Selector : CL.Kernel_Info; Budget : D.Limits)
                         return R.Strings.Result

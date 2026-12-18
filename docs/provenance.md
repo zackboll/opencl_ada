@@ -89,3 +89,11 @@ pinned OpenCL-Docs commit informs object attachments, selector semantics
 and the rebuild restriction. The Ada owner, C attachment fixture and ABI
 oracle were written independently for this repository. No code from a prior
 Ada OpenCL binding was consulted or copied, and no new upstream input is bundled.
+
+OPENCL-010 selects `clSetKernelArg`, the three argument-specific errors and
+two floating scalar types from the same pinned registry. The same pinned
+`cl.h` and `cl_platform.h` independently qualify the callable signature and
+scalar layout. The pinned [Runtime Layer](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L10923)
+defines copied argument storage, non-retention, resource-failure uncertainty
+and local-memory selector semantics. No prior Ada OpenCL binding was consulted,
+copied or adapted. No vendored file, attribution or license changed.

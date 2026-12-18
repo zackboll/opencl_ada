@@ -30,3 +30,9 @@ for entity in Kernel Create Close Is_Open Borrow Default_Max_Name_Bytes Function
     grep -Eiq ">$entity<" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes the managed kernel API'
+for entity in Argument_Index Scalar_Representation Binding_State Argument_Limits Assignment_Result \
+              Set_Argument Set_Local_Argument Argument_State Number_Of_Assigned_Arguments Arguments_Ready \
+              Bound_Local_Memory_Bytes Has_Pending_Cleanup Retry_Cleanup; do
+    grep -Eiq ">$entity<" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes the managed argument API'
