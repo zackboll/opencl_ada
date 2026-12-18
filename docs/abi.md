@@ -154,3 +154,41 @@ tests callback forwarding on the calling thread using a library-level Ada
 subprogram. This is not managed callback registration. Program and build
 queries use the same size/storage/returned-size protocol as discovery;
 build queries additionally take a native device identity.
+
+## Kernel information and work-group information
+
+`Kernel` lowers the C `struct _cl_kernel *` typedef to a distinct private
+pointer-sized identity. `Null_Kernel` is the native null pointer. Both
+`Kernel_Info` and `Kernel_Work_Group_Info` have unsigned `cl_uint` layout.
+`Create_Kernel` returns the opaque handle by value, accepts a read-only
+`const char *` to contiguous NUL-terminated bytes, and can write the native
+status to an optional `cl_int *`. Keep the name live through the call. The
+retain/release calls take the kernel by value. Both query calls accept
+native `size_t` capacity, a `void *` result and an optional writable
+`size_t *` for the response byte count. The work-group call also takes a
+`cl_device_id` by value; the managed API requires an explicit non-null one.
+
+| Selector (`CL_KERNEL_` prefix) | Native value |
+| --- | --- |
+| `FUNCTION_NAME`, `ATTRIBUTES` | NUL-terminated native `char` array |
+| `NUM_ARGS`, `REFERENCE_COUNT` | `cl_uint` |
+| `CONTEXT`, `PROGRAM` | Borrowed `cl_context`, `cl_program` respectively |
+| `WORK_GROUP_SIZE`, `PREFERRED_WORK_GROUP_SIZE_MULTIPLE` | `size_t` |
+| `COMPILE_WORK_GROUP_SIZE` | Exactly three aligned consecutive `size_t` elements in X/Y/Z order |
+| `LOCAL_MEM_SIZE`, `PRIVATE_MEM_SIZE` | `cl_ulong` (unsigned 64-bit, not native `unsigned long`) |
+
+The pinned registry lists all five commands and the selector types in core
+1.0; all selected selectors except `CL_KERNEL_ATTRIBUTES` also appear in the
+registry's 1.0 block. `CL_KERNEL_ATTRIBUTES` is listed in core 1.2 and guarded
+by `CL_VERSION_1_2` in the headers. The preferred multiple and private memory
+selectors are unguarded in the current headers and listed under 1.0 in the
+registry, but appear in the historical [OpenCL 1.1 specification][ocl11],
+not [OpenCL 1.0][ocl10] (both §5.7.3). Do not infer their availability on a
+1.0 ICD from the declaration inventory. The managed API returns
+unsupported-selector or incompatible-device errors directly rather than
+inventing values. Native qualification probes layouts, pointers, symbols and
+values above 32 bits without allocating large buffers; it does not establish
+full conformance to any OpenCL version.
+
+[ocl10]: https://registry.khronos.org/OpenCL/specs/opencl-1.0.pdf
+[ocl11]: https://registry.khronos.org/OpenCL/specs/opencl-1.1.pdf

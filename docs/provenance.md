@@ -81,3 +81,11 @@ those pinned headers, and actual loader exports are checked separately.
 The managed source/build implementation and fixtures were independently
 written for this repository without consulting or adapting previous Ada
 OpenCL bindings. No additional upstream source is bundled.
+
+OPENCL-009 adds named kernel declarations selected from the same immutable
+`cl.xml` and checks the C signatures, selectors, widths and array layout
+against the same pinned OpenCL-Headers. The Khronos Runtime Layer at the
+pinned OpenCL-Docs commit informs object attachments, selector semantics
+and the rebuild restriction. The Ada owner, C attachment fixture and ABI
+oracle were written independently for this repository. No code from a prior
+Ada OpenCL binding was consulted or copied, and no new upstream input is bundled.

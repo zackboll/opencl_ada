@@ -18,7 +18,10 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clEnqueueReadBuffer": "Enqueue_Read_Buffer", "clEnqueueWriteBuffer": "Enqueue_Write_Buffer",
             "clCreateProgramWithSource": "Create_Program_With_Source", "clRetainProgram": "Retain_Program",
             "clReleaseProgram": "Release_Program", "clBuildProgram": "Build_Program",
-            "clGetProgramInfo": "Get_Program_Info", "clGetProgramBuildInfo": "Get_Program_Build_Info"}
+            "clGetProgramInfo": "Get_Program_Info", "clGetProgramBuildInfo": "Get_Program_Build_Info",
+            "clCreateKernel": "Create_Kernel", "clRetainKernel": "Retain_Kernel",
+            "clReleaseKernel": "Release_Kernel", "clGetKernelInfo": "Get_Kernel_Info",
+            "clGetKernelWorkGroupInfo": "Get_Kernel_Work_Group_Info"}
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
@@ -31,10 +34,13 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_queue_properties": "Queue_Properties", "cl_mem": "Mem", "cl_mem_flags": "Mem_Flags",
          "cl_mem_info": "Mem_Info", "cl_mem_object_type": "Mem_Object_Type", "cl_event": "Event",
          "cl_program": "Program", "cl_program_info": "Program_Info",
-         "cl_program_build_info": "Program_Build_Info", "cl_build_status": "Build_Status"}
+         "cl_program_build_info": "Program_Build_Info", "cl_build_status": "Build_Status",
+         "cl_kernel": "Kernel", "cl_kernel_info": "Kernel_Info",
+         "cl_kernel_work_group_info": "Kernel_Work_Group_Info"}
 NULL_HANDLES = {"cl_platform_id": "Null_Platform", "cl_device_id": "Null_Device",
                 "cl_context": "Null_Context", "cl_command_queue": "Null_Command_Queue",
-                "cl_mem": "Null_Mem", "cl_event": "Null_Event", "cl_program": "Null_Program"}
+                "cl_mem": "Null_Mem", "cl_event": "Null_Event", "cl_program": "Null_Program",
+                "cl_kernel": "Null_Kernel"}
 PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateContextFromType", "device_type"): "Kind",
                ("clRetainContext", "context"): "Item", ("clReleaseContext", "context"): "Item",
@@ -46,6 +52,10 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateBuffer", "context"): "On_Context",
                ("clCreateProgramWithSource", "context"): "On_Context",
                ("clGetProgramBuildInfo", "device"): "On_Device",
+               ("clCreateKernel", "program"): "On_Program",
+               ("clGetKernelWorkGroupInfo", "device"): "On_Device",
+               **{(name, "kernel"): "Item" for name in
+                  ("clRetainKernel", "clReleaseKernel", "clGetKernelInfo", "clGetKernelWorkGroupInfo")},
                **{(name, "program"): "Item" for name in
                   ("clRetainProgram", "clReleaseProgram", "clBuildProgram", "clGetProgramInfo",
                    "clGetProgramBuildInfo")},
@@ -152,6 +162,21 @@ CONSTANTS = {
     "CL_INVALID_BINARY": ("Invalid_Binary", "cl_int"),
     "CL_INVALID_BUILD_OPTIONS": ("Invalid_Build_Options", "cl_int"),
     "CL_INVALID_PROGRAM": ("Invalid_Program", "cl_int"),
+    "CL_INVALID_PROGRAM_EXECUTABLE": ("Invalid_Program_Executable", "cl_int"),
+    "CL_INVALID_KERNEL_NAME": ("Invalid_Kernel_Name", "cl_int"),
+    "CL_INVALID_KERNEL_DEFINITION": ("Invalid_Kernel_Definition", "cl_int"),
+    "CL_INVALID_KERNEL": ("Invalid_Kernel", "cl_int"),
+    "CL_KERNEL_FUNCTION_NAME": ("Kernel_Function_Name", "cl_kernel_info"),
+    "CL_KERNEL_NUM_ARGS": ("Kernel_Num_Args", "cl_kernel_info"),
+    "CL_KERNEL_REFERENCE_COUNT": ("Kernel_Reference_Count", "cl_kernel_info"),
+    "CL_KERNEL_CONTEXT": ("Kernel_Context", "cl_kernel_info"),
+    "CL_KERNEL_PROGRAM": ("Kernel_Program", "cl_kernel_info"),
+    "CL_KERNEL_ATTRIBUTES": ("Kernel_Attributes", "cl_kernel_info"),
+    "CL_KERNEL_WORK_GROUP_SIZE": ("Kernel_Work_Group_Size", "cl_kernel_work_group_info"),
+    "CL_KERNEL_COMPILE_WORK_GROUP_SIZE": ("Kernel_Compile_Work_Group_Size", "cl_kernel_work_group_info"),
+    "CL_KERNEL_LOCAL_MEM_SIZE": ("Kernel_Local_Mem_Size", "cl_kernel_work_group_info"),
+    "CL_KERNEL_PREFERRED_WORK_GROUP_SIZE_MULTIPLE": ("Kernel_Preferred_Work_Group_Size_Multiple", "cl_kernel_work_group_info"),
+    "CL_KERNEL_PRIVATE_MEM_SIZE": ("Kernel_Private_Mem_Size", "cl_kernel_work_group_info"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

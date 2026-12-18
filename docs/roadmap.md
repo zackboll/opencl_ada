@@ -14,7 +14,8 @@ regression test for later generated declarations.
 | OPENCL-006 | Managed command queues | [Qualification](qualification/opencl-006.md) of explicit creation paths, typed properties, queue queries and native context lifetime; no buffer or execution API |
 | OPENCL-007 | Managed host buffers and bounded, blocking buffer transfers | [Qualification](qualification/opencl-007.md) of memory-object ownership, context attachment, checked offsets and lengths, and exact error propagation |
 | OPENCL-008 | Managed source programs and synchronous builds | [Qualification](qualification/opencl-008.md) of program ownership, context attachment, explicit device selection and bounded per-device build diagnostics |
-| OPENCL-009 (recommended) | Managed kernel creation and ownership | Qualify kernel/program attachment, named creation and kernel metadata; leave argument binding and execution to a subsequent milestone |
+| OPENCL-009 | Managed named kernel ownership and typed metadata | [Qualification](qualification/opencl-009.md) of kernel/program/context attachments and explicit-device work-group queries |
+| OPENCL-010 (recommended) | Typed kernel arguments, without execution | Qualify exact scalar representations, managed buffer arguments, local-memory arguments and argument-dependent local memory accounting; establish ownership and synchronization rules before launch work |
 | Later | Extended programs, kernel arguments and execution, events, images, samplers | Qualify argument lifetimes, NDRange execution, dependency chains and profiling separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
 | Later | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |
@@ -37,3 +38,8 @@ programs, separate compilation and linking, specialization constants,
 compiler unloading, asynchronous builds, managed build callbacks, kernel
 enumeration, kernel creation and ownership, kernel arguments, NDRange
 execution, managed events, and nonblocking memory transfers.
+
+OPENCL-009 explicitly defers kernel argument binding (typed scalar, buffer and
+local-memory arguments), kernel argument introspection, NDRange execution and
+launch geometry validation, managed events and profiling, asynchronous
+execution, kernel cloning and enumeration, and nonblocking transfers.

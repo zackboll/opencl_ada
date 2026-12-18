@@ -612,6 +612,27 @@ class PinnedRegistryTests(unittest.TestCase):
         for name, n in (("Success", 0), ("None", -1), ("Error", -2), ("In_Progress", -3)):
             self.assertIn(f"Build_{name} : constant Build_Status := {n};", ada)
 
+    def test_named_kernel_imports(self):
+        for name, result, formals in (
+                ("clCreateKernel", "Kernel", ["Program", "access constant Interfaces.C.char", "access Int"]),
+                ("clRetainKernel", "Int", ["Kernel"]), ("clReleaseKernel", "Int", ["Kernel"]),
+                ("clGetKernelInfo", "Int", ["Kernel", "Kernel_Info", "Size_T", "System.Address", "access Size_T"]),
+                ("clGetKernelWorkGroupInfo", "Int", ["Kernel", "Device_ID", "Kernel_Work_Group_Info",
+                                                      "Size_T", "System.Address", "access Size_T"])):
+            with self.subTest(name=name):
+                actual, args = commands.lower(self.api, self.api.commands[name])
+                self.assertEqual(actual.render(policy.TYPES), result)
+                self.assertEqual([arg.render(policy.TYPES) for arg in args], formals)
+                self.assertIn(name, policy.COMMANDS)
+        for name in ("clSetKernelArg", "clEnqueueNDRangeKernel", "clCreateKernelsInProgram",
+                     "clCloneKernel", "clGetKernelArgInfo"):
+            self.assertNotIn(name, policy.COMMANDS)
+
+    def test_kernel_selector_types(self):
+        for name in ("cl_kernel_info", "cl_kernel_work_group_info"):
+            self.assertEqual(resolve(self.api, name),
+                             (Scalar(32, False, 4), ("uint32_t", "cl_uint", name)))
+
     def test_malformed_queue_typedef(self):
         needle = b"<name>cl_queue_properties</name>;"
         self.assertIn(needle, self.data)

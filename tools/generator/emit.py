@@ -114,6 +114,9 @@ TYPE_COMMENTS = {
     "cl_program_info": "Selector for the type and layout of program information.",
     "cl_program_build_info": "Selector for per-device build information.",
     "cl_build_status": "Signed compilation status, distinct from a query's return status.",
+    "cl_kernel": "Opaque kernel identity. Copying this value does not retain it.",
+    "cl_kernel_info": "Selector for the type and layout of kernel information.",
+    "cl_kernel_work_group_info": "Selector for per-device kernel work-group information.",
 }
 
 PROGRAM_DOCS = {
@@ -128,6 +131,13 @@ PROGRAM_DOCS = {
                        "A null Pfn_Notify selects synchronous compilation."],
     "clGetProgramInfo": INFO_COMMENT,
     "clGetProgramBuildInfo": INFO_COMMENT,
+    "clCreateKernel": ["Create one owned kernel reference from an executable program.",
+                       "Keep the read-only NUL-terminated Kernel_Name live through the call.",
+                       "Errcode_Ret is nullable and receives the native creation status."],
+    "clRetainKernel": ["Acquire one native kernel reference on success."],
+    "clReleaseKernel": ["Release one native kernel reference."],
+    "clGetKernelInfo": INFO_COMMENT,
+    "clGetKernelWorkGroupInfo": INFO_COMMENT,
 }
 
 
@@ -241,6 +251,8 @@ def raw(registry, pins):
             lines.append("   --  No native memory or event identity.")
         elif name == "cl_program":
             lines.append("   --  No native program identity.")
+        elif name == "cl_kernel":
+            lines.append("   --  No native kernel identity.")
         private.append(f"   {null} : constant {ada} := {ada} (System.Null_Address);")
 
     emitted = {"type": names, "enum": {}, "command": {}}

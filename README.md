@@ -5,9 +5,9 @@
 An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
 development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
-host transfers, and source programs with synchronous compilation and bounded
-diagnostics. It uses the system OpenCL loader and does not create or execute
-kernels or manage events.
+host transfers, source programs with synchronous compilation and bounded
+diagnostics, and named kernels with typed metadata. It uses the system
+OpenCL loader. It does not bind kernel arguments, execute kernels, or manage events.
 
 ## Build and run
 
@@ -90,6 +90,7 @@ remains a separate consumer of [OpenCL.Raw](src/opencl-raw.ads); see the
 (cd examples/queues && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/buffers && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/programs && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+(cd examples/kernels && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
 The [managed context example](examples/contexts/src/opencl_managed_context.adb)
@@ -141,6 +142,15 @@ per-device status and log retrieval, then closes both program owners.
 implementation-dependent duration. Neither operation interprets the strings
 as shell commands. See the [managed program contracts](docs/architecture.md#managed-source-programs).
 
+The [managed kernel example](examples/kernels/src/opencl_managed_kernel.adb)
+builds a source program for a discovered CPU device, creates a named kernel,
+and queries its name, argument count and work-group properties after closing
+the Ada Program owner. The kernel's native Program attachment keeps both the
+native Program and its Context alive. `Create` accepts exact name bytes with a
+default 4 KiB native storage cap including the terminator. Work-group queries
+require an explicit device; their results are not launch validation. See the
+[managed kernel contracts](docs/architecture.md#managed-kernels-and-work-group-metadata).
+
 ## Development
 
 `OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
@@ -161,7 +171,8 @@ not a claim of complete support for any OpenCL version. See the
 [context qualification record](docs/qualification/opencl-005.md),
 [queue qualification record](docs/qualification/opencl-006.md),
 [buffer qualification record](docs/qualification/opencl-007.md),
-[program qualification record](docs/qualification/opencl-008.md) and
+[program qualification record](docs/qualification/opencl-008.md),
+[kernel qualification record](docs/qualification/opencl-009.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).
