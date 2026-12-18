@@ -1,0 +1,11 @@
+name = "opencl_typed_discovery"
+description = "Standalone example using typed Ada OpenCL discovery"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_typed_discovery"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

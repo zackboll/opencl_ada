@@ -6,6 +6,8 @@ translate errors to exceptions, or dispatch through extension pointers.
 See [reconciliation](qualification/opencl-003.md#registryheader-reconciliation)
 for the upstream sources and [qualification](qualification/opencl-003.md)
 for observed results, separate from declaration coverage.
+For pointer-free discovery, see the [handwritten Ada API](architecture.md);
+the Raw interfaces and caller responsibilities below are unchanged.
 
 | C declaration | Ada representation |
 | --- | --- |

@@ -77,7 +77,11 @@ def main():
         template.mkdir()
         for filename in ("alire.toml", "opencl_ada.gpr"):
             shutil.copy2(ROOT / filename, template)
-        shutil.copytree(ROOT / "src", template / "src")
+        # Build the Raw-only consumer in isolation so unrelated handwritten
+        # units cannot reject an edit before the intended ABI oracle runs.
+        (template / "src").mkdir()
+        for filename in ("opencl.ads", "opencl-raw.ads"):
+            shutil.copy2(ROOT / "src" / filename, template / "src")
         shutil.copytree(ROOT / "upstream/khronos/headers", template / "upstream/khronos/headers")
         shutil.copytree(ROOT / "tests/src", template / "tests/src")
         for filename in ("alire.toml", "opencl_ada_tests.gpr"):

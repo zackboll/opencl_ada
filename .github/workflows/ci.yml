@@ -71,7 +71,7 @@ jobs:
           alr -n exec -- gnatls --version
           alr -n exec -- gcc --version
           alr -n exec -- gprbuild --version
-      - name: Check the C ABI and discover a real CPU device
+      - name: Check the C ABI, typed mocks and PoCL discovery
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: |
@@ -81,7 +81,7 @@ jobs:
             cat alire/alr_test_local.log
           fi
           exit "$status"
-      - name: Build the Ada-only library and run the independent Alire consumer
+      - name: Build the Ada-only distribution and run both independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
@@ -92,6 +92,11 @@ jobs:
           OCL_ICD_VENDORS="$empty" ./tests/bin/opencl_smoke --expect-no-platform
       - name: Exercise independent ABI mutation checks
         run: python3 tools/tests/qualify_abi_mutations.py
+      - name: Verify byte identity of the OPENCL-004 raw baseline
+        run: |
+          baseline=52d3643d6903d32ca60ff7873fae65059af822e2
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git diff --exit-code "$baseline" HEAD -- src/opencl-raw.ads generated upstream/khronos LICENSE
       - name: Check integrated patch whitespace
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

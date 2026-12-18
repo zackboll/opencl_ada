@@ -13,3 +13,8 @@ project-files = ["opencl_ada.gpr"]
 type = "test"
 directory = "tests"
 command = ["alr", "-n", "run"]
+
+[[actions]]
+type = "test"
+directory = "tests/discovery"
+command = ["sh", "run.sh"]
