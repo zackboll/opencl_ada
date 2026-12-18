@@ -55,6 +55,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ocl-icd-opencl-dev pocl-opencl-icd
+      - name: Verify required queue symbols in the system OpenCL loader
+        run: python3 tools/tests/verify_queue_loader.py
       - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
         with:
           version: '2.1.1'
@@ -81,7 +83,7 @@ jobs:
             cat alire/alr_test_local.log
           fi
           exit "$status"
-      - name: Build the Ada-only distribution and run all three independent Alire consumers
+      - name: Build the Ada-only distribution and run all four independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
@@ -96,10 +98,13 @@ jobs:
         run: python3 tools/tests/qualify_discovery_mutations.py
       - name: Exercise context ABI and lifecycle negative controls
         run: python3 tools/tests/qualify_context_mutations.py
-      - name: Verify exact OPENCL-004 declarations, license and pins
+      - name: Exercise queue ABI and parent-child lifetime negative controls
+        run: python3 tools/tests/qualify_queue_mutations.py
+      - name: Verify exact OPENCL-004 and OPENCL-005 declarations, license and pins
         run: |
-          baseline=35f4535ccaca9357a2f4dc6c1a4258c3443661d3
-          git fetch --no-tags --depth=1 origin "$baseline"
+          git fetch --no-tags --depth=1 origin \
+            35f4535ccaca9357a2f4dc6c1a4258c3443661d3 \
+            458f59f56b1ffb4389d0432fc0cca05f2a61b22b
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

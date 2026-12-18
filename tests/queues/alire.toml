@@ -1,0 +1,11 @@
+name = "opencl_queue_tests"
+description = "Pinned-header queue ABI, lifecycle and PoCL qualification"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+project-files = ["queue_tests.gpr"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

@@ -1,0 +1,11 @@
+name = "opencl_managed_queue"
+description = "Standalone managed OpenCL command queue example"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_managed_queue"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

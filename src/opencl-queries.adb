@@ -36,33 +36,41 @@ package body OpenCL.Queries is
       end Finalize;
    end Scratch;
 
+   function Read_Fixed
+     (Call : not null access function
+        (Capacity : CL.Size_T; Data : System.Address; Written : access CL.Size_T)
+         return CL.Int;
+      Maximum : Interfaces.C.size_t) return Output.Result
+   is
+      Data : aliased Value_Type := Initial;
+      Width : constant CL.Size_T := Data'Size / System.Storage_Unit;
+      Written : aliased CL.Size_T := 0;
+      Status : CL.Int;
+   begin
+      if Width > Maximum then
+         return (Kind => R.Resource_Limit, Status => No_Status);
+      elsif Width = 0 or else Data'Size mod System.Storage_Unit /= 0
+        or else not Aligned (Data'Address, Value_Type'Alignment)
+      then
+         return (Kind => R.Inconsistent_Response, Status => No_Status);
+      end if;
+      Status := Call (Width, Data'Address, Written'Access);
+      if Status /= CL.Success then
+         return Output.Failed (R.Runtime_Failure, From_Runtime (Status));
+      elsif Written /= Width or else not Valid (Data) then
+         return (Kind => R.Inconsistent_Response, Status => No_Status);
+      end if;
+      return (Kind => R.Success, Status => No_Status, Value => Data);
+   end Read_Fixed;
+
    package body Fixed is
+      function Valid (Value : Scalar) return Boolean is (Value'Valid);
+      function Fetch is new Read_Fixed (Scalar, Scalar'First, Valid, Output);
       function Read
         (Call : not null access function
            (Capacity : CL.Size_T; Data : System.Address; Written : access CL.Size_T)
             return CL.Int;
-         Maximum : Interfaces.C.size_t) return Output.Result
-      is
-         Data : aliased Scalar := Scalar'First;
-         Width : constant CL.Size_T := Data'Size / System.Storage_Unit;
-         Written : aliased CL.Size_T := 0;
-         Status : CL.Int;
-      begin
-         if Width > Maximum then
-            return (Kind => R.Resource_Limit, Status => No_Status);
-         elsif Width = 0 or else Data'Size mod System.Storage_Unit /= 0
-           or else not Aligned (Data'Address, Scalar'Alignment)
-         then
-            return (Kind => R.Inconsistent_Response, Status => No_Status);
-         end if;
-         Status := Call (Width, Data'Address, Written'Access);
-         if Status /= CL.Success then
-            return Output.Failed (R.Runtime_Failure, From_Runtime (Status));
-         elsif Written /= Width or else not Data'Valid then
-            return (Kind => R.Inconsistent_Response, Status => No_Status);
-         end if;
-         return (Kind => R.Success, Status => No_Status, Value => Data);
-      end Read;
+         Maximum : Interfaces.C.size_t) return Output.Result renames Fetch;
    end Fixed;
 
    function Probe

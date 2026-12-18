@@ -51,7 +51,9 @@ def reports(registry, pins, emitted, dependencies):
                         for name, ada in sorted(policy.NULL_HANDLES.items())] +
                        [{"ada": f"OpenCL.Raw.{ada}", "kind": "callback type",
                          "for": [f"{cmd}.{param}" for (cmd, param), name in sorted(policy.CALLBACKS.items())
-                                 if name == ada]} for ada in sorted(set(policy.CALLBACKS.values()))],
+                                  if name == ada]} for ada in sorted(set(policy.CALLBACKS.values()))] +
+                       [{"ada": f"OpenCL.Raw.{ada}", "kind": "property key", "for": name}
+                        for name, (ada, _) in sorted(policy.PROPERTY_KEYS.items())],
     }
     version_rows = {key: {} for key in versions}
     for kind, section, table in (("command", "commands", registry.commands), ("type", "types", registry.types),

@@ -14,11 +14,12 @@ the Raw interfaces and caller responsibilities below are unchanged.
 | `cl_char`, `cl_short`, `cl_int`, `cl_long` | Distinct derivations of `Interfaces.Integer_8`, `_16`, `_32`, `_64` |
 | `cl_uchar`, `cl_ushort`, `cl_uint`, `cl_ulong` | Distinct derivations of `Interfaces.Unsigned_8`, `_16`, `_32`, `_64`; not native C `long` |
 | `cl_bool` | Full unsigned 32-bit integer, including values outside `False_Value`/`True_Value`; neither Ada `Boolean` nor C `_Bool` |
-| `cl_platform_info`, `cl_device_info`, `cl_context_info` | Distinct unsigned 32-bit selector types, not Ada enumerations; C considers the typedefs compatible |
-| `cl_bitfield`, `cl_device_type` | Unsigned 64-bit modular arithmetic; `Device_Type_All` preserves the registry value, not all 64 bits set |
+| `cl_platform_info`, `cl_device_info`, `cl_context_info`, `cl_command_queue_info` | Distinct unsigned 32-bit selector types, not Ada enumerations; C considers the typedefs compatible |
+| `cl_bitfield`, `cl_device_type`, `cl_command_queue_properties` | Unsigned 64-bit modular arithmetic; `Device_Type_All` preserves the registry value, not all 64 bits set |
+| `cl_properties`, `cl_queue_properties` | Distinct Ada derivations (`Property_Word`, `Queue_Properties`) of the unsigned 64-bit representation, following `cl_queue_properties` → `cl_properties` → `cl_ulong`; not `intptr_t` |
 | `size_t` | `Size_T`, a subtype of `Interfaces.C.size_t`; width/alignment come from the target compiler |
 | `intptr_t`, `cl_context_properties` | `Intptr_T` uses GNAT `Interfaces.C.ptrdiff_t`'s signed native range; `Context_Properties` is a distinct derivation. The C oracle checks both against `intptr_t`, not C `long`. |
-| `cl_platform_id`, `cl_device_id`, `cl_context` | Distinct private, address-sized types derived from `System.Address`; not structures to dereference; null is constructed from `System.Null_Address` |
+| `cl_platform_id`, `cl_device_id`, `cl_context`, `cl_command_queue` | Distinct private, address-sized types derived from `System.Address`; not structures to dereference; null is constructed from `System.Null_Address` |
 | Writable `T *` | Nullable `access T` to one aliased object (or to the first element of contiguous storage); a thin pointer |
 | `const T *`, `const char *` | Thin nullable `access constant T` or `access constant Interfaces.C.char`; may designate the first element of contiguous storage |
 | `void *`, `const void *` | `System.Address`; represents `NULL` as `System.Null_Address`, not an access-to-address or an Ada array descriptor. Caller must honor pointee constness. |

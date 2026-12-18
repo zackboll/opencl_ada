@@ -156,5 +156,50 @@ owners share no mutable Ada state; using the same owner concurrently with
 creation, close or finalization requires caller synchronization. The runtime
 is trusted to honor capacities, pointer lifetimes and ownership contracts.
 
-See the [ABI policy](abi.md), [discovery qualification](qualification/opencl-004.md)
-and [context qualification](qualification/opencl-005.md) for native test evidence.
+## Managed host command queues
+
+`OpenCL.Command_Queues.Create` takes an empty limited owner, an open
+`Contexts.Context`, an explicit `Discovery.Device`, `Host_Properties`, and
+an explicit creation path. It borrows both identities without enumeration or
+selection. A closed context, invalid device, or live destination is rejected
+locally. OpenCL checks compatibility and capability support, and its errors
+are preserved. The default options request in-order execution without
+profiling; either or both Boolean options can be enabled. The modern path
+uses a bounded stack list of three aligned unsigned native words, distinct
+from the context's signed pointer-sized words. The legacy path passes the
+native mask by value. There is no fallback between the two paths.
+
+The queue owner stores only its own handle. Successful, validated creation
+transfers one native queue reference; contradictory status/handle pairs and
+unwritten status are rejected without publishing or releasing an untrusted
+handle. The pinned OpenCL `clReleaseContext` contract defers context deletion
+until the reference count reaches zero **and** attached objects (including
+queues) are released. There is no Ada access to the source owner and no
+additional context retain. Explicit parent close, parent finalization, and
+reusing that owner for a new native context therefore do not change the
+identity associated with an existing queue. Closing one queue does not
+invalidate other queues attached to the same context.
+
+`Close` releases one reference, clearing the owner only on success. Empty
+close is a local success. Finalization attempts release once if still open
+and suppresses exceptions; it cannot guarantee cleanup after native failure.
+Native release implicitly flushes; actual deletion also depends on other
+references and completion of queued work. Neither path calls `Finish`.
+
+Fixed-size queries check byte counts, alignment and configured bounds, and
+reject null associated identities. `Associated_Context` returns an opaque,
+comparable `Context_Identity`; `Associated_Device` returns a borrowed
+`Discovery.Device`. Both are valid for use while the issuing queue remains
+open. `Borrow` is an explicit Raw bridge, not a transfer or retain. The
+property mask preserves unknown bits, and reference count is an observation,
+not an ownership test. Neither information queries nor ownership inspection
+flush or wait. `Flush` issues previously queued work; `Finish` waits for its
+completion under the native contract and may block without a timeout or
+cancellation guarantee. Both reject empty owners locally.
+
+Synchronize accesses to an owner with creation, close and finalization of
+that owner, including keeping the source context open during queue creation.
+Independent Ada owners have no shared mutable Ada bookkeeping. See the
+[ABI policy](abi.md) and the [discovery](qualification/opencl-004.md),
+[context](qualification/opencl-005.md) and [queue](qualification/opencl-006.md)
+qualification records for evidence and limitations.
