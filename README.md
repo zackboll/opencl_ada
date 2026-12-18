@@ -22,13 +22,12 @@ alr build
 alr test
 ```
 
-The test builds a [separate Ada consumer](tests/src/opencl_smoke.adb) pinned to
-the checkout. It compares representations, ranges, constants and call
-behavior with the pinned Khronos C headers, then runs string, scalar, array
-and error-path queries against a real CPU device. To select PoCL on a system with
-multiple ICDs, run `OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr test`.
-A result of `-1001` means the loader could not find a platform. Check that
-a vendor ICD or PoCL is installed and visible.
+The tests build separate Ada consumers pinned to the checkout. They check
+the Raw ABI against the pinned Khronos C headers, exercise deterministic
+typed discovery mocks (including concurrent calls), and compare every typed
+query with separate Raw queries against a real CPU implementation. To select
+PoCL on a system with multiple ICDs, run
+`OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr test`.
 
 To exercise that error path separately with the Linux ocl-icd loader, run
 the following after building the test.
@@ -49,35 +48,42 @@ alr with opencl_ada --use=/absolute/path/to/opencl_ada
 
 The GPR project is `opencl_ada.gpr`. Add `with "opencl_ada";` to a consumer
 GPR file if needed. The Ada library uses the system linker option
-`-lOpenCL`. It includes no C shim. Only the ABI test compiles C code.
+`-lOpenCL`. It includes no C shim. Only the ABI and mock tests compile C code.
+
+Use [typed discovery](docs/architecture.md) unless you need direct C ABI
+access. Results distinguish an empty ICD from other failures and retain the
+original OpenCL status when one is relevant. Check `Kind` before accessing
+`Value`.
 
 ```ada
 with Ada.Text_IO;
-with OpenCL.Raw;
+with OpenCL.Discovery.Platforms;
+with OpenCL.Results;
 
 procedure Count_Platforms is
-   package CL renames OpenCL.Raw;
-   use type CL.Int;
-   Count  : aliased CL.UInt := 0;
-   Status : constant CL.Int := CL.Get_Platform_IDs (0, null, Count'Access);
+   package Platforms renames OpenCL.Discovery.Platforms;
+   use type OpenCL.Results.Outcome_Kind;
+   Found : constant Platforms.Lists.Result := Platforms.Enumerate;
 begin
-   if Status = CL.Success then
-      Ada.Text_IO.Put_Line ("Platforms:" & Count'Image);
+   if Found.Kind = OpenCL.Results.Success then
+      Ada.Text_IO.Put_Line ("Platforms:" & Found.Length'Image);
    else
-      Ada.Text_IO.Put_Line ("OpenCL status:" & Status'Image);
+      Ada.Text_IO.Put_Line ("Discovery: " & Found.Kind'Image);
+      if Found.Status.Present then
+         Ada.Text_IO.Put_Line ("OpenCL status:" & Found.Status.Code'Image);
+      end if;
    end if;
 end Count_Platforms;
 ```
 
-[OpenCL.Raw](src/opencl-raw.ads) also provides `Get_Platform_Info` and
-`Get_Device_Info`. Use a size query with `System.Null_Address`, then pass the
-address of storage sized and aligned for the value. See the [raw ABI guide](docs/abi.md)
-for caller responsibilities and target support. Run the standalone Ada-only
-consumer against the local crate:
+Run the [typed example](examples/typed_discovery/src/opencl_typed_discovery.adb)
+to list all platforms and devices. The [raw example](examples/discovery/src/opencl_discovery.adb)
+remains a separate consumer of [OpenCL.Raw](src/opencl-raw.ads); see the
+[raw ABI guide](docs/abi.md) for caller responsibilities and target support.
 
 ```sh
-cd examples/discovery
-OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run
+(cd examples/typed_discovery && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+(cd examples/discovery && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
 ## Development
@@ -96,7 +102,7 @@ PYTHONPATH=tools python3 -m unittest discover -s tools/tests -v
 The [coverage report](generated/coverage.md) inventories the registry; it is
 not a claim of complete support for any OpenCL version. See the
 [generator guide](docs/generator/README.md), [source provenance](docs/provenance.md),
-[qualification record](docs/qualification/opencl-003.md) and
+[typed discovery qualification record](docs/qualification/opencl-004.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).
