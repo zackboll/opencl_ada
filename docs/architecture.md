@@ -15,6 +15,8 @@ the system loader; it adds no C imports or production C adapters above Raw.
 | [`OpenCL.Discovery.Devices`](../src/opencl-discovery-devices.ads) | Filtered `Enumerate` and all 14 generated device selectors: `Name`, `Vendor`, `Driver_Version`, `Version`, `Profile`, `Extensions`, `Kind`, `Vendor_ID`, `Compute_Units`, `Max_Work_Item_Dimensions`, `Max_Work_Group_Size`, `Max_Work_Item_Sizes`, `Global_Memory_Size`, `Available` |
 | [`OpenCL.Discovery.Borrowing`](../src/opencl-discovery-borrowing.ads) | Exact raw `Borrow` overloads and `View` of a trusted raw device; no transfer or retain |
 | [`OpenCL.Contexts`](../src/opencl-contexts.ads) | Limited `Context`, `Create` overloads, `Close`, `Is_Open`, `Borrow`, `Reference_Count`, `Number_Of_Devices`, `Associated_Devices`, `Platform_Property`, and scalar result instances `Counts` and `Platforms` |
+| [`OpenCL.Command_Queues`](../src/opencl-command_queues.ads) | Limited queue owner, explicit legacy and property-based creation, four metadata queries, `Flush` and `Finish` |
+| [`OpenCL.Buffers`](../src/opencl-buffers.ads) | Limited buffer owner, five metadata queries, bounded host `Write` and `Read` |
 
 Discovery never chooses a platform or device on the caller's behalf. Device
 enumeration requires an explicit platform. `All_Types` is the OpenCL special
@@ -25,7 +27,8 @@ The type returned by `Kind` preserves all 64 bits, including unknown bits.
 Identities are comparable by equality within their own type. Copying an
 identity does not retain it; discarding one does not release it. Identities are
 valid only as long as the runtime says they are; a default-initialized identity
-is rejected without calling C. Consumers never manage C pointers or buffers.
+is rejected without calling C. Managed consumers never manage C pointers or
+native information buffers.
 Results are ordinary Ada values and can outlive the scratch buffers. All
 collections are one-based and enumeration preserves the runtime's order.
 
@@ -203,3 +206,54 @@ Independent Ada owners have no shared mutable Ada bookkeeping. See the
 [ABI policy](abi.md) and the [discovery](qualification/opencl-004.md),
 [context](qualification/opencl-005.md) and [queue](qualification/opencl-006.md)
 qualification records for evidence and limitations.
+
+## Managed buffers and blocking transfers
+
+`OpenCL.Buffers.Buffer` is a limited, initially empty owner. `Create` takes
+an open context, a positive byte count representable by native `size_t`,
+and one of `Read_Write`, `Read_Only` or `Write_Only`. These are **kernel**
+access modes, not host access restrictions. `Create` supplies a null host
+pointer and does not accept arbitrary flags, `USE_HOST_PTR`, `COPY_HOST_PTR`,
+`ALLOC_HOST_PTR` or host-access flags. A validated success publishes one
+reference; unwritten status or contradictory status/handle pairs publish none.
+
+`Close` releases that reference once and clears the owner only on native
+success; failures preserve the handle and original status so the caller can
+retry. An empty close makes no native call. Scope exit makes one best-effort
+attempt and contains exceptions; it cannot guarantee cleanup if release
+fails. No cleanup flushes or finishes a queue. `Borrow` and `Associated_Context`
+return borrowed native identities, not references the caller should release.
+No extra context retain or Ada pointer to the parent is stored. Queue and
+memory attachments independently keep the native context alive after its
+last application reference is released. Neither owner relies on the other.
+
+The five memory queries use fixed-size aligned native storage and validate
+returned byte counts. They preserve native widths, including unknown flag
+bits and unrecognized object-type values. A null associated context is a
+malformed response. Reference counts are observations, not synchronization
+guarantees. `Discovery.Limits.Max_Information_Bytes` bounds each metadata
+query, independently of the transfer cap.
+
+`Read` and `Write` take a `Byte_Array` of contiguous unsigned octets with
+one-byte alignment. Use an aliased object with an unconstrained nominal
+subtype, for example `Host : aliased Byte_Array := [10 .. 17 => 0];`. The
+array's actual lower bound may be any `Integer`; only the first component's
+address and length go to C. The binding neither allocates nor copies host
+storage. Offset and length are checked for native representability before
+use. By default, each call can transfer at most 1 MiB; an explicit
+`Max_Transfer_Bytes` overrides the cap and zero disables nonempty transfers.
+
+Empty arrays, closed owners, out-of-range intervals and mismatched native
+context identities are rejected locally; representational and budget limits
+return `Resource_Limit`. The size check uses `Count <= Size - Offset` only
+after verifying `Offset <= Size`. Any validation query failure prevents
+enqueue and preserves its outcome, including the original native error.
+Both transfers enqueue `CL_TRUE` with no wait list and no output event.
+The wrapper performs no implicit `Flush`, `Finish`, retain or release.
+
+Successful return means the native read or write has completed. This is not
+a timeout, cancellation facility, or guarantee about other queued work. A
+native read error may leave some destination bytes changed. Synchronize owner
+creation, close and finalization against their use, and overlapping host
+storage access. Independent operations remain subject to the native runtime's
+threading and ordering contracts. See the [qualification record](qualification/opencl-007.md).

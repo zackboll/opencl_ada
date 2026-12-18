@@ -61,6 +61,40 @@ QUEUE_DOCS = {
 }
 for command in ("clRetainCommandQueue", "clReleaseCommandQueue", "clFlush", "clFinish"):
     QUEUE_DOCS[command] += ["@param Item A live native queue.", "@return The native OpenCL status."]
+MEMORY_DOCS = {
+    "clCreateBuffer": ["Create one owned memory reference on success.",
+                       "@param On_Context The native parent context.",
+                       "@param Flags Native creation flags, subject to the OpenCL contract.",
+                       "@param Size Allocation size in native bytes.",
+                       "@param Host_Ptr Null or host storage per the selected flags.",
+                       "@param Errcode_Ret Optional writable status storage.",
+                       "@return The memory handle, or null on failure."],
+    "clRetainMemObject": ["Acquire one additional native memory reference on success.",
+                          "@param Item A live native memory object.", "@return The native OpenCL status."],
+    "clReleaseMemObject": ["Release one native memory reference.",
+                           "@param Item A live native memory object.", "@return The native OpenCL status."],
+    "clGetMemObjectInfo": [*INFO_COMMENT,
+                          "@param Item A live native memory object.",
+                          "@param Param_Name Selector determining the native value layout.",
+                          "@param Param_Value_Size Capacity in bytes (zero for a size query).",
+                          "@param Param_Value Writable aligned storage or System.Null_Address.",
+                          "@param Param_Value_Size_Ret Optional writable byte count.",
+                          "@return The native OpenCL status."],
+}
+for direction, access in (("Read", "Writable destination"), ("Write", "Read-only source")):
+    MEMORY_DOCS[f"clEnqueue{direction}Buffer"] = [
+        "Enqueue a buffer transfer under the native OpenCL lifetime rules.",
+        "@param Item A live native command queue.",
+        "@param Buffer A live buffer in the same native context.",
+        f"@param Blocking_{direction} CL_TRUE or CL_FALSE.",
+        "@param Offset Offset in buffer bytes.",
+        "@param Size Number of bytes to transfer.",
+        f"@param Ptr {access}; must remain valid until completion.",
+        "@param Num_Events_In_Wait_List Length of the native wait list.",
+        "@param Event_Wait_List Null or access to the first contiguous event handle.",
+        "@param Event_Ret Optional writable event handle storage.",
+        "@return The native OpenCL status.",
+    ]
 TYPE_COMMENTS = {
     "cl_context": "Opaque context identity. Copying this value does not retain it.",
     "intptr_t": "Native signed pointer-sized integer on the qualified GNAT/Linux ABI.",
@@ -71,6 +105,11 @@ TYPE_COMMENTS = {
     "cl_command_queue_properties": "Full-width queue property bitfield, not a list element.",
     "cl_properties": "Unsigned cl_ulong-based property word in the pinned headers.",
     "cl_queue_properties": "Unsigned element of a command queue property list.",
+    "cl_mem": "Opaque memory identity. Copying this value does not retain it.",
+    "cl_event": "Opaque event identity; no managed event API is provided.",
+    "cl_mem_flags": "Full-width unsigned memory flag bitfield.",
+    "cl_mem_info": "Selector for the type and layout of memory information.",
+    "cl_mem_object_type": "Native memory object kind.",
 }
 
 
@@ -180,6 +219,8 @@ def raw(registry, pins):
             lines.append("   --  No native context identity.")
         elif name == "cl_command_queue":
             lines.append("   --  No native queue identity.")
+        elif name in ("cl_mem", "cl_event"):
+            lines.append("   --  No native memory or event identity.")
         private.append(f"   {null} : constant {ada} := {ada} (System.Null_Address);")
 
     emitted = {"type": names, "enum": {}, "command": {}}
@@ -229,6 +270,7 @@ def raw(registry, pins):
         lines.extend(commands.emit(registry, registry.commands[name], ada, names, policy.PARAM_NAMES,
                                    selected_callbacks))
         lines.extend(f"   --  {line}" for line in QUEUE_DOCS.get(name, ()))
+        lines.extend(f"   --  {line}" for line in MEMORY_DOCS.get(name, ()))
         emitted["command"][name] = ada
     lines += ["", "private", *private, "end OpenCL.Raw;", ""]
     return "\n".join(lines), emitted, required

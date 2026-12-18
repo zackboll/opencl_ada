@@ -4,8 +4,9 @@
 
 An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
 development version (`0.1.0-dev`) provides typed platform/device discovery
-and managed OpenCL contexts and host command queues through the system OpenCL
-loader. It has no buffer, transfer, kernel execution or event API yet.
+and managed OpenCL contexts, host command queues, buffers and bounded blocking
+host transfers through the system OpenCL loader. It does not yet execute
+kernels or manage events.
 
 ## Build and run
 
@@ -86,6 +87,7 @@ remains a separate consumer of [OpenCL.Raw](src/opencl-raw.ads); see the
 (cd examples/discovery && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/contexts && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/queues && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+(cd examples/buffers && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
 The [managed context example](examples/contexts/src/opencl_managed_context.adb)
@@ -110,6 +112,23 @@ selected runtime/device must implement the chosen path and requested host
 options (out-of-order execution and/or profiling); there is no silent fallback
 or capability downgrade. Profiling event data is not supported yet.
 
+The [managed buffer example](examples/buffers/src/opencl_managed_buffer.adb)
+allocates a buffer, writes and reads byte arrays, checks every byte after a
+partial update, and explicitly closes all three owners. `OpenCL.Buffers`
+owns one memory reference; the native buffer survives closure or finalization
+of its original context owner. `Read_Only` and `Write_Only` restrict **kernel**
+access, not host transfers. Managed creation does not take a host pointer.
+
+`Read` and `Write` take an open queue and buffer in the same native context,
+a byte offset and an aliased `Byte_Array`. The array length is the byte count
+and the default per-call cap is 1 MiB (`Max_Transfer_Bytes` is configurable).
+For example, `Host : aliased Byte_Array := [10 .. 17 => 0];` is an eight-byte
+destination. The native operation has completed on success; there is no
+timeout or cancellation guarantee, and a failed native read may modify `Host`.
+Synchronize owner creation, closure and finalization with their use and
+synchronize overlapping host storage access. See the
+[managed contracts](docs/architecture.md#managed-buffers-and-blocking-transfers).
+
 ## Development
 
 `OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
@@ -128,7 +147,8 @@ not a claim of complete support for any OpenCL version. See the
 [generator guide](docs/generator/README.md), [source provenance](docs/provenance.md),
 [typed discovery qualification record](docs/qualification/opencl-004.md),
 [context qualification record](docs/qualification/opencl-005.md),
-[queue qualification record](docs/qualification/opencl-006.md) and
+[queue qualification record](docs/qualification/opencl-006.md),
+[buffer qualification record](docs/qualification/opencl-007.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

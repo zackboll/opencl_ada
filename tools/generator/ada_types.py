@@ -42,7 +42,7 @@ class LoweredDeclarator:
             raise RegistryError(f"{self.dependency}: command type is not in the Ada emission selection")
         else:
             name = types[self.dependency]
-        return ("access constant " if self.const else "access " if self.access else "") + name
+        return ("access constant " if self.access and self.const else "access " if self.access else "") + name
 
 
 # These are exact-width stdint.h names, never native C long/unsigned long.
@@ -109,7 +109,7 @@ def lower_declarator(registry, decl, *, result=False):
                 return LoweredDeclarator(None, access=True, const=True, native="Interfaces.C.char")
             raise Unsupported("unqualified C char declarator")
         if decl.pointers == 1:
-            return LoweredDeclarator(None)  # Both void* and const void* are thin addresses.
+            return LoweredDeclarator(None, const=decl.const)  # Both render as thin addresses.
         raise Unsupported("bare void declarator; procedure lowering not implemented")
     resolve(registry, decl.base)
     return LoweredDeclarator(decl.base, access=decl.pointers == 1, const=decl.const)

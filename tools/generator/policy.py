@@ -12,7 +12,10 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clCreateCommandQueue": "Create_Command_Queue",
             "clCreateCommandQueueWithProperties": "Create_Command_Queue_With_Properties",
             "clRetainCommandQueue": "Retain_Command_Queue", "clReleaseCommandQueue": "Release_Command_Queue",
-            "clGetCommandQueueInfo": "Get_Command_Queue_Info", "clFlush": "Flush", "clFinish": "Finish"}
+            "clGetCommandQueueInfo": "Get_Command_Queue_Info", "clFlush": "Flush", "clFinish": "Finish",
+            "clCreateBuffer": "Create_Buffer", "clRetainMemObject": "Retain_Mem_Object",
+            "clReleaseMemObject": "Release_Mem_Object", "clGetMemObjectInfo": "Get_Mem_Object_Info",
+            "clEnqueueReadBuffer": "Enqueue_Read_Buffer", "clEnqueueWriteBuffer": "Enqueue_Write_Buffer"}
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
@@ -22,9 +25,11 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_context_properties": "Context_Properties", "cl_context_info": "Context_Info",
          "cl_command_queue": "Command_Queue", "cl_command_queue_info": "Command_Queue_Info",
          "cl_command_queue_properties": "Command_Queue_Properties", "cl_properties": "Property_Word",
-         "cl_queue_properties": "Queue_Properties"}
+         "cl_queue_properties": "Queue_Properties", "cl_mem": "Mem", "cl_mem_flags": "Mem_Flags",
+         "cl_mem_info": "Mem_Info", "cl_mem_object_type": "Mem_Object_Type", "cl_event": "Event"}
 NULL_HANDLES = {"cl_platform_id": "Null_Platform", "cl_device_id": "Null_Device",
-                "cl_context": "Null_Context", "cl_command_queue": "Null_Command_Queue"}
+                "cl_context": "Null_Context", "cl_command_queue": "Null_Command_Queue",
+                "cl_mem": "Null_Mem", "cl_event": "Null_Event"}
 PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateContextFromType", "device_type"): "Kind",
                ("clRetainContext", "context"): "Item", ("clReleaseContext", "context"): "Item",
@@ -33,8 +38,13 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateCommandQueueWithProperties", "context"): "On_Context",
                ("clCreateCommandQueue", "properties"): "Flags",
                ("clCreateCommandQueueWithProperties", "properties"): "Property_List",
+               ("clCreateBuffer", "context"): "On_Context",
+               **{(name, "memobj"): "Item" for name in
+                  ("clRetainMemObject", "clReleaseMemObject", "clGetMemObjectInfo")},
+               **{(name, "event"): "Event_Ret" for name in ("clEnqueueReadBuffer", "clEnqueueWriteBuffer")},
                **{(name, "command_queue"): "Item" for name in
-                  ("clRetainCommandQueue", "clReleaseCommandQueue", "clGetCommandQueueInfo", "clFlush", "clFinish")}}
+                  ("clRetainCommandQueue", "clReleaseCommandQueue", "clGetCommandQueueInfo", "clFlush", "clFinish",
+                   "clEnqueueReadBuffer", "clEnqueueWriteBuffer")}}
 CALLBACKS = {("clCreateContext", "pfn_notify"): "Context_Notify",
              ("clCreateContextFromType", "pfn_notify"): "Context_Notify"}
 
@@ -93,6 +103,22 @@ CONSTANTS = {
     "CL_QUEUE_PROFILING_ENABLE": ("Queue_Profiling_Enable", "cl_command_queue_properties"),
     "CL_INVALID_COMMAND_QUEUE": ("Invalid_Command_Queue", "cl_int"),
     "CL_INVALID_QUEUE_PROPERTIES": ("Invalid_Queue_Properties", "cl_int"),
+    "CL_MEM_TYPE": ("Mem_Type", "cl_mem_info"),
+    "CL_MEM_FLAGS": ("Mem_Flags_Info", "cl_mem_info"),
+    "CL_MEM_SIZE": ("Mem_Size", "cl_mem_info"),
+    "CL_MEM_REFERENCE_COUNT": ("Mem_Reference_Count", "cl_mem_info"),
+    "CL_MEM_CONTEXT": ("Mem_Context", "cl_mem_info"),
+    "CL_MEM_OBJECT_BUFFER": ("Mem_Object_Buffer", "cl_mem_object_type"),
+    "CL_MEM_READ_WRITE": ("Mem_Read_Write", "cl_mem_flags"),
+    "CL_MEM_WRITE_ONLY": ("Mem_Write_Only", "cl_mem_flags"),
+    "CL_MEM_READ_ONLY": ("Mem_Read_Only", "cl_mem_flags"),
+    "CL_MEM_OBJECT_ALLOCATION_FAILURE": ("Mem_Object_Allocation_Failure", "cl_int"),
+    "CL_INVALID_MEM_OBJECT": ("Invalid_Mem_Object", "cl_int"),
+    "CL_INVALID_HOST_PTR": ("Invalid_Host_Ptr", "cl_int"),
+    "CL_INVALID_BUFFER_SIZE": ("Invalid_Buffer_Size", "cl_int"),
+    "CL_INVALID_EVENT_WAIT_LIST": ("Invalid_Event_Wait_List", "cl_int"),
+    "CL_MISALIGNED_SUB_BUFFER_OFFSET": ("Misaligned_Sub_Buffer_Offset", "cl_int"),
+    "CL_EXEC_STATUS_ERROR_FOR_EVENTS_IN_WAIT_LIST": ("Exec_Status_Error_For_Events_In_Wait_List", "cl_int"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).
