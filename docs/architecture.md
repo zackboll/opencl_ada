@@ -17,6 +17,7 @@ the system loader; it adds no C imports or production C adapters above Raw.
 | [`OpenCL.Contexts`](../src/opencl-contexts.ads) | Limited `Context`, `Create` overloads, `Close`, `Is_Open`, `Borrow`, `Reference_Count`, `Number_Of_Devices`, `Associated_Devices`, `Platform_Property`, and scalar result instances `Counts` and `Platforms` |
 | [`OpenCL.Command_Queues`](../src/opencl-command_queues.ads) | Limited queue owner, explicit legacy and property-based creation, four metadata queries, `Flush` and `Finish` |
 | [`OpenCL.Buffers`](../src/opencl-buffers.ads) | Limited buffer owner, five metadata queries, bounded host `Write` and `Read` |
+| [`OpenCL.Programs`](../src/opencl-programs.ads) | Limited source program owner, four program metadata queries, synchronous `Build`, and three per-device build queries |
 
 Discovery never chooses a platform or device on the caller's behalf. Device
 enumeration requires an explicit platform. `All_Types` is the OpenCL special
@@ -40,7 +41,7 @@ Use `Status.Present` before reading `Status.Code`:
 
 | Kind | Meaning and status |
 | --- | --- |
-| `Success` | Validated value; no status needed |
+| `Success` | Validated value or completed operation; `Build` also reports the native success code |
 | `No_Platforms` | Zero platform count (no status) or `CL_PLATFORM_NOT_FOUND_KHR` (preserved) |
 | `No_Matching_Devices` | Zero device count (no status) or `CL_DEVICE_NOT_FOUND` (preserved) |
 | `Runtime_Failure` | Other non-success runtime statuses are preserved exactly, including invalid selectors or stale identities rejected by OpenCL |
@@ -257,3 +258,56 @@ native read error may leave some destination bytes changed. Synchronize owner
 creation, close and finalization against their use, and overlapping host
 storage access. Independent operations remain subject to the native runtime's
 threading and ordering contracts. See the [qualification record](qualification/opencl-007.md).
+
+## Managed source programs
+
+`OpenCL.Programs.Program` starts empty and is limited. `Create_From_Source`
+requires an open managed context and an empty program. It acquires one native
+reference only when both the returned handle and status establish success.
+It does not compile, retain the context separately, or store a reference to
+the Ada context owner. The program's native context attachment lets it outlive
+that owner; queues, buffers and other programs have independent attachments.
+`Close` releases one reference and clears the owner on success, is a no-op
+when empty, and preserves ownership on release failure for retry. Scope exit
+attempts one best-effort release and does not propagate exceptions. Borrowed
+handles and metadata identities confer no retain or release rights.
+
+Creation copies one `String` of any valid lower bound to native character
+storage, passing a pointer slot and an explicit positive `size_t` length.
+The default 1 MiB cap is configurable; empty strings, embedded NULs and
+unrepresentable sizes are rejected before creation. No extra logical bytes
+or persistent source storage are added. The NUL restriction is a policy of
+this Ada API, not a Raw ABI restriction.
+
+`Build` requires a nonempty explicit list of distinct, non-null device
+identities, in the caller's order. It validates membership using native
+program metadata and propagates metadata failures before compilation.
+`Build_Limits` bounds the device count (4,096 by default), native list bytes
+(64 KiB), membership queries and logical options bytes (64 KiB). Nonempty
+options are copied exactly with one extra NUL byte, included in the
+representational allocation check; embedded NULs are rejected. Empty
+options pass a null pointer. The binding does not parse the strings, invoke
+a shell or launch a subprocess compiler. It supplies null callback and
+user data for a synchronous native build without fallback or retry. The
+call may block for an implementation-dependent duration and provides no
+timeout or cancellation. Native failure preserves the Program and reports
+the original `clBuildProgram` code.
+
+`Build_Status`, `Build_Options` and `Build_Log` all take one explicit device.
+A successful query can report `Error` as the compilation state. The exact
+signed build status is preserved with `None`, `Success`, `Error`,
+`In_Progress` or `Unrecognized` interpretation. On query failure the
+outcome instead describes the query, not compilation. Strings include
+the native NUL in the allocation budget (1 MiB and three attempts by
+default), exclude it from the Ada result, preserve valid empty and multiline
+strings, and reject inconsistent counts and malformed termination. Detected
+size changes use bounded retries; oversized diagnostics are never silently
+truncated. Program metadata uses fixed-value and bounded native array
+reads; device identity order is preserved.
+
+Synchronize builds, queries, closure and finalization of each Program owner.
+Independent owners can be used concurrently subject to the ICD contract.
+Separate queries do not form an atomic snapshot. Bounds constrain Ada
+allocations and retrieval attempts; they cannot stop an in-process ICD from
+violating its buffer contract, blocking, or allocating memory internally.
+See the [qualification record](qualification/opencl-008.md).

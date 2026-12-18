@@ -4,8 +4,9 @@
 
 An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
 development version (`0.1.0-dev`) provides typed platform/device discovery
-and managed OpenCL contexts, host command queues, buffers and bounded blocking
-host transfers through the system OpenCL loader. It does not yet execute
+and managed OpenCL contexts, host command queues, buffers, bounded blocking
+host transfers, and source programs with synchronous compilation and bounded
+diagnostics. It uses the system OpenCL loader and does not create or execute
 kernels or manage events.
 
 ## Build and run
@@ -88,6 +89,7 @@ remains a separate consumer of [OpenCL.Raw](src/opencl-raw.ads); see the
 (cd examples/contexts && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/queues && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/buffers && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+(cd examples/programs && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
 The [managed context example](examples/contexts/src/opencl_managed_context.adb)
@@ -129,6 +131,16 @@ Synchronize owner creation, closure and finalization with their use and
 synchronize overlapping host storage access. See the
 [managed contracts](docs/architecture.md#managed-buffers-and-blocking-transfers).
 
+The [managed program example](examples/programs/src/opencl_managed_program.adb)
+creates two programs from Ada strings, closes the original context owner,
+and builds each for a specifically selected CPU. One build intentionally
+fails: the example checks the native compilation outcome separately from
+per-device status and log retrieval, then closes both program owners.
+`Create_From_Source` copies exactly the supplied bytes (default cap 1 MiB);
+`Build` passes exact options (default cap 64 KiB) and can block for an
+implementation-dependent duration. Neither operation interprets the strings
+as shell commands. See the [managed program contracts](docs/architecture.md#managed-source-programs).
+
 ## Development
 
 `OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
@@ -148,7 +160,8 @@ not a claim of complete support for any OpenCL version. See the
 [typed discovery qualification record](docs/qualification/opencl-004.md),
 [context qualification record](docs/qualification/opencl-005.md),
 [queue qualification record](docs/qualification/opencl-006.md),
-[buffer qualification record](docs/qualification/opencl-007.md) and
+[buffer qualification record](docs/qualification/opencl-007.md),
+[program qualification record](docs/qualification/opencl-008.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

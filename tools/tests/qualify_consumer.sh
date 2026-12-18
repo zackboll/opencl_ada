@@ -31,6 +31,11 @@ qualify_example() (
                     'Buffer, queue and context explicitly closed'; do
             printf '%s\n' "$output" | grep -Fq "$line"
         done
+    elif [ "$2" = opencl_managed_program ]; then
+        for line in '  Device: ' 'Synchronous CPU compilation succeeded' 'Deliberate compilation failure: OpenCL' \
+                    'Compiler log (' 'Programs and context explicitly closed'; do
+            printf '%s\n' "$output" | grep -Fq "$line"
+        done
     fi
     printf 'PASS: independent Ada-only Alire consumer %s\n' "$2"
 )
@@ -40,6 +45,7 @@ qualify_example "$root/examples/typed_discovery" opencl_typed_discovery
 qualify_example "$root/examples/contexts" opencl_managed_context
 qualify_example "$root/examples/queues" opencl_managed_queue
 qualify_example "$root/examples/buffers" opencl_managed_buffer
+qualify_example "$root/examples/programs" opencl_managed_program
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -48,7 +54,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

@@ -72,3 +72,12 @@ and transfer semantics. The managed implementation, mock reference and
 byte-storage model, and test programs were independently written for this
 repository without consulting or adapting a previous Ada OpenCL binding.
 No new upstream source or dependency is bundled.
+
+OPENCL-008 preserves the same license, attribution and immutable registry
+and header inputs. The selected program declarations come from `cl.xml`;
+the narrow source-pointer lowering preserves the pinned header's exact
+pointer depth and constness. An independent C fixture compiles against
+those pinned headers, and actual loader exports are checked separately.
+The managed source/build implementation and fixtures were independently
+written for this repository without consulting or adapting previous Ada
+OpenCL bindings. No additional upstream source is bundled.

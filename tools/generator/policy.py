@@ -15,7 +15,10 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clGetCommandQueueInfo": "Get_Command_Queue_Info", "clFlush": "Flush", "clFinish": "Finish",
             "clCreateBuffer": "Create_Buffer", "clRetainMemObject": "Retain_Mem_Object",
             "clReleaseMemObject": "Release_Mem_Object", "clGetMemObjectInfo": "Get_Mem_Object_Info",
-            "clEnqueueReadBuffer": "Enqueue_Read_Buffer", "clEnqueueWriteBuffer": "Enqueue_Write_Buffer"}
+            "clEnqueueReadBuffer": "Enqueue_Read_Buffer", "clEnqueueWriteBuffer": "Enqueue_Write_Buffer",
+            "clCreateProgramWithSource": "Create_Program_With_Source", "clRetainProgram": "Retain_Program",
+            "clReleaseProgram": "Release_Program", "clBuildProgram": "Build_Program",
+            "clGetProgramInfo": "Get_Program_Info", "clGetProgramBuildInfo": "Get_Program_Build_Info"}
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
@@ -26,10 +29,12 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_command_queue": "Command_Queue", "cl_command_queue_info": "Command_Queue_Info",
          "cl_command_queue_properties": "Command_Queue_Properties", "cl_properties": "Property_Word",
          "cl_queue_properties": "Queue_Properties", "cl_mem": "Mem", "cl_mem_flags": "Mem_Flags",
-         "cl_mem_info": "Mem_Info", "cl_mem_object_type": "Mem_Object_Type", "cl_event": "Event"}
+         "cl_mem_info": "Mem_Info", "cl_mem_object_type": "Mem_Object_Type", "cl_event": "Event",
+         "cl_program": "Program", "cl_program_info": "Program_Info",
+         "cl_program_build_info": "Program_Build_Info", "cl_build_status": "Build_Status"}
 NULL_HANDLES = {"cl_platform_id": "Null_Platform", "cl_device_id": "Null_Device",
                 "cl_context": "Null_Context", "cl_command_queue": "Null_Command_Queue",
-                "cl_mem": "Null_Mem", "cl_event": "Null_Event"}
+                "cl_mem": "Null_Mem", "cl_event": "Null_Event", "cl_program": "Null_Program"}
 PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateContextFromType", "device_type"): "Kind",
                ("clRetainContext", "context"): "Item", ("clReleaseContext", "context"): "Item",
@@ -39,6 +44,11 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateCommandQueue", "properties"): "Flags",
                ("clCreateCommandQueueWithProperties", "properties"): "Property_List",
                ("clCreateBuffer", "context"): "On_Context",
+               ("clCreateProgramWithSource", "context"): "On_Context",
+               ("clGetProgramBuildInfo", "device"): "On_Device",
+               **{(name, "program"): "Item" for name in
+                  ("clRetainProgram", "clReleaseProgram", "clBuildProgram", "clGetProgramInfo",
+                   "clGetProgramBuildInfo")},
                **{(name, "memobj"): "Item" for name in
                   ("clRetainMemObject", "clReleaseMemObject", "clGetMemObjectInfo")},
                **{(name, "event"): "Event_Ret" for name in ("clEnqueueReadBuffer", "clEnqueueWriteBuffer")},
@@ -46,7 +56,14 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                   ("clRetainCommandQueue", "clReleaseCommandQueue", "clGetCommandQueueInfo", "clFlush", "clFinish",
                    "clEnqueueReadBuffer", "clEnqueueWriteBuffer")}}
 CALLBACKS = {("clCreateContext", "pfn_notify"): "Context_Notify",
-             ("clCreateContextFromType", "pfn_notify"): "Context_Notify"}
+             ("clCreateContextFromType", "pfn_notify"): "Context_Notify",
+             ("clBuildProgram", "pfn_notify"): "Program_Notify"}
+CALLBACK_PARAM_NAMES = {("Program_Notify", "program"): "Item"}
+
+# The one qualified pointer-to-pointer parameter. The lowering independently
+# checks the normalized C declaration before applying this name.
+SOURCE_POINTER = "Source_Char_Pointer"
+SOURCE_PARAMETER = ("clCreateProgramWithSource", "strings")
 
 # Error codes share a registry allocation group, not a declared C typedef.
 # The header signatures and API contract determine the Ada constant types.
@@ -119,6 +136,22 @@ CONSTANTS = {
     "CL_INVALID_EVENT_WAIT_LIST": ("Invalid_Event_Wait_List", "cl_int"),
     "CL_MISALIGNED_SUB_BUFFER_OFFSET": ("Misaligned_Sub_Buffer_Offset", "cl_int"),
     "CL_EXEC_STATUS_ERROR_FOR_EVENTS_IN_WAIT_LIST": ("Exec_Status_Error_For_Events_In_Wait_List", "cl_int"),
+    "CL_PROGRAM_REFERENCE_COUNT": ("Program_Reference_Count", "cl_program_info"),
+    "CL_PROGRAM_CONTEXT": ("Program_Context", "cl_program_info"),
+    "CL_PROGRAM_NUM_DEVICES": ("Program_Num_Devices", "cl_program_info"),
+    "CL_PROGRAM_DEVICES": ("Program_Devices", "cl_program_info"),
+    "CL_PROGRAM_BUILD_STATUS": ("Program_Build_Status", "cl_program_build_info"),
+    "CL_PROGRAM_BUILD_OPTIONS": ("Program_Build_Options", "cl_program_build_info"),
+    "CL_PROGRAM_BUILD_LOG": ("Program_Build_Log", "cl_program_build_info"),
+    "CL_BUILD_SUCCESS": ("Build_Success", "cl_build_status"),
+    "CL_BUILD_NONE": ("Build_None", "cl_build_status"),
+    "CL_BUILD_ERROR": ("Build_Error", "cl_build_status"),
+    "CL_BUILD_IN_PROGRESS": ("Build_In_Progress", "cl_build_status"),
+    "CL_COMPILER_NOT_AVAILABLE": ("Compiler_Not_Available", "cl_int"),
+    "CL_BUILD_PROGRAM_FAILURE": ("Build_Program_Failure", "cl_int"),
+    "CL_INVALID_BINARY": ("Invalid_Binary", "cl_int"),
+    "CL_INVALID_BUILD_OPTIONS": ("Invalid_Build_Options", "cl_int"),
+    "CL_INVALID_PROGRAM": ("Invalid_Program", "cl_int"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

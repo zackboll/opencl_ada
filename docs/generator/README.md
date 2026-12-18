@@ -158,8 +158,19 @@ Event wait-list and output pointers render as distinct nullable access
 forms. Allocation size, offset and transfer length all derive from `size_t`.
 See [buffer qualification](../qualification/opencl-007.md).
 
+The six program symbols are core 1.0 declarations. The signed
+`cl_build_status` chain resolves through `cl_int`. For the exact
+`clCreateProgramWithSource.strings` object declaration (`const char **`)
+only, lowering emits a nullable access to a writable slot containing a
+`Source_Char_Pointer` to constant C `char`. Other pointer-to-pointer inputs
+remain unsupported. The named C callback for `clBuildProgram` retains
+the registry's program and user-data arguments. The source pointer element,
+callback and null program handle are synthesized declarations, not extra
+registry entries. See [program qualification](../qualification/opencl-008.md).
+
 Runtime qualification exercises platform/device discovery, managed contexts
-and host command queues, buffer ownership and bounded blocking transfers.
+and host command queues, buffer ownership and bounded blocking transfers,
+managed source ownership and bounded per-device diagnostics from synchronous builds.
 Parsed versions/extensions and generated
 declarations do not establish a device feature or full support for any
 OpenCL version.

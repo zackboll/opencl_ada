@@ -1,0 +1,11 @@
+name = "opencl_managed_program"
+description = "Standalone synchronous OpenCL source build and diagnostics example"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_managed_program"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

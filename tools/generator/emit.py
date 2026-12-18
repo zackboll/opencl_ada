@@ -110,6 +110,24 @@ TYPE_COMMENTS = {
     "cl_mem_flags": "Full-width unsigned memory flag bitfield.",
     "cl_mem_info": "Selector for the type and layout of memory information.",
     "cl_mem_object_type": "Native memory object kind.",
+    "cl_program": "Opaque program identity. Copying this value does not retain it.",
+    "cl_program_info": "Selector for the type and layout of program information.",
+    "cl_program_build_info": "Selector for per-device build information.",
+    "cl_build_status": "Signed compilation status, distinct from a query's return status.",
+}
+
+PROGRAM_DOCS = {
+    "clCreateProgramWithSource": ["Create one owned program reference without compiling.",
+                                 "Strings points to Count contiguous source pointers.",
+                                 "Lengths is null or points to Count contiguous native size_t values.",
+                                 "A null Lengths or zero element selects NUL-terminated input.",
+                                 "Errcode_Ret is optional; keep all storage live through the call."],
+    "clRetainProgram": ["Acquire one native program reference on success."],
+    "clReleaseProgram": ["Release one native program reference."],
+    "clBuildProgram": ["Device_List and Options are nullable under the native contract.",
+                       "A null Pfn_Notify selects synchronous compilation."],
+    "clGetProgramInfo": INFO_COMMENT,
+    "clGetProgramBuildInfo": INFO_COMMENT,
 }
 
 
@@ -221,6 +239,8 @@ def raw(registry, pins):
             lines.append("   --  No native queue identity.")
         elif name in ("cl_mem", "cl_event"):
             lines.append("   --  No native memory or event identity.")
+        elif name == "cl_program":
+            lines.append("   --  No native program identity.")
         private.append(f"   {null} : constant {ada} := {ada} (System.Null_Address);")
 
     emitted = {"type": names, "enum": {}, "command": {}}
@@ -253,10 +273,24 @@ def raw(registry, pins):
         lines.append(f"   {ada} : constant {names[c_type]} := {value};")
         lines.append(f"   --  Khronos {name} as a property-list key.")
 
+    if policy.SOURCE_PARAMETER[0] in policy.COMMANDS:
+        if not any(p.name == policy.SOURCE_PARAMETER[1]
+                   for p in registry.commands[policy.SOURCE_PARAMETER[0]].parameters):
+            raise RegistryError("missing selected source pointer parameter")
+        source_pointer = ns.claim("source pointer element", override=policy.SOURCE_POINTER)
+        lines += ["", f"   type {source_pointer} is access constant Interfaces.C.char",
+                  "     with Convention => C;",
+                  "   --  A thin pointer to read-only source bytes. The native pointer slots",
+                  "   --  themselves are not const in the pinned declaration."]
+
     for ada, decl in callbacks.items():
         lines.append("")
         lines.extend(commands.callback(registry, decl, ada, names))
-        lines += ["   --  Nullable C callback; the runtime may invoke it asynchronously.",
+        if ada == "Program_Notify":
+            lines += ["   --  Nullable C build notification. Keep the callback and User_Data",
+                      "   --  valid through notification; contain Ada exceptions before returning to C."]
+        else:
+            lines += ["   --  Nullable C callback; the runtime may invoke it asynchronously.",
                   "   --  Keep the callback and User_Data valid for the context lifetime.",
                   "   --  A release need not destroy the context. Contain all Ada exceptions",
                   "   --  before returning to C. Nested callbacks/trampolines are not qualified."]
@@ -271,6 +305,7 @@ def raw(registry, pins):
                                    selected_callbacks))
         lines.extend(f"   --  {line}" for line in QUEUE_DOCS.get(name, ()))
         lines.extend(f"   --  {line}" for line in MEMORY_DOCS.get(name, ()))
+        lines.extend(f"   --  {line}" for line in PROGRAM_DOCS.get(name, ()))
         emitted["command"][name] = ada
     lines += ["", "private", *private, "end OpenCL.Raw;", ""]
     return "\n".join(lines), emitted, required

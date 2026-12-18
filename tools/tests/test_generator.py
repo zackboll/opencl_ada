@@ -565,6 +565,53 @@ class PinnedRegistryTests(unittest.TestCase):
         self.assertEqual(emitted["enum"]["CL_QUEUE_PROPERTIES"], "Queue_Properties_Info")
         self.assertNotIn("Queue_Properties_Key", emitted["enum"].values())
 
+    def test_program_source_pointer_array(self):
+        cmd = self.api.commands["clCreateProgramWithSource"]
+        result, args = commands.lower(self.api, cmd)
+        self.assertEqual(result.render(policy.TYPES), "Program")
+        self.assertEqual([a.render(policy.TYPES) for a in args],
+                         ["Context", "UInt", "access Source_Char_Pointer", "access constant Size_T", "access Int"])
+        ada, _, _ = emit.raw(self.api, self.pins)
+        self.assertIn("type Source_Char_Pointer is access constant Interfaces.C.char\n     with Convention => C;", ada)
+
+    def test_program_source_exception_scope(self):
+        cmd = self.api.commands["clCreateProgramWithSource"]
+        param = cmd.parameters[2]
+        for changed in (replace(cmd, name="clOther"),
+                        replace(cmd, parameters=(*cmd.parameters[:2], replace(param, name="other"), *cmd.parameters[3:]))):
+            with self.subTest(changed=changed.name), self.assertRaisesRegex(Unsupported, "pointer-to-pointer"):
+                commands.lower(self.api, changed)
+        for decl in (replace(param.type, const=False), replace(param.type, pointers=1), replace(param.type, base="void")):
+            with self.subTest(decl=decl), self.assertRaisesRegex(Unsupported, "requires const char"):
+                commands.lower(self.api, replace(cmd, parameters=(*cmd.parameters[:2], replace(param, type=decl),
+                                                                  *cmd.parameters[3:])))
+
+    def test_program_build_callback_and_nullable_inputs(self):
+        cmd = self.api.commands["clBuildProgram"]
+        result, args = commands.lower(self.api, cmd)
+        self.assertEqual(result.render(policy.TYPES), "Int")
+        self.assertEqual([a.render(policy.TYPES) for a in (*args[:4], args[5])],
+                         ["Program", "UInt", "access constant Device_ID", "access constant Interfaces.C.char",
+                          "System.Address"])
+        self.assertEqual([a.render(policy.TYPES) for a in args[4]], ["Program", "System.Address"])
+        ada, _, _ = emit.raw(self.api, self.pins)
+        self.assertIn("type Program_Notify is access procedure\n     (Item      : Program;\n"
+                      "      User_Data : System.Address)\n     with Convention => C;", ada)
+        self.assertIn("Pfn_Notify  : Program_Notify;", ada)
+
+    def test_program_information_and_signed_build_status(self):
+        self.assertEqual(resolve(self.api, "cl_build_status"),
+                         (Scalar(32, True, 4), ("int32_t", "cl_int", "cl_build_status")))
+        for command, expected in (("clGetProgramInfo", ["Program", "Program_Info"]),
+                                  ("clGetProgramBuildInfo", ["Program", "Device_ID", "Program_Build_Info"])):
+            with self.subTest(command=command):
+                _, args = commands.lower(self.api, self.api.commands[command])
+                self.assertEqual([a.render(policy.TYPES) for a in args],
+                                 [*expected, "Size_T", "System.Address", "access Size_T"])
+        ada, _, _ = emit.raw(self.api, self.pins)
+        for name, n in (("Success", 0), ("None", -1), ("Error", -2), ("In_Progress", -3)):
+            self.assertIn(f"Build_{name} : constant Build_Status := {n};", ada)
+
     def test_malformed_queue_typedef(self):
         needle = b"<name>cl_queue_properties</name>;"
         self.assertIn(needle, self.data)

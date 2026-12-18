@@ -3,7 +3,7 @@
 
 import re
 
-from . import target
+from . import policy, target
 from .ada_types import lower_declarator
 from .c_types import validate_basetype, validate_header_reference
 from .model import RegistryError, Unsupported
@@ -16,9 +16,15 @@ def lower(registry, command):
     for kind, macro in command.annotations:
         if not re.fullmatch(rf"CL_API_{kind.upper()}__VERSION_[1-3]_[0-2](?:_DEPRECATED)?", macro):
             raise Unsupported(f"unqualified C ABI annotation {macro}")
+    def parameter(param):
+        if (command.name, param.name) == policy.SOURCE_PARAMETER:
+            return lower_declarator(registry, param.type, source_pointer=policy.SOURCE_POINTER)
+        if param.type.kind == "callback":
+            return lower_callback(registry, param.type)
+        return lower_declarator(registry, param.type)
+
     return (lower_declarator(registry, command.result, result=True),
-            tuple(lower_callback(registry, param.type) if param.type.kind == "callback" else
-                  lower_declarator(registry, param.type) for param in command.parameters))
+            tuple(parameter(param) for param in command.parameters))
 
 
 def lower_callback(registry, decl):
@@ -50,7 +56,8 @@ def callback(registry, decl, name, types):
         formals.claim(f"type {c_name}", override=ada_name)
     for fixed in ("System", "Interfaces", name):
         formals.claim(f"scaffolding {fixed}", override=fixed)
-    args = [(formals.claim(p.name or f"arg_{i}"), t.render(types))
+    args = [(formals.claim(p.name or f"arg_{i}", override=policy.CALLBACK_PARAM_NAMES.get((name, p.name))),
+             t.render(types))
             for i, (p, t) in enumerate(zip(decl.callback.parameters, lowered), 1)]
     lines = [f"   type {name} is access procedure"]
     if args:
@@ -69,6 +76,8 @@ def emit(registry, command, name, types, overrides, callbacks=None):
         formals.claim(f"type {c_name}", override=ada_name)
     formals.claim("address package", override=target.ADDRESS.split(".")[0])
     formals.claim("C character package", override="Interfaces")
+    if command.name == policy.SOURCE_PARAMETER[0]:
+        formals.claim("source element type", override=policy.SOURCE_POINTER)
     for typename in sorted(set((callbacks or {}).values())):
         formals.claim(f"callback type {typename}", override=typename)
     params = []
