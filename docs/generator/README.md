@@ -2,7 +2,7 @@
 
 The library builds the committed [`OpenCL.Raw`](../../src/opencl-raw.ads)
 specification directly. There is no handwritten alternative or build-time
-generator hook. Higher-level Ada abstractions will be separate packages.
+generator hook. Higher-level Ada abstractions live in separate packages.
 
 ## Run locally
 
@@ -29,7 +29,7 @@ an isolated copy and verify drift and input-integrity diagnostics.
 2. `registry.py` validates element shapes and references. `c_types.py` reads
    C declarators from mixed XML text and `<type>`/`<name>` boundaries. The
    `model.py` records keep typedefs, struct tags, field dependencies, ordered
-   parameters, pointers, arrays, qualifiers, aliases and availability separately.
+   parameters, callback prototypes, pointers, arrays, qualifiers, aliases and availability separately.
    Recognized but unmapped forms are retained as C spelling, not lowered by
    guessing. Extension conditions, core removals and aliases are inventoried,
    not interpreted as loader dispatch or proof of availability.
@@ -69,12 +69,14 @@ unmarked callback return type, and simple anonymous union fields have their
 own text grammar. Alias-only commands may omit a prototype; an alias with
 a prototype must still pass declaration validation. Typedef and aggregate
 forms are validated before lowering. Recognized but unmapped forms (such as
-callbacks, multiple pointer levels and unions) are unsupported, not errors.
+multiple pointer levels and unions) are unsupported, not errors.
 Unrecognized declaration forms outside this registry grammar fail with the
 symbol and form to review, rather than being treated as valid omissions.
-This is not a C compiler: for example, callback parameter lists are retained
-after checking their envelope but not type-checked, and macro bodies are not
-semantically validated by the registry parser.
+Callback parameter lists are parsed into ordered declarators with names (when
+present), base types, pointer levels and qualifiers. The parser verifies the
+type dependencies of the return and arguments. Only simple qualified `void`
+prototypes can be lowered; other forms are rejected or reported as unsupported.
+This is not a C compiler and macro bodies are not semantically validated.
 
 ### ABI rules
 
@@ -88,19 +90,27 @@ the live calls to the loader. Separately run the controlled mutation checks:
 
 ```sh
 python3 tools/tests/qualify_abi_mutations.py
+python3 tools/tests/qualify_context_mutations.py
 ```
 
 Selected exact-width integers resolve through checked typedef chains and inherit
 the appropriate Ada `Interfaces` layout. The fixed-width typedefs become distinct
 Ada integer types even when C considers them compatible. Native `size_t` lowers
 to `Interfaces.C.size_t`, without a generator-supplied width or alignment.
+`intptr_t` lowers to GNAT's native signed pointer-sized `Interfaces.C.ptrdiff_t`
+on the Linux targets, checked independently against the pinned C headers.
 Unclassified native C types are not mapped by name similarity. A single
-writable object pointer becomes nullable anonymous `access` to the corresponding
-Ada type; `void *` instead maps to `System.Address` and does not require an Ada
-type declaration for `void`. See the [ABI guide](../abi.md) for alignment,
+object pointer becomes nullable anonymous `access` or `access constant` to the
+corresponding Ada type; `const char *` uses `Interfaces.C.char` and both forms
+of `void *` map to `System.Address`. Opaque typedef handles can be returned by
+value; arbitrary C pointer results are not lowered. See the [ABI guide](../abi.md) for alignment,
 calling convention rules, consumer contracts and qualification limits.
-Structures, unions, callbacks, arrays, const-qualified pointers, pointer
-results, multiple indirections, platform includes, command alias emission
+Selected callback formals reuse a named C-convention access-to-procedure type.
+The generator requires compatible declarations when sharing that name, checks
+its namespace and dependencies, and derives the profile from the registry, not
+from the naming table. Unknown or missing callback convention annotations are
+not treated as C by default. Structures, unions, arrays, multiple indirections,
+platform includes, command alias emission
 and complex macros are not lowered. The IR can retain them for later work.
 
 ### Ada identifiers
@@ -128,8 +138,8 @@ that a type has been assigned. Unsupported entries have no current lowering
 rule. Invalid data fail validation rather than becoming an omission.
 
 The JSON lists synthesized Ada helpers separately from registry counts.
-Runtime qualification exercises platform/device discovery and their information
-queries. Parsed versions/extensions and generated declarations do not prove
+Runtime qualification exercises platform/device discovery, managed contexts and
+their information queries. Parsed versions/extensions and generated declarations do not prove
 any device's features or claim full support for any OpenCL version.
 
 ## Update pinned Khronos inputs

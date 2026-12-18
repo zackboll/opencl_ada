@@ -30,8 +30,19 @@ package OpenCL.Raw is
 
    type Platform_ID is private;
    type Device_ID is private;
+   type Context is private;
+   --  Opaque context identity. Copying this value does not retain it.
+
+   subtype Intptr_T is Interfaces.C.ptrdiff_t;
+   --  Native signed pointer-sized integer on the qualified GNAT/Linux ABI.
+   type Context_Properties is new Intptr_T;
+   --  One native signed element of a context property list.
+   type Context_Info is new Interfaces.Unsigned_32;
+   --  Selector for the type and layout of context information.
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
+   Null_Context : constant Context;
+   --  No native context identity.
 
    Success : constant Int := 0;
    Device_Not_Found : constant Int := -1;
@@ -66,6 +77,39 @@ package OpenCL.Raw is
    Device_Profile : constant Device_Info := 16#102E#;
    Device_Version : constant Device_Info := 16#102F#;
    Device_Extensions : constant Device_Info := 16#1030#;
+   Context_Reference_Count : constant Context_Info := 16#1080#;
+   --  Khronos CL_CONTEXT_REFERENCE_COUNT.
+   Context_Devices : constant Context_Info := 16#1081#;
+   --  Khronos CL_CONTEXT_DEVICES.
+   Context_Properties_Info : constant Context_Info := 16#1082#;
+   --  Khronos CL_CONTEXT_PROPERTIES.
+   Context_Num_Devices : constant Context_Info := 16#1083#;
+   --  Khronos CL_CONTEXT_NUM_DEVICES.
+   Context_Platform : constant Context_Properties := 16#1084#;
+   --  Khronos CL_CONTEXT_PLATFORM.
+   Invalid_Context : constant Int := -34;
+   --  Khronos CL_INVALID_CONTEXT.
+   Invalid_Property : constant Int := -64;
+   --  Khronos CL_INVALID_PROPERTY.
+   Invalid_Device_Type : constant Int := -31;
+   --  Khronos CL_INVALID_DEVICE_TYPE.
+   Invalid_Operation : constant Int := -59;
+   --  Khronos CL_INVALID_OPERATION.
+   Out_Of_Resources : constant Int := -5;
+   --  Khronos CL_OUT_OF_RESOURCES.
+   Out_Of_Host_Memory : constant Int := -6;
+   --  Khronos CL_OUT_OF_HOST_MEMORY.
+
+   type Context_Notify is access procedure
+     (Errinfo      : access constant Interfaces.C.char;
+      Private_Info : System.Address;
+      Cb           : Size_T;
+      User_Data    : System.Address)
+     with Convention => C;
+   --  Nullable C callback; the runtime may invoke it asynchronously.
+   --  Keep the callback and User_Data valid for the context lifetime.
+   --  A release need not destroy the context. Contain all Ada exceptions
+   --  before returning to C. Nested callbacks/trampolines are not qualified.
 
    --  Pass zero and null for a count query. For a list query, the caller
    --  supplies at least Num_Entries contiguous aliased elements, passing
@@ -111,9 +155,56 @@ package OpenCL.Raw is
       Param_Value_Size_Ret : access Size_T) return Int
      with Import, Convention => C, External_Name => "clGetDeviceInfo";
 
+   --  Create one owned reference on success. Pass thin pointers to the first
+   --  elements of the terminated property list and Num_Devices device IDs.
+   --  Errcode_Ret is optional; Pfn_Notify may be null.
+   function Create_Context
+     (Properties  : access constant Context_Properties;
+      Num_Devices : UInt;
+      Devices     : access constant Device_ID;
+      Pfn_Notify  : Context_Notify;
+      User_Data   : System.Address;
+      Errcode_Ret : access Int) return Context
+     with Import, Convention => C, External_Name => "clCreateContext";
+
+   --  Create one owned reference for a device-type mask. Properties,
+   --  Pfn_Notify and Errcode_Ret are nullable.
+   function Create_Context_From_Type
+     (Properties  : access constant Context_Properties;
+      Kind        : Device_Type;
+      Pfn_Notify  : Context_Notify;
+      User_Data   : System.Address;
+      Errcode_Ret : access Int) return Context
+     with Import, Convention => C, External_Name => "clCreateContextFromType";
+
+   --  Acquire one additional native reference on success.
+   function Retain_Context
+     (Item : Context) return Int
+     with Import, Convention => C, External_Name => "clRetainContext";
+
+   --  Release one native reference; other references may keep Item alive.
+   function Release_Context
+     (Item : Context) return Int
+     with Import, Convention => C, External_Name => "clReleaseContext";
+
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+   function Get_Context_Info
+     (Item                 : Context;
+      Param_Name           : Context_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetContextInfo";
+
 private
    type Platform_ID is new System.Address;
    type Device_ID is new System.Address;
+   type Context is new System.Address;
    Null_Platform : constant Platform_ID := Platform_ID (System.Null_Address);
    Null_Device : constant Device_ID := Device_ID (System.Null_Address);
+   Null_Context : constant Context := Context (System.Null_Address);
 end OpenCL.Raw;

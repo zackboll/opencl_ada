@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Lower exact-width and native integers, opaque handles and writable pointers."""
+"""Lower exact-width and native integers, opaque handles and thin pointers."""
 
 from dataclasses import dataclass
 
@@ -23,19 +23,26 @@ class Scalar:
 @dataclass(frozen=True)
 class NativeInteger:
     ada_parent: str
+    signed_pointer: bool = False
 
 
 @dataclass(frozen=True)
 class LoweredDeclarator:
     dependency: str | None
     access: bool = False
+    const: bool = False
+    native: str | None = None
 
     def render(self, types):
-        if self.dependency is None:
-            return target.ADDRESS
-        if self.dependency not in types:
+        if self.native is not None:
+            name = self.native
+        elif self.dependency is None:
+            name = target.ADDRESS
+        elif self.dependency not in types:
             raise RegistryError(f"{self.dependency}: command type is not in the Ada emission selection")
-        return ("access " if self.access else "") + types[self.dependency]
+        else:
+            name = types[self.dependency]
+        return ("access constant " if self.const else "access " if self.access else "") + name
 
 
 # These are exact-width stdint.h names, never native C long/unsigned long.
@@ -55,15 +62,17 @@ def resolve(registry, name):
     root = registry.types[chain[0]]
     if root.kind == "handle" and len(chain) == 1:
         return root, chain
-    if root.kind != "basetype" or root.name not in INTEGERS.keys() | target.NATIVE_INTEGERS.keys():
+    if root.kind != "basetype" or root.name not in INTEGERS.keys() | target.NATIVE_INTEGERS.keys() | {"intptr_t"}:
         raise Unsupported(f"{name}: no ABI mapping for {root.kind} {root.name}")
     # Keep the lowering precondition explicit for callers supplying an IR
     # directly. Never infer a fixed width from a name with a declaration body.
     validate_basetype(root)
     validate_header_reference(root, registry.types)
-    if root.name in target.NATIVE_INTEGERS:
+    if root.name in target.NATIVE_INTEGERS or root.name == "intptr_t":
         if any(registry.types[alias].alignment is not None for alias in chain[1:]):
             raise Unsupported(f"{name}: explicit native integer alignment is not qualified")
+        if root.name == "intptr_t":
+            return NativeInteger(target.SIGNED_POINTER_INTEGER, signed_pointer=True), chain
         return NativeInteger(target.NATIVE_INTEGERS[root.name]), chain
     scalar = INTEGERS[root.name]
     alignment = None
@@ -87,16 +96,20 @@ def lower_declarator(registry, decl, *, result=False):
         raise Unsupported("pointer-to-pointer declarator")
     if result and decl.pointers:
         raise Unsupported("pointer result")
-    if decl.const:
+    if decl.const and not decl.pointers:
         raise Unsupported("const-qualified declarator")
-    if decl.base == "void":
-        void = registry.types.get("void")
-        if void is None or void.kind != "basetype":
-            raise RegistryError("void: expected an external C base type")
-        validate_basetype(void)
-        validate_header_reference(void, registry.types)
+    if decl.base in {"void", "char"}:
+        external = registry.types.get(decl.base)
+        if external is None or external.kind != "basetype":
+            raise RegistryError(f"{decl.base}: expected an external C base type")
+        validate_basetype(external)
+        validate_header_reference(external, registry.types)
+        if decl.base == "char":
+            if decl.pointers == 1 and decl.const:
+                return LoweredDeclarator(None, access=True, const=True, native="Interfaces.C.char")
+            raise Unsupported("unqualified C char declarator")
         if decl.pointers == 1:
-            return LoweredDeclarator(None)
+            return LoweredDeclarator(None)  # Both void* and const void* are thin addresses.
         raise Unsupported("bare void declarator; procedure lowering not implemented")
     resolve(registry, decl.base)
-    return LoweredDeclarator(decl.base, access=decl.pointers == 1)
+    return LoweredDeclarator(decl.base, access=decl.pointers == 1, const=decl.const)

@@ -1,6 +1,5 @@
 --  SPDX-License-Identifier: Apache-2.0
 
-with Ada.Finalization;
 with Ada.Unchecked_Deallocation;
 with Interfaces;
 with System.Storage_Elements;
@@ -28,16 +27,6 @@ package body OpenCL.Queries is
       and then Length <= CL.Size_T (Natural'Last / Width));
    --  Check the product by division before computing it. The latter bound
    --  also protects conversions to the Ada index and addressable byte count.
-
-   generic
-      type Buffer (<>) is limited private;
-   package Scratch is
-      type Pointer is access Buffer;
-      type Owner is new Ada.Finalization.Limited_Controlled with record
-         Data : Pointer;
-      end record;
-      overriding procedure Finalize (Object : in out Owner);
-   end Scratch;
 
    package body Scratch is
       procedure Free is new Ada.Unchecked_Deallocation (Buffer, Pointer);
@@ -196,7 +185,8 @@ package body OpenCL.Queries is
         (Capacity : CL.Size_T; Data : System.Address; Written : access CL.Size_T)
          return CL.Int;
       Maximum : Interfaces.C.size_t; Attempts : Positive;
-      Shape : access function return Dimensions.Result := null) return Output.Result
+      Shape : access function return Dimensions.Result := null;
+      Max_Elements : Natural := Natural'Last) return Output.Result
    is
       type C_Array is array (Positive range <>) of aliased Element with Convention => C;
       package Heap is new Scratch (C_Array);
@@ -208,7 +198,8 @@ package body OpenCL.Queries is
       Grow : Boolean;
 
       function Bounded (Length : CL.Size_T) return Boolean is
-        (Length <= Maximum and then Fits (Length / CL.Size_T (Width), Width, Maximum));
+         (Length <= Maximum and then Length / CL.Size_T (Width) <= CL.Size_T (Max_Elements)
+          and then Fits (Length / CL.Size_T (Width), Width, Maximum));
 
       function Matches (Length : CL.Size_T; Elements : CL.UInt) return Boolean is
         (Interfaces.Unsigned_64 (Length / CL.Size_T (Width)) = Interfaces.Unsigned_64 (Elements));
@@ -237,7 +228,7 @@ package body OpenCL.Queries is
                return Output.Failed (Count.Kind, Count.Status);
             elsif Interfaces.Unsigned_64 (Count.Value) >
               Interfaces.Unsigned_64 (CL.Size_T'Min (Maximum / CL.Size_T (Width),
-                                                  CL.Size_T (Natural'Last / Width)))
+                                                   CL.Size_T (Natural'Min (Max_Elements, Natural'Last / Width))))
             then
                return (Kind => R.Resource_Limit, Length => 0, Status => No_Status);
             end if;
@@ -257,7 +248,7 @@ package body OpenCL.Queries is
             declare
                Buffer : Heap.Owner;
             begin
-               Buffer.Data := new C_Array'(1 .. Natural (Bytes / CL.Size_T (Width)) => Element'First);
+               Buffer.Data := new C_Array'(1 .. Natural (Bytes / CL.Size_T (Width)) => Initial);
                if not Aligned (Buffer.Data (1)'Address, Element'Alignment) then
                   return (Kind => R.Inconsistent_Response, Length => 0, Status => No_Status);
                end if;
@@ -280,7 +271,7 @@ package body OpenCL.Queries is
                      Length : constant Natural := Natural (Written / CL.Size_T (Width));
                   begin
                      for Index in 1 .. Length loop
-                        if not Buffer.Data (Index)'Valid or else not Is_Valid (Buffer.Data (Index)) then
+                         if not Is_Valid (Buffer.Data (Index)) then
                            return (Kind => R.Inconsistent_Response, Length => 0, Status => No_Status);
                         end if;
                      end loop;

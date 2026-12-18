@@ -120,6 +120,7 @@ class ParserTests(unittest.TestCase):
             with self.subTest(callback=callback):
                 data = FIXTURE.replace(b"<param><type>cl_int</type>* <name>out</name></param>",
                                        b"<param>" + callback + b"</param>")
+                data = data.replace(b"</types>", b'<type category="basetype" name="void" requires="stdint"/></types>')
                 api = registry.parse(data)
                 query = api.commands["clQuery"]
                 self.assertEqual(query.parameters[-1].type.kind, "callback")
@@ -374,7 +375,8 @@ class PinnedRegistryTests(unittest.TestCase):
     def test_info_pointer_forms_still_unsupported(self):
         cmd = self.api.commands["clGetPlatformInfo"]
         slot = cmd.parameters[-2]
-        for kwargs, diagnostic in (({"const": True}, "const-qualified"), ({"pointers": 2}, "pointer-to-pointer"),
+        for kwargs, diagnostic in (({"const": True, "pointers": 0}, "const-qualified"),
+                                   ({"pointers": 2}, "pointer-to-pointer"),
                                    ({"array": ""}, "array declarator"), ({"kind": "unclassified"}, "unclassified")):
             parameters = (*cmd.parameters[:-2], replace(slot, type=replace(slot.type, **kwargs)), cmd.parameters[-1])
             with self.subTest(kwargs=kwargs), self.assertRaisesRegex(Unsupported, diagnostic):
@@ -440,3 +442,95 @@ class PinnedRegistryTests(unittest.TestCase):
         types["cl_device_id"] = replace(types["cl_device_id"], target=types["cl_platform_id"].target)
         with self.assertRaisesRegex(RegistryError, "distinct C struct tags"):
             raw(replace(self.api, types=types), self.pins)
+
+    def test_native_signed_pointer_representation(self):
+        native = NativeInteger("Interfaces.C.ptrdiff_t", signed_pointer=True)
+        self.assertEqual(resolve(self.api, "intptr_t"), (native, ("intptr_t",)))
+        self.assertEqual(resolve(self.api, "cl_context_properties"), (native, ("intptr_t", "cl_context_properties")))
+        ada, _, _ = emit.raw(self.api, self.pins)
+        self.assertIn("subtype Intptr_T is Interfaces.C.ptrdiff_t;", ada)
+        self.assertIn("type Context_Properties is new Intptr_T;", ada)
+
+    def test_native_signed_pointer_bad_alignment_or_header(self):
+        t = self.api.types["cl_context_properties"]
+        with self.assertRaisesRegex(Unsupported, "native integer alignment"):
+            resolve(replace(self.api, types={**self.api.types, t.name: replace(t, alignment=8)}), t.name)
+        self.assert_semantic_rejection(self.data.replace(b'name="intptr_t"/>', b'name="intptr_t">long</type>'),
+                                       "intptr_t: basetype must not contain")
+
+    def test_opaque_context_result_and_selector_identity(self):
+        ret, _ = commands.lower(self.api, self.api.commands["clCreateContext"])
+        self.assertEqual(ret.render(policy.TYPES), "Context")
+        ada, _, _ = emit.raw(self.api, self.pins)
+        for snippet in ("type Context is private;", "Null_Context : constant Context;", "Param_Name           : Context_Info;"):
+            self.assertIn(snippet, ada)
+
+    def test_const_pointer_representations(self):
+        _, args = commands.lower(self.api, self.api.commands["clCreateContext"])
+        self.assertEqual([args[i].render(policy.TYPES) for i in (0, 2, 4, 5)],
+                         ["access constant Context_Properties", "access constant Device_ID",
+                          "System.Address", "access Int"])
+        self.assertEqual([a.render(policy.TYPES) for a in args[3]],
+                         ["access constant Interfaces.C.char", "System.Address", "Size_T", "System.Address"])
+
+    def test_structured_callback(self):
+        cmd = self.api.commands["clCreateContext"]
+        sig = cmd.parameters[3].type.callback
+        self.assertEqual((sig.result.base, sig.annotation), ("void", "CL_CALLBACK"))
+        self.assertEqual([(p.name, p.type.base, p.type.const, p.type.pointers) for p in sig.parameters], [
+            ("errinfo", "char", True, 1), ("private_info", "void", True, 1),
+            ("cb", "size_t", False, 0), ("user_data", "void", False, 1),
+        ])
+        ada, _, _ = emit.raw(self.api, self.pins)
+        self.assertEqual(ada.count("type Context_Notify is access procedure"), 1)
+        self.assertEqual(ada.count("Pfn_Notify  : Context_Notify;"), 2)
+
+    def test_callback_order_comes_from_registry(self):
+        needle = b"const void* private_info, size_t cb, void* user_data"
+        changed = self.data.replace(needle, b"size_t cb, const void* private_info, void* user_data")
+        self.assertNotEqual(changed, self.data)
+        api = registry.parse(changed, external_types=policy.EXTERNAL_TYPES)
+        ada, _, _ = emit.raw(api, self.pins)
+        callback = ada.split("type Context_Notify is access procedure", 1)[1].split("with Convention", 1)[0]
+        self.assertLess(callback.index("Cb"), callback.index("Private_Info"))
+
+    def test_unsupported_callback_signature(self):
+        for old, new, diagnostic in (
+            (b"void (CL_CALLBACK*", b"cl_int (CL_CALLBACK*", "requires a void prototype"),
+            (b"void* user_data)", b"void** user_data)", "pointer-to-pointer"),
+            (b"void* user_data)", b"void* user_data[])", "array declarator"),
+            (b"size_t cb", b"const size_t cb", "const-qualified"),
+        ):
+            with self.subTest(new=new), self.assertRaisesRegex(Unsupported, diagnostic):
+                artifacts(self.pins, self.data.replace(old, new))
+
+    def test_callback_convention_checked(self):
+        for annotation in (b"", b"BOGUS_CALL "):
+            with self.subTest(annotation=annotation), self.assertRaisesRegex(Unsupported, "unqualified callback ABI"):
+                artifacts(self.pins, self.data.replace(b"CL_CALLBACK*", annotation + b"*"))
+
+    def test_callback_argument_dependency_and_malformed_argument(self):
+        for new, message in ((b"unknown_t cb", "unknown dependency 'unknown_t'"),
+                             (b"size_t cb,", "malformed callback argument"),
+                             (b"size_t user_data", "duplicate callback argument")):
+            with self.subTest(new=new):
+                self.assert_semantic_rejection(self.data.replace(b"size_t cb", new), message)
+
+    def test_shared_callback_requires_same_signature(self):
+        changed = self.data.replace(b"size_t cb, void* user_data)", b"void* user_data, size_t cb)", 1)
+        with self.assertRaisesRegex(RegistryError, "conflicting declarations for callback"):
+            artifacts(self.pins, changed)
+
+    def test_callback_and_formal_name_collisions(self):
+        with patch.dict(policy.CALLBACKS, {key: "context" for key in policy.CALLBACKS}):
+            with self.assertRaisesRegex(RegistryError, "Ada identifier collision"):
+                emit.raw(self.api, self.pins)
+        changed = self.data.replace(b"size_t cb", b"size_t context_notify")
+        with self.assertRaisesRegex(RegistryError, "Ada identifier collision"):
+            artifacts(self.pins, changed)
+
+    def test_callback_only_type_dependency_requires_mapping(self):
+        changed = self.data.replace(b"size_t cb", b"uint64_t cb")
+        api = registry.parse(changed, external_types=policy.EXTERNAL_TYPES)
+        with self.assertRaisesRegex(RegistryError, "clCreateContext: select Ada mappings for uint64_t"):
+            emit.raw(api, self.pins)

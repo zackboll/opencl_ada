@@ -3,9 +3,9 @@
 [![CI](https://github.com/zackboll/opencl_ada/actions/workflows/ci.yml/badge.svg)](https://github.com/zackboll/opencl_ada/actions/workflows/ci.yml)
 
 An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
-development version (`0.1.0-dev`) enumerates platforms and devices and queries
-their information through the system OpenCL loader. It has no kernel execution
-or buffer API yet.
+development version (`0.1.0-dev`) provides typed platform/device discovery
+and managed OpenCL contexts through the system OpenCL loader. It has no queue,
+buffer or kernel execution API yet.
 
 ## Build and run
 
@@ -24,8 +24,8 @@ alr test
 
 The tests build separate Ada consumers pinned to the checkout. They check
 the Raw ABI against the pinned Khronos C headers, exercise deterministic
-typed discovery mocks (including concurrent calls), and compare every typed
-query with separate Raw queries against a real CPU implementation. To select
+typed discovery and lifecycle mocks (including concurrent calls), and compare
+typed results with separate Raw queries against a real CPU implementation. To select
 PoCL on a system with multiple ICDs, run
 `OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr test`.
 
@@ -84,7 +84,16 @@ remains a separate consumer of [OpenCL.Raw](src/opencl-raw.ads); see the
 ```sh
 (cd examples/typed_discovery && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/discovery && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+(cd examples/contexts && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
+
+The [managed context example](examples/contexts/src/opencl_managed_context.adb)
+selects a platform and CPU device explicitly, prints context information, and
+checks the outcome of `Close`. Pass `--scope-exit` to the built executable to
+exercise automatic cleanup instead. A context owns one reference and cannot be
+copied. A failed explicit `Close` leaves it open; scope exit attempts one
+best-effort release but cannot guarantee successful cleanup. Raw asynchronous
+callbacks are not registered or managed by `OpenCL.Contexts`.
 
 ## Development
 
@@ -102,7 +111,8 @@ PYTHONPATH=tools python3 -m unittest discover -s tools/tests -v
 The [coverage report](generated/coverage.md) inventories the registry; it is
 not a claim of complete support for any OpenCL version. See the
 [generator guide](docs/generator/README.md), [source provenance](docs/provenance.md),
-[typed discovery qualification record](docs/qualification/opencl-004.md) and
+[typed discovery qualification record](docs/qualification/opencl-004.md),
+[context qualification record](docs/qualification/opencl-005.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

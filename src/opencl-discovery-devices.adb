@@ -141,7 +141,7 @@ package body OpenCL.Discovery.Devices is
    end Max_Work_Group_Size;
 
    function Positive_Size (Value : Native_Size) return Boolean is (Value > 0);
-   function Get_Sizes is new Queries.Read_Array (Native_Size, Work_Item_List, Work_Items, Positive_Size);
+   function Get_Sizes is new Queries.Read_Array (Native_Size, 0, Work_Item_List, Work_Items, Positive_Size);
 
    function Max_Work_Item_Sizes (Item : Device; Budget : Limits := Default_Limits)
                                  return Work_Items.Result

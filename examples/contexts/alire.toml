@@ -1,0 +1,11 @@
+name = "opencl_managed_context"
+description = "Standalone managed OpenCL context example"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_managed_context"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

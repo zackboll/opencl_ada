@@ -5,7 +5,8 @@ import re
 from collections import defaultdict
 from xml.etree import ElementTree as ET
 
-from .c_types import IDENT, declaration, is_header, name_of, type_definition, validate_header_reference, words
+from .c_types import (IDENT, declaration, is_header, name_of, type_definition, type_references,
+                      validate_header_reference, words)
 from .model import Command, Constant, Membership, Registry, RegistryError
 
 
@@ -197,10 +198,10 @@ def parse(data, *, external_types=frozenset()):
         if entry.kind in {"basetype", "include"}:
             validate_header_reference(entry, types)
         validate_type_refs(entry.name, (entry.target,) if entry.kind == "typedef" else
-                           (field.type.base or field.type.unmarked_base for field in entry.fields), types)
+                           (dep for field in entry.fields for dep in type_references(field.type)), types)
     for cmd in commands.values():
-        validate_type_refs(cmd.name, (decl.base or decl.unmarked_base for decl in (cmd.result, *(p.type for p in cmd.parameters))
-                                      if decl is not None), types)
+        validate_type_refs(cmd.name, (dep for decl in (cmd.result, *(p.type for p in cmd.parameters))
+                                      for dep in type_references(decl)), types)
     check_aliases(commands, lambda c: c.alias)
     check_aliases(constants, lambda c: c.expression if c.form == "alias" else None)
     return Registry(types, constants, commands, versions, extensions,

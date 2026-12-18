@@ -18,3 +18,8 @@ command = ["alr", "-n", "run"]
 type = "test"
 directory = "tests/discovery"
 command = ["sh", "run.sh"]
+
+[[actions]]
+type = "test"
+directory = "tests/contexts"
+command = ["sh", "run.sh"]

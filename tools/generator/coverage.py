@@ -7,6 +7,7 @@ import json
 
 from . import commands, policy, target
 from .ada_types import resolve
+from .c_types import type_references
 from .constants import evaluate
 from .model import Unsupported
 
@@ -28,13 +29,13 @@ def status(kind, name, item, registry, emitted, dependencies):
             commands.dependencies(registry, item)
     except Unsupported as exc:
         return "unsupported", str(exc)
-    return "deferred", "outside the discovery declaration selection"
+    return "deferred", "outside the declaration selection"
 
 
 def reports(registry, pins, emitted, dependencies):
     versions = sorted(registry.versions, key=lambda key: tuple(map(int, registry.versions[key].split("."))))
     report = {
-        "schema_version": 2,
+        "schema_version": 3,
         "inputs": pins,
         "target": target.PROFILE,
         "scope": "declaration inventory only; not runtime or device-feature coverage",
@@ -47,7 +48,10 @@ def reports(registry, pins, emitted, dependencies):
         "core_versions": [],
         "totals": {},
         "synthesized": [{"ada": f"OpenCL.Raw.{ada}", "kind": "null handle", "for": name}
-                        for name, ada in sorted(policy.NULL_HANDLES.items())],
+                        for name, ada in sorted(policy.NULL_HANDLES.items())] +
+                       [{"ada": f"OpenCL.Raw.{ada}", "kind": "callback type",
+                         "for": [f"{cmd}.{param}" for (cmd, param), name in sorted(policy.CALLBACKS.items())
+                                 if name == ada]} for ada in sorted(set(policy.CALLBACKS.values()))],
     }
     version_rows = {key: {} for key in versions}
     for kind, section, table in (("command", "commands", registry.commands), ("type", "types", registry.types),
@@ -72,6 +76,10 @@ def reports(registry, pins, emitted, dependencies):
                 decls = (item.result, *(p.type for p in item.parameters))
                 rows[name].update(alias_of=item.alias, abi_annotations=dict(item.annotations),
                                   marked_type_dependencies=sorted({d.base for d in decls if d and d.base}))
+                if any(d and d.kind == "callback" for d in decls):
+                    rows[name]["callback_type_dependencies"] = sorted({
+                        t for d in decls if d and d.kind == "callback" for t in type_references(d) if t
+                    })
             else:
                 rows[name].update(group=item.group, form=item.form, expression=item.expression)
         report["symbols"][section] = rows
