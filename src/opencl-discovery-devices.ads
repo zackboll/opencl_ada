@@ -46,45 +46,98 @@ package OpenCL.Discovery.Devices is
       Budget : Limits := Default_Limits) return Lists.Result;
    --  Enumerate matching devices on On_Platform. Zero and unknown filter
    --  bits (except in All_Types) are rejected locally.
+   --  @param On_Platform The explicit borrowed platform to enumerate.
+   --  @param Filter The types to match, or All_Types for no filtering.
+   --  @param Budget Count bound and maximum number of fill attempts.
+   --  @return The borrowed devices, No_Matching_Devices, or another failure.
 
    function Name (Item : Device; Budget : Limits := Default_Limits)
                   return Strings.Result;
    --  Query the device name.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound and maximum fill attempts.
+   --  @return The validated name or a failure.
    function Vendor (Item : Device; Budget : Limits := Default_Limits)
                     return Strings.Result;
    --  Query the device vendor name.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound and maximum fill attempts.
+   --  @return The validated vendor name or a failure.
    function Driver_Version (Item : Device; Budget : Limits := Default_Limits)
                             return Strings.Result;
    --  Query the device driver's version string.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound and maximum fill attempts.
+   --  @return The validated driver version string or a failure.
    function Version (Item : Device; Budget : Limits := Default_Limits)
                      return Strings.Result;
    --  Query the device's OpenCL version string.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound and maximum fill attempts.
+   --  @return The validated OpenCL version string or a failure.
    function Profile (Item : Device; Budget : Limits := Default_Limits)
                      return Strings.Result;
    --  Query the device's OpenCL profile string.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound and maximum fill attempts.
+   --  @return The validated profile string or a failure.
    function Extensions (Item : Device; Budget : Limits := Default_Limits)
                         return Strings.Result;
    --  Query the space-separated extension string without parsing it.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound and maximum fill attempts.
+   --  @return The validated extension string or a failure.
 
    function Kind (Item : Device; Budget : Limits := Default_Limits) return Types.Result;
    --  Query the device's full-width type mask.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The type mask, including any unknown flag bits, or a failure.
+
    function Vendor_ID (Item : Device; Budget : Limits := Default_Limits) return Counts.Result;
    --  Query the vendor-specific unsigned identifier.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The vendor ID or a failure.
+
    function Compute_Units (Item : Device; Budget : Limits := Default_Limits) return Counts.Result;
    --  Query the maximum compute-unit count.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The compute-unit count or a failure.
+
    function Max_Work_Item_Dimensions (Item : Device; Budget : Limits := Default_Limits)
                                       return Counts.Result;
    --  Query the maximum number of work-item dimensions.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The nonzero dimension count or a failure.
+
    function Max_Work_Group_Size (Item : Device; Budget : Limits := Default_Limits)
                                  return Sizes.Result;
    --  Query the maximum work-group size as a native size_t.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The native work-group limit or a failure.
+
    function Max_Work_Item_Sizes (Item : Device; Budget : Limits := Default_Limits)
                                  return Work_Items.Result;
    --  Query and validate one native size_t limit per reported dimension.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound and maximum dimension/array attempts.
+   --  @return The one-based native size limits or a failure.
+
    function Global_Memory_Size (Item : Device; Budget : Limits := Default_Limits)
                                 return Bytes.Result;
    --  Query the number of global memory bytes without narrowing.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The full-width memory byte count or a failure.
+
    function Available (Item : Device; Budget : Limits := Default_Limits)
                        return Availability.Result;
    --  Query availability; reject any cl_bool other than CL_FALSE or CL_TRUE.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return Ada Boolean availability or a failure.
 end OpenCL.Discovery.Devices;

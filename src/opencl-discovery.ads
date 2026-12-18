@@ -29,6 +29,7 @@ package OpenCL.Discovery is
       Max_Information_Bytes : Native_Size := 1_048_576;
       Max_Attempts          : Positive := 3;
    end record;
+   --  Per-call limits for discovery enumeration and information queries.
    --  @field Max_Platforms Maximum platform slots per enumeration.
    --  @field Max_Devices Maximum device slots per platform enumeration.
    --  @field Max_Information_Bytes Maximum C buffer bytes per information query.
