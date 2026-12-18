@@ -16,7 +16,7 @@ package OpenCL.Results is
    --  @enum Invalid_Argument The Ada binding rejected an argument locally.
    --  @enum Resource_Limit A configured or representational bound was exceeded,
    --                     or storage for the operation could not be obtained.
-   --  @enum Inconsistent_Response A successful OpenCL response was malformed.
+   --  @enum Inconsistent_Response A native response was malformed or contradictory.
    --  @enum Retry_Exhausted Confirmed count or size changes used all attempts.
 
    subtype Failure_Kind is Outcome_Kind range No_Platforms .. Retry_Exhausted;

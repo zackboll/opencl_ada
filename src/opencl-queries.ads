@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with Ada.Finalization;
 with Interfaces.C;
 with OpenCL.Raw;
 with OpenCL.Results;
@@ -9,6 +10,16 @@ private package OpenCL.Queries is
    --  Shared implementation of the OpenCL size/address/size-ret protocol.
    package CL renames Raw;
    package R renames Results;
+
+   generic
+      type Buffer (<>) is limited private;
+   package Scratch is
+      type Pointer is access Buffer;
+      type Owner is new Ada.Finalization.Limited_Controlled with record
+         Data : Pointer;
+      end record;
+      overriding procedure Finalize (Object : in out Owner);
+   end Scratch;
 
    generic
       type Scalar is (<>);
@@ -31,7 +42,8 @@ private package OpenCL.Queries is
    package Dimensions is new R.Scalars (CL.UInt);
 
    generic
-      type Element is (<>);
+       type Element is private;
+       Initial : Element;
       type Sequence is array (Positive range <>) of Element;
       with package Output is new R.Sequences (Element, Sequence);
       with function Is_Valid (Value : Element) return Boolean;
@@ -40,7 +52,8 @@ private package OpenCL.Queries is
         (Capacity : CL.Size_T; Data : System.Address; Written : access CL.Size_T)
          return CL.Int;
       Maximum : Interfaces.C.size_t; Attempts : Positive;
-      Shape : access function return Dimensions.Result := null) return Output.Result;
+       Shape : access function return Dimensions.Result := null;
+       Max_Elements : Natural := Natural'Last) return Output.Result;
    --  Shape, when supplied, gives a second source for the element count.
 
    generic

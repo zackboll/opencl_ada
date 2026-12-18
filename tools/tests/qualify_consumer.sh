@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# Stage ordinary distribution files only. Neither build can see the registry,
+# Stage ordinary distribution files only. No build can see the registry,
 # generator, generated reports or C test shim through the local crate pin.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -16,12 +16,18 @@ qualify_example() (
                      'Max work-group size' 'Max work-item dimensions' 'Max work-item sizes'; do
             printf '%s\n' "$output" | grep -Fq "    $field:"
         done
+    elif [ "$2" = opencl_managed_context ]; then
+        printf '%s\n' "$output" | grep -Fq 'Context explicitly closed'
+        printf '%s\n' "$output" | grep -Fq '  Device: '
+        output=$("./bin/$2" --scope-exit)
+        printf '%s\n' "$output" | grep -Fq 'Leaving scope with open owner (automatic cleanup)'
     fi
     printf 'PASS: independent Ada-only Alire consumer %s\n' "$2"
 )
 
 qualify_example "$root/examples/discovery" opencl_discovery
 qualify_example "$root/examples/typed_discovery" opencl_typed_discovery
+qualify_example "$root/examples/contexts" opencl_managed_context
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -30,7 +36,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

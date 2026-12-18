@@ -1,0 +1,47 @@
+--  SPDX-License-Identifier: Apache-2.0
+with "opencl_ada";
+
+project Context_Tests is
+   type Mode is ("abi", "mock", "live");
+   Target : Mode := external ("CONTEXT_TEST_MODE", "abi");
+   for Object_Dir use "obj/" & Target;
+   for Exec_Dir use "bin";
+
+   case Target is
+      when "abi" =>
+         for Languages use ("Ada", "C");
+         for Source_Dirs use ("abi");
+         for Main use ("context_abi.adb");
+      when "mock" =>
+         for Languages use ("Ada", "C");
+         for Source_Dirs use ("mock");
+         for Main use ("context_mock.adb");
+      when "live" =>
+         for Languages use ("Ada");
+         for Source_Dirs use ("live");
+         for Main use ("context_live.adb");
+   end case;
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnata");
+      for Default_Switches ("C") use
+        ("-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread",
+         "-I" & OpenCL_Ada'Project_Dir & "upstream/khronos/headers");
+   end Compiler;
+
+   package Linker is
+      case Target is
+         when "abi" =>
+            for Default_Switches ("Ada") use
+              ("-pthread", "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clCreateContextFromType",
+               "-Wl,--wrap=clRetainContext", "-Wl,--wrap=clReleaseContext", "-Wl,--wrap=clGetContextInfo");
+         when "mock" =>
+            for Default_Switches ("Ada") use
+              ("-pthread", "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clCreateContextFromType",
+               "-Wl,--wrap=clRetainContext", "-Wl,--wrap=clReleaseContext", "-Wl,--wrap=clGetContextInfo",
+               "-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetDeviceIDs");
+         when "live" =>
+            null;
+      end case;
+   end Linker;
+end Context_Tests;

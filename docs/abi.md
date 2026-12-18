@@ -14,12 +14,15 @@ the Raw interfaces and caller responsibilities below are unchanged.
 | `cl_char`, `cl_short`, `cl_int`, `cl_long` | Distinct derivations of `Interfaces.Integer_8`, `_16`, `_32`, `_64` |
 | `cl_uchar`, `cl_ushort`, `cl_uint`, `cl_ulong` | Distinct derivations of `Interfaces.Unsigned_8`, `_16`, `_32`, `_64`; not native C `long` |
 | `cl_bool` | Full unsigned 32-bit integer, including values outside `False_Value`/`True_Value`; neither Ada `Boolean` nor C `_Bool` |
-| `cl_platform_info`, `cl_device_info` | Distinct unsigned 32-bit selector types, not Ada enumerations; C considers the typedefs compatible |
+| `cl_platform_info`, `cl_device_info`, `cl_context_info` | Distinct unsigned 32-bit selector types, not Ada enumerations; C considers the typedefs compatible |
 | `cl_bitfield`, `cl_device_type` | Unsigned 64-bit modular arithmetic; `Device_Type_All` preserves the registry value, not all 64 bits set |
 | `size_t` | `Size_T`, a subtype of `Interfaces.C.size_t`; width/alignment come from the target compiler |
-| `cl_platform_id`, `cl_device_id` | Distinct private, address-sized types derived from `System.Address`; not structures to dereference; null is constructed from `System.Null_Address` |
+| `intptr_t`, `cl_context_properties` | `Intptr_T` uses GNAT `Interfaces.C.ptrdiff_t`'s signed native range; `Context_Properties` is a distinct derivation. The C oracle checks both against `intptr_t`, not C `long`. |
+| `cl_platform_id`, `cl_device_id`, `cl_context` | Distinct private, address-sized types derived from `System.Address`; not structures to dereference; null is constructed from `System.Null_Address` |
 | Writable `T *` | Nullable `access T` to one aliased object (or to the first element of contiguous storage); a thin pointer |
-| Writable `void *` | `System.Address`; represents `NULL` as `System.Null_Address`, not an access-to-address or an Ada array descriptor |
+| `const T *`, `const char *` | Thin nullable `access constant T` or `access constant Interfaces.C.char`; may designate the first element of contiguous storage |
+| `void *`, `const void *` | `System.Address`; represents `NULL` as `System.Null_Address`, not an access-to-address or an Ada array descriptor. Caller must honor pointee constness. |
+| Context error callback | `Context_Notify`, a nullable access-to-procedure with `Convention => C` and a native `Size_T` argument |
 
 The registry describes C types and shapes; [`target.py`](../tools/generator/target.py)
 selects the GNAT/Linux conventions. Exact-width scalars inherit the GNAT
@@ -33,8 +36,8 @@ are both eight bytes and eight-byte aligned.
 
 `CL_API_CALL` expands to nothing with the default Linux headers; imports use
 `Convention => C` and the exact registry symbol. `CL_API_ENTRY` is empty by
-default there. `CL_CALLBACK` is also empty on Linux, but callbacks are not
-lowered. The Windows header branch uses `__stdcall` for `CL_API_CALL` and
+default there. Linux `CL_CALLBACK` is also empty and maps to `Convention => C`.
+The Windows header branch uses `__stdcall` for `CL_API_CALL` and
 `CL_CALLBACK`; this generator has no Windows ABI profile or fallback. GNAT's
 `Linker_Options ("-lOpenCL")` links the system loader, not PoCL directly.
 GNU ld interposition is test-only. Build with GNAT supporting Ada 2022 and
@@ -73,3 +76,29 @@ the exact integrated revision count as qualification.
 The [standalone example](../examples/discovery/src/opencl_discovery.adb) shows the
 two-call pattern. Generated version/extension membership is not a guarantee of
 runtime feature availability.
+
+## Context creation and callbacks
+
+`Create_Context` and `Create_Context_From_Type` return the opaque handle by
+value. A successful creation owns one reference. The optional `Errcode_Ret`
+receives a `cl_int`, not an address or a status out of band. A non-null handle
+paired with an error is not an established transfer of ownership. `Get_Context_Info`
+uses the same size/address protocol as discovery, returning scalars, contiguous
+`Device_ID` elements or contiguous `Context_Properties` words as selected.
+
+When supplied, properties are a native signed key/value list terminated by
+zero. `CL_CONTEXT_PLATFORM` carries the bits of the actual native platform
+pointer. The Ada helper is qualified against a separate C `(intptr_t)` cast,
+not an assumption about the width of `long`. Input arrays and their alignment
+must remain valid throughout creation; pass no Ada descriptors.
+
+OpenCL may call an error callback asynchronously, including on foreign
+threads. Use a library-level Ada callback with C convention. Its storage and
+`User_Data` must remain valid until the context is actually destroyed, not
+merely until one release returns. Treat callback pointers as borrowed,
+read-only where qualified by C, and do not unconditionally dereference a
+nullable argument. The callback must contain every Ada exception before
+returning to C. No nested Ada callbacks or compiler-specific trampolines are
+qualified. The test uses a controlled joined POSIX thread and does not try
+to induce a production driver error. Automatic callback registration or
+cleanup is outside the managed API.

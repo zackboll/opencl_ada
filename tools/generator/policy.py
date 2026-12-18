@@ -1,18 +1,29 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Reviewable discovery selection, public naming and header-backed exceptions.
+"""Reviewable declaration selection, public naming and header-backed exceptions.
 
 This file selects symbols and Ada identities, not C signatures or values.
 """
 
 COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Device_IDs",
-            "clGetPlatformInfo": "Get_Platform_Info", "clGetDeviceInfo": "Get_Device_Info"}
+            "clGetPlatformInfo": "Get_Platform_Info", "clGetDeviceInfo": "Get_Device_Info",
+            "clCreateContext": "Create_Context", "clCreateContextFromType": "Create_Context_From_Type",
+            "clRetainContext": "Retain_Context", "clReleaseContext": "Release_Context",
+            "clGetContextInfo": "Get_Context_Info"}
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
          "cl_platform_info": "Platform_Info", "cl_device_info": "Device_Info", "size_t": "Size_T",
-         "cl_platform_id": "Platform_ID", "cl_device_id": "Device_ID"}
-NULL_HANDLES = {"cl_platform_id": "Null_Platform", "cl_device_id": "Null_Device"}
-PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind"}
+         "cl_platform_id": "Platform_ID", "cl_device_id": "Device_ID",
+         "cl_context": "Context", "intptr_t": "Intptr_T",
+         "cl_context_properties": "Context_Properties", "cl_context_info": "Context_Info"}
+NULL_HANDLES = {"cl_platform_id": "Null_Platform", "cl_device_id": "Null_Device",
+                "cl_context": "Null_Context"}
+PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
+               ("clCreateContextFromType", "device_type"): "Kind",
+               ("clRetainContext", "context"): "Item", ("clReleaseContext", "context"): "Item",
+               ("clGetContextInfo", "context"): "Item"}
+CALLBACKS = {("clCreateContext", "pfn_notify"): "Context_Notify",
+             ("clCreateContextFromType", "pfn_notify"): "Context_Notify"}
 
 # Error codes share a registry allocation group, not a declared C typedef.
 # The header signatures and API contract determine the Ada constant types.
@@ -50,6 +61,17 @@ CONSTANTS = {
     "CL_DEVICE_PROFILE": ("Device_Profile", "cl_device_info"),
     "CL_DEVICE_VERSION": ("Device_Version", "cl_device_info"),
     "CL_DEVICE_EXTENSIONS": ("Device_Extensions", "cl_device_info"),
+    "CL_CONTEXT_REFERENCE_COUNT": ("Context_Reference_Count", "cl_context_info"),
+    "CL_CONTEXT_DEVICES": ("Context_Devices", "cl_context_info"),
+    "CL_CONTEXT_PROPERTIES": ("Context_Properties_Info", "cl_context_info"),
+    "CL_CONTEXT_NUM_DEVICES": ("Context_Num_Devices", "cl_context_info"),
+    "CL_CONTEXT_PLATFORM": ("Context_Platform", "cl_context_properties"),
+    "CL_INVALID_CONTEXT": ("Invalid_Context", "cl_int"),
+    "CL_INVALID_PROPERTY": ("Invalid_Property", "cl_int"),
+    "CL_INVALID_DEVICE_TYPE": ("Invalid_Device_Type", "cl_int"),
+    "CL_INVALID_OPERATION": ("Invalid_Operation", "cl_int"),
+    "CL_OUT_OF_RESOURCES": ("Out_Of_Resources", "cl_int"),
+    "CL_OUT_OF_HOST_MEMORY": ("Out_Of_Host_Memory", "cl_int"),
 }
 
 # cl_loader_layers describes this include as a requirement, not a definition.

@@ -10,14 +10,11 @@ regression test for later generated declarations.
 | OPENCL-002 | Deterministic thin-binding generator | Generator, pinned inputs, declaration inventory and bootstrap ABI probes delivered for qualification and independent review |
 | OPENCL-003 | ABI type mapping and raw discovery queries | Four generated imports, pinned-header reconciliation, independent ABI probes and PoCL string/scalar/array queries |
 | OPENCL-004 | Typed platform and device discovery | [Ada API](architecture.md) over unchanged Raw, with bounded count/size retries, deterministic mock and concurrent tests, and [independent native PoCL comparisons](qualification/opencl-004.md) |
-| OPENCL-005 | Contexts and queues | Test ownership, retain/release and cleanup after failed initialization |
-| OPENCL-006 | Typed buffers | Validate sizes and bounds and round-trip data |
-| OPENCL-007 | Programs and kernels | Build a kernel, report compiler diagnostics and verify vector addition |
-| OPENCL-008 | Events and profiling | Exercise dependency chains and profiling availability |
-| OPENCL-009 | Images and samplers | Verify transfers on supported devices and handle missing capabilities |
-| OPENCL-010 | Optional features and extensions | Resolve optional calls only where supported |
-| OPENCL-011 | Portability and hardware | Document the tested compilers, architectures, loaders and drivers |
-| OPENCL-012 | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |
+| OPENCL-005 | Contexts, native property words, and raw callbacks | [Qualification](qualification/opencl-005.md) of the limited owner, malformed results, release ordering, and native callback ABI |
+| OPENCL-006 | Managed command queues | Explicit context/device selection, bounded typed properties, child lifetime tests; no buffer or execution API |
+| Later | Buffers, programs, kernels, events, images, samplers | Validate bounds, transfer data, report build diagnostics, execute kernels and qualify dependency chains |
+| Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
+| Later | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |
 
 Keep generated low-level declarations separate from handwritten Ada
 abstractions. Ordinary consumers should be able to build from a release

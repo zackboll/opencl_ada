@@ -50,3 +50,10 @@ Manual, [Annex B](https://www.ada-auth.org/standards/22rm/html/RM-B.html))
 and GNAT's target layouts, tested directly by the C oracle. No new generator
 or consumer dependencies were introduced. PoCL (MIT) and ocl-icd (BSD-2-Clause)
 remain external runtime qualification tools; no binaries are bundled.
+
+OPENCL-005 reuses the same immutable registry and headers. The context imports,
+constants and callback profile are derived from the pinned declarations; the
+native type policy and the C ABI and lifecycle oracles were written independently
+for this repository. No previous OpenCL Ada binding or fork was consulted or
+used. The same OpenCL Platform Layer source informs context creation, ownership,
+properties and callback behavior; no additional upstream files are vendored.

@@ -3,7 +3,7 @@
 
 import re
 
-from .model import CType, Parameter, RegistryError, TypeDef
+from .model import Callback, CType, Parameter, RegistryError, TypeDef
 
 IDENT = r"[A-Za-z_][A-Za-z_0-9]*"
 TYPE_NAME = rf"(?:{IDENT}|(?:signed|unsigned) (?:char|short|int|long(?: long)?))"
@@ -32,8 +32,7 @@ def name_of(node, fallback=None):
 
 
 def callback_list(text):
-    # The callback argument text is opaque C, not a second XML declaration
-    # list. Check its envelope and delimiter balance, not type compatibility.
+    # Check the mixed-text envelope before parsing individual parameters.
     if not text.startswith(")(") or not text.endswith(")"):
         return False
     stack = []
@@ -44,6 +43,50 @@ def callback_list(text):
             if not stack or stack.pop() != char or (not stack and index != len(text) - 1):
                 return False
     return not stack and bool(re.fullmatch(r"\)\([A-Za-z_0-9 *,()\[\]]*\)", text))
+
+
+CALLBACK_HEAD = rf"\(\s*(?:({IDENT})\s*)?\*"
+CALLBACK_ARG = re.compile(rf"(?:(const) )?({TYPE_NAME})\s*(\*+(?:\s*\*)*)?"
+                          rf"(?:\s*({IDENT}))?\s*(?:\[([0-9]*)\])?")
+
+
+def callback_type(name, text, base, marked, annotation, suffix):
+    if not callback_list(suffix):
+        raise RegistryError(f"{name}: malformed callback argument list")
+    args = suffix[2:-1].strip()
+    if not args:
+        # An old-style C declaration does not specify a prototype.
+        return CType(text, base if marked else None, kind="callback",
+                     unmarked_base=None if marked else base)
+    parameters = []
+    if args != "void":
+        for arg in args.split(","):
+            arg = arg.strip()
+            match = CALLBACK_ARG.fullmatch(arg)
+            if not match:
+                raise RegistryError(f"{name}: unsupported or malformed callback argument {arg!r}")
+            const, arg_base, pointer, formal, bound = match.groups()
+            # A name on a non-pointer parameter must be separated from its
+            # type by whitespace (the regexp also recognizes unnamed types).
+            if (arg_base in QUALIFIERS or formal in QUALIFIERS
+                    or (arg_base == "void" and not pointer)
+                    or (formal and not pointer and not arg.startswith(
+                        ("const " if const else "") + arg_base + " "))):
+                raise RegistryError(f"{name}: malformed callback argument {arg!r}")
+            if formal and any(p.name == formal for p in parameters):
+                raise RegistryError(f"{name}: duplicate callback argument {formal}")
+            parameters.append(Parameter(formal or "", CType(arg, arg_base, (pointer or "").count("*"),
+                                                              bool(const), bound)))
+    signature = Callback(CType(base, base), annotation, tuple(parameters))
+    return CType(text, base if marked else None, kind="callback", unmarked_base=None if marked else base,
+                 callback=signature)
+
+
+def type_references(decl):
+    if decl is not None:
+        yield decl.base or decl.unmarked_base
+        if decl.callback:
+            yield from (p.type.base for p in decl.callback.parameters)
 
 
 def declaration(node):
@@ -57,9 +100,9 @@ def declaration(node):
     after = words(node.find("name").tail)
     if marker is None:
         if node.tag != "proto" and len(node) == 1:
-            callback = re.fullmatch(rf"({TYPE_NAME})\s*\(\s*(?:CL_CALLBACK\s*)?\*", prefix)
-            if callback and callback[1] not in QUALIFIERS and callback_list(after):
-                return Parameter(name, CType(text, kind="callback", unmarked_base=callback[1]))
+            callback = re.fullmatch(rf"({TYPE_NAME})\s*{CALLBACK_HEAD}", prefix)
+            if callback and callback[1] not in QUALIFIERS:
+                return Parameter(name, callback_type(name, text, callback[1], False, callback[2], after))
         expected = "<type>" if node.tag == "proto" else "<type> or a valid callback declarator"
         raise RegistryError(f"{name}: missing or invalid {label}; expected {expected}")
 
@@ -71,9 +114,9 @@ def declaration(node):
     if any(q not in QUALIFIERS for q in qualifiers):
         raise RegistryError(f"{name}: unrecognized {label} qualifier in {text!r}")
     markers = tuple(child.tag for child in node)
-    if markers == ("type", "name") and node.tag != "proto" and re.fullmatch(
-            r"\(\s*(?:CL_CALLBACK\s*)?\*", middle) and callback_list(after):
-        return Parameter(name, CType(text, base, kind="callback"))
+    callback = re.fullmatch(CALLBACK_HEAD, middle)
+    if markers == ("type", "name") and node.tag != "proto" and callback and not qualifiers:
+        return Parameter(name, callback_type(name, text, base, True, callback[1], after))
 
     enum = node.findtext("enum")
     if enum is not None:

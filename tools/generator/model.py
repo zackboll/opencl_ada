@@ -21,12 +21,20 @@ class CType:
     array: str | None = None
     kind: str = "object"  # object, callback, or unclassified declarator
     unmarked_base: str | None = None  # callback return type spelled in text
+    callback: "Callback | None" = None
 
 
 @dataclass(frozen=True)
 class Parameter:
     name: str
     type: CType
+
+
+@dataclass(frozen=True)
+class Callback:
+    result: CType
+    annotation: str | None
+    parameters: tuple[Parameter, ...]
 
 
 @dataclass(frozen=True)

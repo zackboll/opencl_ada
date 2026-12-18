@@ -71,7 +71,7 @@ jobs:
           alr -n exec -- gnatls --version
           alr -n exec -- gcc --version
           alr -n exec -- gprbuild --version
-      - name: Check the C ABI, typed mocks and PoCL discovery
+      - name: Check the C ABI, typed lifecycle and discovery mocks, and PoCL
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: |
@@ -81,7 +81,7 @@ jobs:
             cat alire/alr_test_local.log
           fi
           exit "$status"
-      - name: Build the Ada-only distribution and run both independent Alire consumers
+      - name: Build the Ada-only distribution and run all three independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
@@ -94,11 +94,13 @@ jobs:
         run: python3 tools/tests/qualify_abi_mutations.py
       - name: Exercise discovery identity and concurrent fill negative controls
         run: python3 tools/tests/qualify_discovery_mutations.py
-      - name: Verify byte identity of the OPENCL-004 raw baseline
+      - name: Exercise context ABI and lifecycle negative controls
+        run: python3 tools/tests/qualify_context_mutations.py
+      - name: Verify exact OPENCL-004 declarations, license and pins
         run: |
-          baseline=52d3643d6903d32ca60ff7873fae65059af822e2
+          baseline=35f4535ccaca9357a2f4dc6c1a4258c3443661d3
           git fetch --no-tags --depth=1 origin "$baseline"
-          git diff --exit-code "$baseline" HEAD -- src/opencl-raw.ads generated upstream/khronos LICENSE
+          python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
