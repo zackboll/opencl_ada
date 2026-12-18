@@ -3,6 +3,7 @@
 
 from dataclasses import dataclass
 
+from .c_types import validate_basetype, validate_header_reference
 from .dependencies import order
 from .model import RegistryError, Unsupported
 
@@ -37,6 +38,10 @@ def resolve(registry, name):
         return root, chain
     if root.kind != "basetype" or root.name not in INTEGERS:
         raise Unsupported(f"{name}: no ABI mapping for {root.kind} {root.name}")
+    # Keep the lowering precondition explicit for callers supplying an IR
+    # directly. Never infer a fixed width from a name with a declaration body.
+    validate_basetype(root)
+    validate_header_reference(root, registry.types)
     scalar = INTEGERS[root.name]
     alignment = None
     for alias in chain[1:]:

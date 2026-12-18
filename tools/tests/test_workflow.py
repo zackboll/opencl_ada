@@ -14,7 +14,9 @@ ARTIFACTS = ("src/opencl-raw.ads", "generated/coverage.json", "generated/coverag
 
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(TemporaryDirectory()))
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
         shutil.copytree(ROOT / "tools/generator", self.root / "tools/generator",
                         ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy2(ROOT / "tools/generate_bindings.py", self.root / "tools")

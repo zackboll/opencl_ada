@@ -10,6 +10,23 @@ permissions:
   contents: read
 
 jobs:
+  python-minimum:
+    name: Generator / Python 3.10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.10'
+      - name: Verify minimum Python version and generation
+        run: |
+          python3 --version
+          python3 tools/generate_bindings.py --verify-inputs
+          PYTHONPATH=tools python3 -m unittest discover -s tools/tests -v
+          python3 tools/generate_bindings.py --check
   linux:
     name: Ada 2022 / PoCL
     runs-on: ubuntu-24.04

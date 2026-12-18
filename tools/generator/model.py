@@ -20,6 +20,7 @@ class CType:
     const: bool = False
     array: str | None = None
     kind: str = "object"  # object, callback, or unclassified declarator
+    unmarked_base: str | None = None  # callback return type spelled in text
 
 
 @dataclass(frozen=True)

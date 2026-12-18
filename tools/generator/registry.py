@@ -5,7 +5,7 @@ import re
 from collections import defaultdict
 from xml.etree import ElementTree as ET
 
-from .c_types import IDENT, declaration, name_of, type_definition, words
+from .c_types import IDENT, declaration, is_header, name_of, type_definition, validate_header_reference, words
 from .model import Command, Constant, Membership, Registry, RegistryError
 
 
@@ -13,7 +13,9 @@ def shape(node, children="", attrs="", *, mixed=False):
     unknown = {child.tag for child in node} - set(children.split())
     extra = node.attrib.keys() - set(attrs.split())
     if unknown or extra:
-        raise RegistryError(f"unexpected contents in <{node.tag}>: {sorted(unknown | extra)}")
+        symbol = node.get("name") or node.findtext("name") or node.findtext("proto/name")
+        detail = f" for {symbol}" if symbol else ""
+        raise RegistryError(f"unexpected contents in <{node.tag}>{detail}: {sorted(unknown | extra)}")
     if not mixed and (words(node.text) or any(words(child.tail) for child in node)):
         raise RegistryError(f"unexpected text in <{node.tag}>")
 
@@ -21,7 +23,9 @@ def shape(node, children="", attrs="", *, mixed=False):
 def one(parent, tag, required=True):
     nodes = parent.findall(tag)
     if len(nodes) > 1 or (required and not nodes):
-        raise RegistryError(f"expected {'exactly' if required else 'at most'} one <{tag}> in <{parent.tag}>")
+        symbol = parent.get("name") or parent.findtext("name") or parent.findtext("proto/name")
+        detail = f" for {symbol}" if symbol else ""
+        raise RegistryError(f"expected {'exactly' if required else 'at most'} one <{tag}> in <{parent.tag}>{detail}")
     return nodes[0] if nodes else None
 
 
@@ -38,15 +42,16 @@ def named_c(node):
     return name
 
 
-def declarator(node, *, member=False):
-    shape(node, "type name enum" if member else "type name", mixed=True)
+def declarator(node):
+    shape(node, "type name enum" if node.tag == "member" else "type name", mixed=True)
     for tag in ("type", "name", "enum"):
         child = one(node, tag, tag == "name")
         if child is not None:
             shape(child, mixed=True)
             if not words(child.text):
-                raise RegistryError(f"empty <{tag}> in <{node.tag}>")
+                raise RegistryError(f"{node.findtext('name') or node.tag}: empty <{tag}> in <{node.tag}>")
     named_c(node)
+    return declaration(node)
 
 
 def parse(data, *, external_types=frozenset()):
@@ -62,6 +67,7 @@ def parse(data, *, external_types=frozenset()):
     shape(block, "type comment", "comment")
     for node in block.findall("type"):
         shape(node, "type name member", "name category requires comment", mixed=True)
+        fields = []
         for tag in ("name", "type"):
             marker = one(node, tag, False)
             if marker is not None:
@@ -70,13 +76,14 @@ def parse(data, *, external_types=frozenset()):
                     raise RegistryError(f"empty <{tag}> in type definition")
         for member in node.findall("member"):
             # cl_image_desc has a text-only anonymous union, not a named field.
-            if len(member) or not re.fullmatch(r"union \{ .* \}", words(member.text)):
-                declarator(member, member=True)
-            else:
-                shape(member, mixed=True)
-        typedef = type_definition(node)
-        if node.findall("member") and typedef.kind not in {"struct", "union"}:
-            raise RegistryError(f"{typedef.name}: unexpected member in {typedef.kind} definition")
+            try:
+                if len(member):
+                    fields.append(declarator(member))
+                else:
+                    shape(member, mixed=True)
+            except RegistryError as exc:
+                raise RegistryError(f"{name_of(node)}: {exc}") from exc
+        typedef = type_definition(node, tuple(fields))
         insert(types, typedef.name, typedef)
 
     groups = root.findall("enums")
@@ -108,15 +115,17 @@ def parse(data, *, external_types=frozenset()):
         proto = one(node, "proto", False)
         alias_node = one(node, "alias", False)
         alias = node.get("alias")
+        symbol = node.get("name") or node.findtext("proto/name") or "<unnamed command>"
         if alias_node is not None:
             shape(alias_node, attrs="name")
             target = named_c(alias_node)
             if alias is not None and alias != target:
-                raise RegistryError("conflicting command alias targets")
+                raise RegistryError(f"{symbol}: conflicting command alias targets")
             alias = target
+        if alias is not None and not re.fullmatch(IDENT, alias):
+            raise RegistryError(f"{symbol}: invalid command alias target {alias!r}")
         if proto is not None:
-            declarator(proto)
-            signature = declaration(proto)
+            signature = declarator(proto)
             name, result = signature.name, signature.type
             if node.get("name", name) != name:
                 raise RegistryError(f"{name}: conflicting command names")
@@ -126,9 +135,11 @@ def parse(data, *, external_types=frozenset()):
                 raise RegistryError(f"{name}: missing command prototype")
         parameters = {}
         for param in node.findall("param"):
-            declarator(param)
-            p = declaration(param)
-            insert(parameters, p.name, p)
+            try:
+                p = declarator(param)
+                insert(parameters, p.name, p)
+            except RegistryError as exc:
+                raise RegistryError(f"{name}: {exc}") from exc
         attrs = tuple((k, node.attrib[k]) for k in ("prefix", "suffix") if k in node.attrib)
         insert(commands, name, Command(name, result, tuple(parameters.values()), alias, attrs))
 
@@ -183,9 +194,13 @@ def parse(data, *, external_types=frozenset()):
     for entry in types.values():
         validate_refs(entry.name, entry.dependencies, types)
         validate_refs(entry.name, entry.constants, constants)
+        if entry.kind in {"basetype", "include"}:
+            validate_header_reference(entry, types)
+        validate_type_refs(entry.name, (entry.target,) if entry.kind == "typedef" else
+                           (field.type.base or field.type.unmarked_base for field in entry.fields), types)
     for cmd in commands.values():
-        validate_refs(cmd.name, (decl.base for decl in (cmd.result, *(p.type for p in cmd.parameters))
-                                 if decl is not None and decl.base), types)
+        validate_type_refs(cmd.name, (decl.base or decl.unmarked_base for decl in (cmd.result, *(p.type for p in cmd.parameters))
+                                      if decl is not None), types)
     check_aliases(commands, lambda c: c.alias)
     check_aliases(constants, lambda c: c.expression if c.form == "alias" else None)
     return Registry(types, constants, commands, versions, extensions,
@@ -196,6 +211,14 @@ def validate_refs(owner, refs, table):
     for name in refs:
         if name not in table:
             raise RegistryError(f"{owner}: unknown dependency {name!r}")
+
+
+def validate_type_refs(owner, refs, types):
+    for name in refs:
+        if name is not None:
+            validate_refs(owner, (name,), types)
+            if is_header(types[name]):
+                raise RegistryError(f"{owner}: include directive {name!r} used as a type")
 
 
 def check_aliases(table, target_of):

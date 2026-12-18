@@ -6,6 +6,10 @@ import re
 from .model import CType, Parameter, RegistryError, TypeDef
 
 IDENT = r"[A-Za-z_][A-Za-z_0-9]*"
+TYPE_NAME = rf"(?:{IDENT}|(?:signed|unsigned) (?:char|short|int|long(?: long)?))"
+HEADER_PATH = r"[A-Za-z_0-9]+(?:[./-][A-Za-z_0-9]+)*"
+INCLUDE = re.compile(rf'#\s*include\s*(?:<({HEADER_PATH})>|"({HEADER_PATH})")')
+QUALIFIERS = {"const", "volatile", "restrict"}
 
 
 def words(text):
@@ -27,81 +31,167 @@ def name_of(node, fallback=None):
     return name
 
 
+def callback_list(text):
+    # The callback argument text is opaque C, not a second XML declaration
+    # list. Check its envelope and delimiter balance, not type compatibility.
+    if not text.startswith(")(") or not text.endswith(")"):
+        return False
+    stack = []
+    for index, char in enumerate(text[1:], 1):
+        if char in "([":
+            stack.append(")" if char == "(" else "]")
+        elif char in ")]":
+            if not stack or stack.pop() != char or (not stack and index != len(text) - 1):
+                return False
+    return not stack and bool(re.fullmatch(r"\)\([A-Za-z_0-9 *,()\[\]]*\)", text))
+
+
 def declaration(node):
-    # Marked names/types provide the boundaries; do not split on whitespace to
-    # guess where a C type ends (e.g. 'unsigned char' and function pointers).
+    # Marked names/types give boundaries. The registry also spells callback
+    # types in unmarked C text around a marked name.
     name = name_of(node)
     marker = node.find("type")
+    label = {"proto": "return type", "param": "parameter type", "member": "member type"}[node.tag]
     text = source(node)
-    if marker is None:
-        prefix = words(node.text)
-        kind = "callback" if re.search(r"\(\s*(?:CL_CALLBACK\s*)?\*", prefix) else "unclassified"
-        return Parameter(name, CType(text, kind=kind))
     prefix = words(node.text)
-    middle = words(marker.tail).replace(" ", "")
     after = words(node.find("name").tail)
+    if marker is None:
+        if node.tag != "proto" and len(node) == 1:
+            callback = re.fullmatch(rf"({TYPE_NAME})\s*\(\s*(?:CL_CALLBACK\s*)?\*", prefix)
+            if callback and callback[1] not in QUALIFIERS and callback_list(after):
+                return Parameter(name, CType(text, kind="callback", unmarked_base=callback[1]))
+        expected = "<type>" if node.tag == "proto" else "<type> or a valid callback declarator"
+        raise RegistryError(f"{name}: missing or invalid {label}; expected {expected}")
+
+    base = words(marker.text)
+    if not re.fullmatch(TYPE_NAME, base) or base in QUALIFIERS:
+        raise RegistryError(f"{name}: invalid {label} marker {base!r}")
+    middle = words(marker.tail)
+    qualifiers = prefix.split()
+    if any(q not in QUALIFIERS for q in qualifiers):
+        raise RegistryError(f"{name}: unrecognized {label} qualifier in {text!r}")
+    markers = tuple(child.tag for child in node)
+    if markers == ("type", "name") and node.tag != "proto" and re.fullmatch(
+            r"\(\s*(?:CL_CALLBACK\s*)?\*", middle) and callback_list(after):
+        return Parameter(name, CType(text, base, kind="callback"))
+
     enum = node.findtext("enum")
     if enum is not None:
-        after += enum + words(node.find("enum").tail)
-    markers = tuple(child.tag for child in node)
-    if (markers in (("type", "name"), ("type", "name", "enum"))
-            and prefix in ("", "const") and re.fullmatch(r"\**", middle)):
-        array = re.fullmatch(r"\[([^\[\]]*)\]", after)
-        if not after or array:
-            return Parameter(name, CType(text, words(marker.text), len(middle),
-                                         prefix == "const", array[1] if array else None))
-    return Parameter(name, CType(text, words(marker.text), kind="unclassified"))
+        enum = words(enum)
+        if markers != ("type", "name", "enum") or not re.fullmatch(IDENT, enum) or after != "[" or words(
+                node.find("enum").tail) != "]":
+            raise RegistryError(f"{name}: expected <enum> as an array bound")
+        after = f"[{enum}]"
+    array = re.fullmatch(r"\[([^\[\];{}]*)\]", after)
+    bitfield = node.tag == "member" and re.fullmatch(rf":\s*(?:[0-9]+|{IDENT})", after)
+    pointer = re.fullmatch(r"(?:\*\s*(?:(?:const|volatile|restrict)\b\s*)*)*", middle)
+    if (markers[:2] != ("type", "name") or pointer is None or (after and not (array or bitfield))
+            or (node.tag == "proto" and array) or (base == "void" and not middle and node.tag != "proto")
+            or (bitfield and middle)):
+        raise RegistryError(f"{name}: invalid or unrecognized {label} declarator {text!r}")
+    if set(qualifiers) - {"const"} or re.search(IDENT, middle) or bitfield:
+        return Parameter(name, CType(text, base, kind="unclassified"))
+    return Parameter(name, CType(text, base, middle.count("*"), "const" in qualifiers, array[1] if array else None))
 
 
-def type_definition(node):
+def validate_basetype(entry):
+    if entry.source.strip():
+        raise RegistryError(f"{entry.name}: basetype must not contain a declaration body")
+    if not re.fullmatch(TYPE_NAME, entry.name) or len(entry.dependencies) != 1:
+        raise RegistryError(f"{entry.name}: basetype requires a C type name and exactly one header reference")
+
+
+def type_definition(node, fields=()):
     name = name_of(node)
     category = node.get("category")
     text = source(node)
-    if node.get("requires") is not None and any(not d.strip() for d in node.attrib["requires"].split(",")):
+    requires = node.get("requires", "").split(",") if "requires" in node.attrib else []
+    if any(not d.strip() for d in requires):
         raise RegistryError(f"{name}: malformed requires list")
-    deps = tuple(sorted({d.strip() for d in node.get("requires", "").split(",") if d.strip()} |
+    deps = tuple(sorted({d.strip() for d in requires} |
                         {words(t.text) for t in node.iter("type") if t is not node}))
-    if category in ("include", "basetype"):
+    markers = tuple(child.tag for child in node)
+    if category == "basetype":
+        if markers:
+            raise RegistryError(f"{name}: basetype must not contain a declaration body")
+        if len(requires) != 1:
+            raise RegistryError(f"{name}: basetype requires a C type name and exactly one header reference")
+        entry = TypeDef(name, category, text, deps)
+        validate_basetype(entry)
+        return entry
+    if category == "include":
+        if markers or len(requires) > 1:
+            raise RegistryError(f"{name}: invalid include declaration structure")
+        if text:
+            directive = INCLUDE.fullmatch(text)
+            if not directive or deps or (directive[1] or directive[2]) not in (name, f"{name}.h"):
+                raise RegistryError(f"{name}: expected one matching #include directive")
+        elif not re.fullmatch(IDENT, name) or not (deps or words(node.get("comment"))):
+            raise RegistryError(f"{name}: expected an external C name or #include directive")
         return TypeDef(name, category, text, deps)
+    if not re.fullmatch(IDENT, name):
+        raise RegistryError(f"invalid C type name {name!r}")
     if category in ("struct", "union"):
         members = node.findall("member")
         if not members:
             raise RegistryError(f"{name}: empty {category} definition")
-        fields = tuple(declaration(m) for m in members if m.find("name") is not None)
+        if any(tag != "member" for tag in markers) or words(node.text) or any(words(m.tail) for m in members):
+            raise RegistryError(f"{name}: unexpected declaration text or markers outside {category} members")
         if len({field.name for field in fields}) != len(fields):
             raise RegistryError(f"{name}: duplicate {category} field")
-        constants = tuple(sorted({e.text for e in node.findall("member/enum")}))
+        constants = tuple(sorted({words(e.text) for e in node.findall("member/enum")}))
         raw = tuple(source(m) for m in members if m.find("name") is None)
         # Unlike marked members, the one anonymous union in cl.xml contains
         # plain C text. Keep the complete spelling and collect its simple
         # field types without assigning a layout or emitting it.
+        field_names = {field.name for field in fields}
         for member in raw:
-            inner = re.fullmatch(r"union \{ (.+) \}", member)[1]
+            union = re.fullmatch(r"union \{\s*(.+;)\s*\}", member)
+            if union is None:
+                raise RegistryError(f"{name}: malformed anonymous union member {member!r}")
             union_deps = set()
-            for field in inner.rstrip(";").split(";"):
-                item = re.fullmatch(rf"({IDENT}) ({IDENT})", field.strip())
-                if item is None:
-                    raise RegistryError(f"{name}: unrecognized anonymous union field {field!r}")
+            for field in union[1][:-1].split(";"):
+                item = re.fullmatch(rf"({TYPE_NAME}) ({IDENT})", field.strip())
+                if item is None or item[1] == "void" or item[2] in field_names:
+                    raise RegistryError(f"{name}: invalid or unrecognized anonymous union field {field!r}")
                 union_deps.add(item[1])
+                field_names.add(item[2])
             deps = tuple(sorted(set(deps) | union_deps))
         return TypeDef(name, category, text, deps, fields=fields, constants=constants, raw_members=raw)
     if category == "define" and text.startswith("typedef "):
         marker = node.find("type")
-        if marker is not None:
+        if markers == ("type", "name"):
             base = words(marker.text)
             match = re.fullmatch(r"typedef " + re.escape(base) + r" " + re.escape(name) +
                                  r"(?: __attribute__\(\(aligned\(([1-9][0-9]*)\)\)\))?;", text)
-            if match:
+            if match and re.fullmatch(TYPE_NAME, base) and base not in QUALIFIERS:
                 return TypeDef(name, "typedef", text, deps, base,
                                int(match[1]) if match[1] else None)
-        handle = re.fullmatch(rf"typedef struct ({IDENT})\s*\*\s*{re.escape(name)};", text)
-        if handle:
-            return TypeDef(name, "handle", text, deps, handle[1])
-        if not text.endswith(";") or not re.search(rf"\b{re.escape(name)}\b", text):
-            raise RegistryError(f"{name}: malformed typedef {text!r}")
-        return TypeDef(name, "unclassified typedef", text, deps)
-    if category == "define" and not text:
-        raise RegistryError(f"{name}: empty define")
-    if not category:
-        raise RegistryError(f"{name}: missing type category")
-    return TypeDef(name, category, text, deps)
+            if re.fullmatch(TYPE_NAME, base) and base not in QUALIFIERS and re.fullmatch(
+                    rf"typedef {re.escape(base)}\s*\*+\s*{re.escape(name)};", text):
+                return TypeDef(name, "unclassified typedef", text, deps)
+        if markers == ("name",):
+            handle = re.fullmatch(rf"typedef struct ({IDENT})\s*\*\s*{re.escape(name)};", text)
+            if handle:
+                return TypeDef(name, "handle", text, deps, handle[1])
+            # Incomplete struct aliases do not have a known layout.
+            if re.fullmatch(rf"typedef struct {IDENT} {re.escape(name)};", text):
+                return TypeDef(name, "unclassified typedef", text, deps)
+        raise RegistryError(f"{name}: malformed typedef or unrecognized typedef grammar: {text!r}")
+    if category == "define":
+        if (markers not in ((), ("name",)) or not text.startswith(("#define ", "#if "))
+                or not re.search(rf"(?:^| )#define {re.escape(name)}\b", text)):
+            raise RegistryError(f"{name}: expected a typedef or a matching preprocessor define")
+        return TypeDef(name, category, text, deps)
+    raise RegistryError(f"{name}: unknown or missing type category {category!r}")
+
+
+def validate_header_reference(entry, types):
+    """Validate external declarations without inferring any header contents."""
+    for name in entry.dependencies:
+        if not is_header(types.get(name)):
+            raise RegistryError(f"{entry.name}: {name!r} is not an include directive")
+
+
+def is_header(entry):
+    return entry is not None and entry.kind == "include" and INCLUDE.fullmatch(entry.source) is not None

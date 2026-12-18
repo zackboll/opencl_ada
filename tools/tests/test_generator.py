@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from pathlib import Path
+import re
 import unittest
 
 from generate_bindings import artifacts
@@ -15,8 +16,9 @@ from generator.names import Namespace, normalize
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = b"""<registry>
   <types>
-    <type category="basetype" name="int32_t"/>
-    <type category="basetype" name="uint64_t"/>
+    <type category="include" name="stdint">#include &lt;stdint.h&gt;</type>
+    <type category="basetype" name="int32_t" requires="stdint"/>
+    <type category="basetype" name="uint64_t" requires="stdint"/>
     <type category="define">typedef <type>int32_t</type> <name>cl_int</name>;</type>
     <type category="define">typedef <type>uint64_t</type> <name>cl_uint64</name>;</type>
     <type category="define">typedef <type>cl_uint64</type> <name>cl_mask</name>;</type>
@@ -65,7 +67,7 @@ class ParserTests(unittest.TestCase):
         self.api = registry.parse(FIXTURE)
 
     def test_valid_registry(self):
-        self.assertEqual((len(self.api.types), len(self.api.constants), len(self.api.commands)), (7, 6, 3))
+        self.assertEqual((len(self.api.types), len(self.api.constants), len(self.api.commands)), (8, 6, 3))
         record = self.api.types["cl_struct"]
         self.assertEqual(record.fields[0].type.array, "CL_COUNT")
         self.assertEqual(record.dependencies, ("cl_int",))
@@ -80,6 +82,86 @@ class ParserTests(unittest.TestCase):
     def test_invalid_typedef(self):
         with self.assertRaisesRegex(RegistryError, "malformed typedef"):
             registry.parse(FIXTURE.replace(b"<name>cl_int</name>;", b"<name>cl_int</name>"))
+
+    def test_external_header_basetype(self):
+        external = self.api.types["int32_t"]
+        self.assertEqual((external.kind, external.source, external.dependencies), ("basetype", "", ("stdint",)))
+
+    def test_external_declaration_shapes(self):
+        for old, new, message in (
+            (b'name="uint64_t" requires="stdint"/>',
+             b'name="uint64_t" requires="stdint">typedef int32_t uint64_t;</type>',
+             r"uint64_t: basetype must not contain a declaration body"),
+            (b'name="int32_t" requires="stdint"/>', b'name="int32_t"/>', r"int32_t:.*header reference"),
+            (b'name="int32_t" requires="stdint"/>', b'name="int32_t" requires="cl_int"/>',
+             r"int32_t: 'cl_int' is not an include directive"),
+            (b"#include &lt;stdint.h&gt;", b"#include &lt;different.h&gt;", r"stdint:.*matching #include"),
+            (b"#include &lt;stdint.h&gt;", b"typedef int stdint;", r"stdint:.*matching #include"),
+            (b"<type>int32_t</type> <name>cl_int", b"<type>stdint</type> <name>cl_int",
+             r"cl_int: include directive 'stdint' used as a type"),
+        ):
+            with self.subTest(new=new), self.assertRaisesRegex(RegistryError, message):
+                registry.parse(FIXTURE.replace(old, new, 1))
+
+    def test_ordinary_prototype_requires_valid_return_type(self):
+        self.assertEqual(self.api.commands["clQuery"].result.base, "cl_int")
+        for malformed in (b"", b"*", b"const", b"<type> </type>", b"<type>*</type>"):
+            with self.subTest(malformed=malformed), self.assertRaisesRegex(RegistryError, r"(?:clQuery.*type|type.*clQuery)"):
+                registry.parse(FIXTURE.replace(b"<proto><type>cl_int</type>", b"<proto>" + malformed, 1))
+
+    def test_ordinary_parameter_requires_type(self):
+        with self.assertRaisesRegex(RegistryError, r"clQuery: handles: missing or invalid parameter type"):
+            registry.parse(FIXTURE.replace(b"<param><type>cl_handle</type>*", b"<param>*", 1))
+
+    def test_callbacks_are_retained_without_lowering(self):
+        for callback in (b"cl_int (CL_CALLBACK* <name>notify</name>)(void *user_data)",
+                         b"<type>cl_int</type> (*<name>notify</name>)(void *user_data)"):
+            with self.subTest(callback=callback):
+                data = FIXTURE.replace(b"<param><type>cl_int</type>* <name>out</name></param>",
+                                       b"<param>" + callback + b"</param>")
+                api = registry.parse(data)
+                query = api.commands["clQuery"]
+                self.assertEqual(query.parameters[-1].type.kind, "callback")
+                with self.assertRaisesRegex(Unsupported, "callback declarator"):
+                    commands.dependencies(api, query)
+
+    def test_malformed_callbacks_are_not_unsupported(self):
+        needle = b"<type>cl_int</type>* <name>out</name>"
+        for bad in (b"(CL_CALLBACK* <name>notify</name>)(void*)",
+                    b"cl_int (CL_CALLBACK* <name>notify</name>)(void*",
+                    b"cl_int (CL_CALLBACK* <name>notify</name>)(void*[)",
+                    b"cl_int (CL_CALLBACK* <name>notify</name>)(void*[])(void*)",
+                    b"<type>cl_int</type> (*<name>notify</name>)(void*;"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(RegistryError, r"clQuery: notify:"):
+                registry.parse(FIXTURE.replace(needle, bad))
+
+    def test_union_members_preserved_but_not_lowered(self):
+        for field in (b"<member><type>cl_int</type> <name>value</name></member>",
+                      b"<member>union { cl_int value; }</member>"):
+            with self.subTest(field=field):
+                api = registry.parse(FIXTURE.replace(b"</types>", b'<type category="union" name="cl_union">' +
+                                                     field + b"</type></types>"))
+                with self.assertRaisesRegex(Unsupported, "no ABI mapping for union cl_union"):
+                    resolve(api, "cl_union")
+
+    def test_invalid_type_category_and_members(self):
+        for old, new, message in (
+            (b'category="struct"', b'category="mystery"', r"cl_struct: unknown.*category"),
+            (b"<member><type>cl_int</type>", b"<member>", r"cl_struct: values: missing or invalid member type"),
+            (b"<name>values</name>[", b"<name>values</name>", r"cl_struct: values: expected <enum> as an array bound"),
+            (b"</member>", b"</member>typedef int extra;", r"cl_struct: unexpected declaration text"),
+            (b"typedef struct _handle *", b"typedef struct *", r"cl_handle: malformed typedef"),
+            (b"</type>\n    <type category=\"struct\"", b"; extra</type>\n    <type category=\"struct\"",
+             r"cl_handle: malformed typedef"),
+        ):
+            with self.subTest(new=new), self.assertRaisesRegex(RegistryError, message):
+                registry.parse(FIXTURE.replace(old, new, 1))
+
+    def test_alias_does_not_hide_invalid_signature(self):
+        for addition, diagnostic in ((b"<proto><name>clAlias</name></proto>", r"clAlias:.*return type"),
+                                     (b"<param><name>value</name></param>", r"clAlias: missing command prototype")):
+            with self.subTest(addition=addition), self.assertRaisesRegex(RegistryError, diagnostic):
+                registry.parse(FIXTURE.replace(b'alias="clQuery"/>', b'alias="clQuery">' + addition + b'</command>'))
 
     def test_unknown_xml(self):
         with self.assertRaisesRegex(RegistryError, "unexpected contents.*mystery"):
@@ -133,6 +215,12 @@ class LoweringTests(unittest.TestCase):
 
     def test_signed_scalar(self):
         self.assertEqual(resolve(self.api, "cl_int"), (Scalar(32, True), ("int32_t", "cl_int")))
+
+    def test_lowering_revalidates_basetype_in_direct_ir(self):
+        types = dict(self.api.types)
+        types["int32_t"] = replace(types["int32_t"], source="typedef uint64_t int32_t;")
+        with self.assertRaisesRegex(RegistryError, r"int32_t: basetype must not contain a declaration body"):
+            resolve(replace(self.api, types=types), "cl_int")
 
     def test_unsigned_scalar_and_dependency_order(self):
         self.assertEqual(resolve(self.api, "cl_mask"),
@@ -217,6 +305,11 @@ class PinnedRegistryTests(unittest.TestCase):
     def test_actual_registry_inventory(self):
         self.assertEqual((len(self.api.commands), len(self.api.types), len(self.api.constants)), (252, 249, 1334))
         self.assertEqual(len(self.api.extensions), 156)
+        for prefix in ("", "u"):
+            for bits in (8, 16, 32, 64):
+                with self.subTest(prefix=prefix, bits=bits):
+                    name = f"{prefix}int{bits}_t"
+                    self.assertEqual(resolve(self.api, name), (Scalar(bits, not prefix), (name,)))
         self.assertEqual(resolve(self.api, "cl_device_type")[1],
                          ("uint64_t", "cl_ulong", "cl_bitfield", "cl_device_type"))
         membership, = self.api.memberships["enum", "CL_PLATFORM_NOT_FOUND_KHR"]
@@ -224,6 +317,25 @@ class PinnedRegistryTests(unittest.TestCase):
 
     def test_deterministic_emission(self):
         self.assertEqual(artifacts(self.pins, self.data), artifacts(self.pins, self.data))
+
+    def test_pinned_registry_basetype_with_contradictory_body(self):
+        old = b'<type category="basetype" requires="CL/cl_platform.h" name="int32_t"/>'
+        self.assertEqual(self.data.count(old), 1)
+        changed = self.data.replace(old, old[:-2] + b">typedef uint64_t int32_t;</type>")
+        self.assert_semantic_rejection(changed, r"int32_t: basetype must not contain a declaration body")
+
+    def test_pinned_registry_command_missing_return_type(self):
+        changed, count = re.subn(rb"<type>cl_int</type>(\s*<name>clRetainContext</name>)", rb"\1", self.data)
+        self.assertEqual(count, 1)
+        self.assert_semantic_rejection(changed, r"clRetainContext: missing or invalid return type; expected <type>")
+
+    def assert_semantic_rejection(self, changed, message):
+        # Verify the parser and the whole artifact API independently of the
+        # CLI integrity gate; these in-memory bytes never touch the checkout.
+        with self.assertRaisesRegex(RegistryError, message):
+            registry.parse(changed, external_types=policy.EXTERNAL_TYPES)
+        with self.assertRaisesRegex(RegistryError, message):
+            artifacts(self.pins, changed)
 
     def test_duplicate_c_handle_mapping_rejected(self):
         from generator.emit import raw

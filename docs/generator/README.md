@@ -30,9 +30,9 @@ an isolated copy and verify drift and input-integrity diagnostics.
    C declarators from mixed XML text and `<type>`/`<name>` boundaries. The
    `model.py` records keep typedefs, struct tags, field dependencies, ordered
    parameters, pointers, arrays, qualifiers, aliases and availability separately.
-   Callback bodies and unclassified declarators are retained as C spelling,
-   not lowered by guessing. Extension conditions, core removals and aliases
-   are inventoried, not interpreted as loader dispatch or proof of availability.
+   Recognized but unmapped forms are retained as C spelling, not lowered by
+   guessing. Extension conditions, core removals and aliases are inventoried,
+   not interpreted as loader dispatch or proof of availability.
 3. `ada_types.py` resolves typedef chains using a dependency walk with cycle
    checks. `constants.py` recognizes signed decimal, hex, an optional `U`
    suffix, bit positions and explicit aliases, then range-checks selected
@@ -51,6 +51,28 @@ existing XML becomes Ada. Unknown XML elements/attributes and unresolvable
 marked references fail generation; recognized but unmapped C constructs are
 reported as unsupported. `cl_loader_layers` lists `CL/cl_icd.h` without a
 type definition; that exact external-header requirement is recorded explicitly.
+
+### Registry grammar boundary
+
+The pinned Khronos form of a `basetype` is an empty named entry with one
+`requires` reference to an include directive. Inline bodies are rejected,
+even if their names match known fixed-width integer types. Include entries
+are either a matching directive or an external C name whose source is noted
+by a header dependency or a registry comment. The parser does not interpret
+the included files or the prose of those comments.
+
+Ordinary prototypes, parameters and named fields use ordered `<type>` and
+`<name>` markers. A recognized function-pointer envelope can contain an
+unmarked callback return type, and simple anonymous union fields have their
+own text grammar. Alias-only commands may omit a prototype; an alias with
+a prototype must still pass declaration validation. Typedef and aggregate
+forms are validated before lowering. Recognized but unmapped forms (such as
+callbacks, multiple pointer levels and unions) are unsupported, not errors.
+Unrecognized declaration forms outside this registry grammar fail with the
+symbol and form to review, rather than being treated as valid omissions.
+This is not a C compiler: for example, callback parameter lists are retained
+after checking their envelope but not type-checked, and macro bodies are not
+semantically validated by the registry parser.
 
 ### ABI rules
 
