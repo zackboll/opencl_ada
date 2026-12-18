@@ -10,6 +10,13 @@ project OpenCL_Ada_Tests is
 
    package Compiler is
       for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnata");
-      for Default_Switches ("C") use ("-std=c11", "-Wall", "-Wextra", "-Werror");
+      for Default_Switches ("C") use
+        ("-std=c11", "-Wall", "-Wextra", "-Werror",
+         "-I" & OpenCL_Ada'Project_Dir & "upstream/khronos/headers");
    end Compiler;
+
+   package Linker is
+      for Default_Switches ("Ada") use
+        ("-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetDeviceIDs");
+   end Linker;
 end OpenCL_Ada_Tests;

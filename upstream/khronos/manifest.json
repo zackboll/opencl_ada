@@ -1,0 +1,21 @@
+{
+  "registry": {
+    "repository": "https://github.com/KhronosGroup/OpenCL-Docs",
+    "release": "v3.1.2",
+    "commit": "219be24fc8947c68ee45b4d25b55a92b8f799f29",
+    "files": {
+      "xml/cl.xml": "c24f63ad9aa5776fe67808926ae85613248ebbeefa7373fceb406a0bd12ce016"
+    }
+  },
+  "headers": {
+    "repository": "https://github.com/KhronosGroup/OpenCL-Headers",
+    "release": "v2026.05.29",
+    "commit": "6fe718c31a45fe25151362a72ef041c3a1047cbd",
+    "files": {
+      "CL/cl.h": "16d09614cd7eef73b4094089cc4ce2af777181d3ffe9613473fb6d552234a4d1",
+      "CL/cl_ext.h": "fe8916fd98b739cbc47ecab387bee2d258fa939c1bd2e10415c6f8f8b7055968",
+      "CL/cl_platform.h": "b125cece6fe41f2e6690d88b24652c151cb6654da13b42180d69d5bd9ed526d7",
+      "CL/cl_version.h": "1e571dd68566330dd066cf778e07909a3cabeb2b969c5578c60f14baba7df1af"
+    }
+  }
+}

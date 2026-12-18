@@ -9,8 +9,8 @@ the system OpenCL loader. It has no kernel execution or buffer API yet.
 ## Build and run
 
 On Debian 13 or Ubuntu 24.04, install [Alire](https://alire.ada.dev/) with a
-GNAT toolchain and GPRbuild. For the smoke test, install the OpenCL development
-package and PoCL, a CPU implementation that works without a GPU.
+GNAT toolchain and GPRbuild. Install the OpenCL loader development package
+to link consumers and PoCL to run the smoke test without a GPU.
 
 ```sh
 sudo apt-get update
@@ -22,8 +22,10 @@ alr test
 ```
 
 The test builds a [separate Ada consumer](tests/src/opencl_smoke.adb) pinned to
-the checkout. It compares scalar and handle sizes and constants with the
-installed C headers, then requires a real platform and a non-null device ID.
+the checkout. It compares sizes, alignments, signedness, null handles,
+constants and call behavior with the pinned Khronos C headers, then requires
+a real platform and a non-null device ID. To select PoCL on a system with
+multiple ICDs, run `OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr test`.
 A result of `-1001` means the loader could not find a platform. Check that
 a vendor ICD or PoCL is installed and visible.
 
@@ -73,10 +75,20 @@ Linux x86-64. Other platforms and calling conventions are unverified.
 
 ## Development
 
-The next milestone is reproducible generation of the low-level Ada
-declarations from pinned Khronos inputs. Broader ABI coverage and an
-idiomatic Ada layer for device selection, contexts, buffers and kernels
-will follow. See [the roadmap](docs/roadmap.md) and
-[source provenance](docs/provenance.md).
+`OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
+Ada source is compiled; ordinary consumers do not need Python, the XML
+registry, or the C test helper. To regenerate or check the committed outputs
+with Python 3.10 or newer:
+
+```sh
+python3 tools/generate_bindings.py
+python3 tools/generate_bindings.py --check
+PYTHONPATH=tools python3 -m unittest discover -s tools/tests -v
+```
+
+The [coverage report](generated/coverage.md) inventories the registry; it is
+not a claim of complete support for any OpenCL version. See the
+[generator guide](docs/generator/README.md), [source provenance](docs/provenance.md)
+and [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

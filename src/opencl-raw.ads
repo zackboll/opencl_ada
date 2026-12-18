@@ -1,7 +1,10 @@
 --  SPDX-License-Identifier: Apache-2.0
---  OpenCL API definitions copyright (c) 2008-2026 The Khronos Group Inc.
---  Selected declarations adapted to Ada from OpenCL-Headers v2026.05.29.
---  See docs/provenance.md for the upstream revision and source files.
+--  Registry definitions copyright 2013-2026 The Khronos Group Inc.
+--  C header definitions copyright (c) 2008-2026 The Khronos Group Inc.
+--  Generated Ada adaptation; do not edit. See docs/provenance.md.
+--  Regenerate with: python3 tools/generate_bindings.py
+--  OpenCL-Docs v3.1.2 (219be24fc8947c68ee45b4d25b55a92b8f799f29)
+--  OpenCL-Headers v2026.05.29 (6fe718c31a45fe25151362a72ef041c3a1047cbd)
 
 with Interfaces;
 with System;
@@ -16,13 +19,11 @@ package OpenCL.Raw is
    type Platform_ID is private;
    type Device_ID is private;
    Null_Platform : constant Platform_ID;
-   Null_Device   : constant Device_ID;
+   Null_Device : constant Device_ID;
 
-   Success                : constant Int := 0;
-   Device_Not_Found       : constant Int := -1;
+   Success : constant Int := 0;
+   Device_Not_Found : constant Int := -1;
    Platform_Not_Found_KHR : constant Int := -1001;
-
-   --  CL_DEVICE_TYPE_ALL has only its low 32 bits set, even on a 64-bit ABI.
    Device_Type_All : constant Device_Type := 16#FFFF_FFFF#;
 
    --  Pass zero and null for a count query. For a list query, the caller
@@ -47,5 +48,5 @@ private
    type Platform_ID is new System.Address;
    type Device_ID is new System.Address;
    Null_Platform : constant Platform_ID := Platform_ID (System.Null_Address);
-   Null_Device   : constant Device_ID := Device_ID (System.Null_Address);
+   Null_Device : constant Device_ID := Device_ID (System.Null_Address);
 end OpenCL.Raw;

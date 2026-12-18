@@ -15,8 +15,13 @@ procedure OpenCL_Smoke is
    function ABI_Matches
      (Int_Bytes, UInt_Bytes, Mask_Bytes  : C.size_t;
       Platform_Bytes, Device_Bytes      : C.size_t;
+      Int_Align, UInt_Align, Mask_Align  : C.size_t;
+      Platform_Align, Device_Align      : C.size_t;
+      Int_Signed, UInt_Signed, Mask_Signed : C.int;
       Success, No_Devices, No_Platforms : CL.Int;
-      All_Devices                       : CL.Device_Type) return C.int
+      All_Devices                       : CL.Device_Type;
+      Null_Platform                     : CL.Platform_ID;
+      Null_Device                       : CL.Device_ID) return C.int
      with Import, Convention => C, External_Name => "opencl_abi_matches";
 
    procedure Check (Condition : Boolean; Message : String) is
@@ -25,6 +30,37 @@ procedure OpenCL_Smoke is
          raise Program_Error with Message;
       end if;
    end Check;
+
+   procedure Check_Imports is
+      function Begin_Probe
+        (Platform : access CL.Platform_ID; Device : access CL.Device_ID;
+         Count : access CL.UInt) return CL.Platform_ID
+        with Import, Convention => C, External_Name => "opencl_abi_begin";
+      procedure End_Probe
+        with Import, Convention => C, External_Name => "opencl_abi_end";
+
+      Platform : aliased CL.Platform_ID := CL.Null_Platform;
+      Device   : aliased CL.Device_ID := CL.Null_Device;
+      Count    : aliased CL.UInt := 0;
+      Cookie   : constant CL.Platform_ID :=
+        Begin_Probe (Platform'Access, Device'Access, Count'Access);
+   begin
+      --  Named associations also check the published Ada formal names. The C
+      --  probes independently validate order, pointer identity and high bits.
+      Check (CL.Get_Platform_IDs
+               (Num_Entries   => 16#89AB_CDEF#,
+                Platforms     => Platform'Access,
+                Num_Platforms => Count'Access) = -12345,
+             "clGetPlatformIDs import disagrees with the C signature");
+      Check (CL.Get_Device_IDs
+               (Platform    => Cookie,
+                Kind        => 16#1234_5678_ABCD_EF01#,
+                Num_Entries => 16#FEDC_BA98#,
+                Devices     => Device'Access,
+                Num_Devices => Count'Access) = -23456,
+             "clGetDeviceIDs import disagrees with the C signature");
+      End_Probe;
+   end Check_Imports;
 
    Expect_Empty : constant Boolean :=
      Ada.Command_Line.Argument_Count = 1
@@ -41,12 +77,20 @@ begin
              CL.Device_Type'Size / System.Storage_Unit,
              CL.Platform_ID'Size / System.Storage_Unit,
              CL.Device_ID'Size / System.Storage_Unit,
+              CL.Int'Alignment, CL.UInt'Alignment, CL.Device_Type'Alignment,
+              CL.Platform_ID'Alignment, CL.Device_ID'Alignment,
+              Boolean'Pos (CL.Int'Pos (CL.Int'First) < 0),
+              Boolean'Pos (CL.UInt'Pos (CL.UInt'First) < 0),
+              Boolean'Pos (CL.Device_Type'Pos (CL.Device_Type'First) < 0),
              CL.Success, CL.Device_Not_Found, CL.Platform_Not_Found_KHR,
-             CL.Device_Type_All) = 1,
+              CL.Device_Type_All, CL.Null_Platform, CL.Null_Device) = 1,
           "Ada types or constants disagree with the C headers");
-   Ada.Text_IO.Put_Line ("PASS: OpenCL type sizes and constants");
+   Ada.Text_IO.Put_Line ("PASS: OpenCL type sizes, alignments, signedness, handles and constants");
+   Check_Imports;
+   Ada.Text_IO.Put_Line ("PASS: imported OpenCL call ABI and public formal names");
 
-   Status := CL.Get_Platform_IDs (0, null, Count'Access);
+   Status := CL.Get_Platform_IDs
+     (Num_Entries => 0, Platforms => null, Num_Platforms => Count'Access);
    if Expect_Empty then
       Check (Status = CL.Platform_Not_Found_KHR,
              "expected CL_PLATFORM_NOT_FOUND_KHR, got" & Status'Image);
@@ -62,7 +106,10 @@ begin
       Reported : aliased CL.UInt := 0;
       Found    : Boolean := False;
    begin
-      Status := CL.Get_Platform_IDs (Count, Platforms (1)'Access, Reported'Access);
+      Status := CL.Get_Platform_IDs
+        (Num_Entries   => Count,
+         Platforms     => Platforms (1)'Access,
+         Num_Platforms => Reported'Access);
       Check (Status = CL.Success, "clGetPlatformIDs (list):" & Status'Image);
       Check (Reported = Count, "platform count changed during enumeration");
 

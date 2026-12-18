@@ -1,0 +1,155 @@
+# Binding generator
+
+The library builds the committed [`OpenCL.Raw`](../../src/opencl-raw.ads)
+specification directly. There is no handwritten alternative or build-time
+generator hook. Higher-level Ada abstractions will be separate packages.
+
+## Run locally
+
+From the repository root, with Python 3.10+ and no third-party modules:
+
+```sh
+python3 tools/generate_bindings.py --verify-inputs
+python3 tools/generate_bindings.py
+python3 tools/generate_bindings.py --check
+PYTHONPATH=tools python3 -m unittest discover -s tools/tests -v
+```
+
+The script resolves the repository from its own location; it can also be run
+by absolute path from another directory. It writes UTF-8 with LF line endings.
+`--check` regenerates in memory, compares all three artifacts byte for byte,
+and fails for altered or missing output. No mode downloads inputs. The tests
+regenerate three times under different hash seeds and working directories in
+an isolated copy and verify drift and input-integrity diagnostics.
+
+## Data flow and policy
+
+1. `provenance.py` verifies an allowlist and SHA-256 for every vendored input.
+   Git review of the manifest authorizes changes to these trust roots.
+2. `registry.py` validates element shapes and references. `c_types.py` reads
+   C declarators from mixed XML text and `<type>`/`<name>` boundaries. The
+   `model.py` records keep typedefs, struct tags, field dependencies, ordered
+   parameters, pointers, arrays, qualifiers, aliases and availability separately.
+   Recognized but unmapped forms are retained as C spelling, not lowered by
+   guessing. Extension conditions, core removals and aliases are inventoried,
+   not interpreted as loader dispatch or proof of availability.
+3. `ada_types.py` resolves typedef chains using a dependency walk with cycle
+   checks. `constants.py` recognizes signed decimal, hex, an optional `U`
+   suffix, bit positions and explicit aliases, then range-checks selected
+   values. It is not a general C evaluator. `commands.py` lowers ordered
+   declarators to imports with original symbol names. `policy.py` selects
+   symbols, constant types and explicit public spelling overrides; it does
+   not contain the imported parameter lists or constant values.
+4. `emit.py` applies selection and emits the Ada package. `coverage.py` accounts
+   for actual emitted identities and reports omissions. Selection order is
+   fixed in policy; graph traversal follows explicit dependencies; inventory
+   keys are sorted and core releases are ordered numerically. No timestamps,
+   machine metadata or absolute paths are written into outputs.
+
+This separation lets new patterns be added and tested without changing how
+existing XML becomes Ada. Unknown XML elements/attributes and unresolvable
+marked references fail generation; recognized but unmapped C constructs are
+reported as unsupported. `cl_loader_layers` lists `CL/cl_icd.h` without a
+type definition; that exact external-header requirement is recorded explicitly.
+
+### Registry grammar boundary
+
+The pinned Khronos form of a `basetype` is an empty named entry with one
+`requires` reference to an include directive. Inline bodies are rejected,
+even if their names match known fixed-width integer types. Include entries
+are either a matching directive or an external C name whose source is noted
+by a header dependency or a registry comment. The parser does not interpret
+the included files or the prose of those comments.
+
+Ordinary prototypes, parameters and named fields use ordered `<type>` and
+`<name>` markers. A recognized function-pointer envelope can contain an
+unmarked callback return type, and simple anonymous union fields have their
+own text grammar. Alias-only commands may omit a prototype; an alias with
+a prototype must still pass declaration validation. Typedef and aggregate
+forms are validated before lowering. Recognized but unmapped forms (such as
+callbacks, multiple pointer levels and unions) are unsupported, not errors.
+Unrecognized declaration forms outside this registry grammar fail with the
+symbol and form to review, rather than being treated as valid omissions.
+This is not a C compiler: for example, callback parameter lists are retained
+after checking their envelope but not type-checked, and macro bodies are not
+semantically validated by the registry parser.
+
+### ABI rules
+
+The XML supplies declaration structure, order, values and membership. The
+pinned C headers independently qualify the selected target ABI and clarify
+native types, macros, calling conventions, alignment and untyped constant
+groups. They are not an alternate source silently substituted for a malformed
+registry entry. The C ABI helper checks compatibility with the header
+prototypes and GNU ld wrappers probe register/parameter behavior, then forward
+the live calls to the loader. Separately run the controlled mutation checks:
+
+```sh
+python3 tools/tests/qualify_abi_mutations.py
+```
+
+Selected integers map from exact-width `intN_t`/`uintN_t` to Ada `Interfaces`
+types. No assumption is made about C `long`. `cl_device_type` resolves
+through `cl_bitfield` and `cl_ulong` to `uint64_t`; intermediate typedefs do
+not need separate Ada declarations. Opaque `struct tag *` handles become
+distinct private derivations of `System.Address`. The two bootstrap null
+constants use `System.Null_Address`. A single writable object pointer becomes
+nullable anonymous `access` to the corresponding Ada type. Nullability here
+is representational; passing `null` is valid only when the C API permits it.
+
+Qualification is for Linux x86-64 with its C ABI, GNAT fixed-width layouts,
+8-bit storage units, natural scalar alignment and address-sized handles.
+Linux AArch64 would need independent layout, call and loader tests. Windows
+requires target policies for `CL_API_CALL`/`CL_CALLBACK`, export conventions
+and loader linking; neither Windows nor other targets are qualified.
+Structures, unions, callbacks, arrays, const-qualified pointers, pointer
+results, multiple indirections, platform includes, command alias emission
+and complex macros are not lowered. The IR can retain them for later work.
+
+### Ada identifiers
+
+Break camel-case and acronym-to-word boundaries, collapse separators, and
+join words with a single underscore. Preserve all-capital words; capitalize
+other words. Prefix names starting with digits with `C_` and append `_C` for
+Ada reserved words. Public bootstrap spellings, including `Get_Platform_IDs`,
+`Get_Device_IDs` and its formal `Kind`, take precedence as explicit overrides.
+Each Ada scope rejects case-insensitive collisions rather than choosing a
+winner or adding traversal-dependent suffixes; resolve them with reviewed
+overrides. Imported names remain exactly as in the XML. Future automatic
+package-level naming must define namespace-prefix rules before selection.
+
+## Read the inventory
+
+[`coverage.json`](../../generated/coverage.json) inventories individual C
+commands, types and constants, their Ada identity when emitted, availability,
+alias targets for commands, and omission reasons. The
+[summary](../../generated/coverage.md) groups declarations by each core
+feature's `require` blocks, not a cumulative version support count. A symbol
+may be in more than one group or extension. A deferred entry was parsed and
+is not selected; for constants it means the expression is understood, not
+that a type has been assigned. Unsupported entries have no current lowering
+rule. Invalid data fail validation rather than becoming an omission.
+
+The only qualified runtime functions discover platforms and devices. Parsed
+versions/extensions and generated declarations do not prove any device's
+features or claim full support for any OpenCL version.
+
+## Update pinned Khronos inputs
+
+1. Choose explicit releases/commits from official Khronos repositories. Use
+   `git ls-remote` to verify the tag and peeled commit; review version changes
+   and file-specific terms. A header release and registry release need not
+   describe the same API revision.
+2. Fetch by full commit and exact path (e.g. the immutable links in
+   [provenance](../provenance.md)). Preserve bytes and notices. Compute
+   `sha256sum` for each file and review the manifest, license/attribution,
+   allowlist, and generated attribution together. Do not add specification
+   prose or unused upstream files.
+3. Verify checksums, regenerate, inspect inventory changes, resolve new
+   constructs explicitly, and update tests and provenance. Review any changed
+   function, value or layout against both upstream inputs. Then build the
+   separate consumer and rerun ABI, PoCL and empty-ICD qualification.
+4. For a new API, add only needed mappings and selection entries, plus
+   synthetic parser tests and independent ABI and runtime evidence. Commit
+   the pins and related outputs together. CI checks updates; it never
+   changes the pins or commits generated files.

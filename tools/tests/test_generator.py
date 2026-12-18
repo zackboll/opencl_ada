@@ -1,0 +1,346 @@
+# SPDX-License-Identifier: Apache-2.0
+
+from dataclasses import replace
+from pathlib import Path
+import re
+import unittest
+
+from generate_bindings import artifacts
+from generator import commands, policy, provenance, registry
+from generator.ada_types import Scalar, resolve
+from generator.constants import evaluate, literal
+from generator.dependencies import order
+from generator.model import Constant, RegistryError, Unsupported
+from generator.names import Namespace, normalize
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURE = b"""<registry>
+  <types>
+    <type category="include" name="stdint">#include &lt;stdint.h&gt;</type>
+    <type category="basetype" name="int32_t" requires="stdint"/>
+    <type category="basetype" name="uint64_t" requires="stdint"/>
+    <type category="define">typedef <type>int32_t</type> <name>cl_int</name>;</type>
+    <type category="define">typedef <type>uint64_t</type> <name>cl_uint64</name>;</type>
+    <type category="define">typedef <type>cl_uint64</type> <name>cl_mask</name>;</type>
+    <type category="define">typedef struct _handle *<name>cl_handle</name>;</type>
+    <type category="struct" name="cl_struct">
+      <member><type>cl_int</type> <name>values</name>[<enum>CL_COUNT</enum>]</member>
+    </type>
+  </types>
+  <enums name="fixture">
+    <enum name="CL_NEGATIVE" value="-1001"/>
+    <enum name="CL_COUNT" value="2U"/>
+    <enum name="CL_NEGATIVE_ALIAS" alias="CL_NEGATIVE"/>
+    <enum name="CL_BIT" bitpos="63"/>
+    <enum name="CL_MASK" value="0xFFFFFFFF"/>
+    <enum name="CL_COMPLEX" value="(1 &lt;&lt; 2)"/>
+  </enums>
+  <commands>
+    <command>
+      <proto><type>cl_int</type> <name>clQuery</name></proto>
+      <param><type>cl_handle</type>* <name>handles</name></param>
+      <param><type>cl_mask</type> <name>mask</name></param>
+      <param><type>cl_int</type>* <name>out</name></param>
+    </command>
+    <command name="clAlias" alias="clQuery"/>
+    <command>
+      <proto><type>cl_int</type> <name>clIndirect</name></proto>
+      <param><type>cl_handle</type>** <name>handles</name></param>
+    </command>
+  </commands>
+  <feature api="opencl" name="CL_VERSION_1_0" number="1.0">
+    <require><command name="clQuery"/><enum name="CL_COUNT"/></require>
+  </feature>
+  <feature api="opencl" name="CL_VERSION_1_1" number="1.1">
+    <remove><command name="clQuery"/></remove>
+  </feature>
+  <extensions>
+    <extension name="cl_example" revision="1.0.0" supported="opencl">
+      <require condition="fixture"><command name="clAlias"/><type name="cl_handle"/></require>
+    </extension>
+  </extensions>
+</registry>"""
+
+
+class ParserTests(unittest.TestCase):
+    def setUp(self):
+        self.api = registry.parse(FIXTURE)
+
+    def test_valid_registry(self):
+        self.assertEqual((len(self.api.types), len(self.api.constants), len(self.api.commands)), (8, 6, 3))
+        record = self.api.types["cl_struct"]
+        self.assertEqual(record.fields[0].type.array, "CL_COUNT")
+        self.assertEqual(record.dependencies, ("cl_int",))
+        self.assertEqual(record.constants, ("CL_COUNT",))
+
+    def test_missing_elements(self):
+        for tag in (b"types", b"enums", b"commands", b"extensions"):
+            with self.subTest(tag=tag), self.assertRaisesRegex(RegistryError, f"<{tag.decode()}>"):
+                start, end = FIXTURE.index(b"<" + tag), FIXTURE.index(b"</" + tag + b">") + len(tag) + 3
+                registry.parse(FIXTURE[:start] + FIXTURE[end:])
+
+    def test_invalid_typedef(self):
+        with self.assertRaisesRegex(RegistryError, "malformed typedef"):
+            registry.parse(FIXTURE.replace(b"<name>cl_int</name>;", b"<name>cl_int</name>"))
+
+    def test_external_header_basetype(self):
+        external = self.api.types["int32_t"]
+        self.assertEqual((external.kind, external.source, external.dependencies), ("basetype", "", ("stdint",)))
+
+    def test_external_declaration_shapes(self):
+        for old, new, message in (
+            (b'name="uint64_t" requires="stdint"/>',
+             b'name="uint64_t" requires="stdint">typedef int32_t uint64_t;</type>',
+             r"uint64_t: basetype must not contain a declaration body"),
+            (b'name="int32_t" requires="stdint"/>', b'name="int32_t"/>', r"int32_t:.*header reference"),
+            (b'name="int32_t" requires="stdint"/>', b'name="int32_t" requires="cl_int"/>',
+             r"int32_t: 'cl_int' is not an include directive"),
+            (b"#include &lt;stdint.h&gt;", b"#include &lt;different.h&gt;", r"stdint:.*matching #include"),
+            (b"#include &lt;stdint.h&gt;", b"typedef int stdint;", r"stdint:.*matching #include"),
+            (b"<type>int32_t</type> <name>cl_int", b"<type>stdint</type> <name>cl_int",
+             r"cl_int: include directive 'stdint' used as a type"),
+        ):
+            with self.subTest(new=new), self.assertRaisesRegex(RegistryError, message):
+                registry.parse(FIXTURE.replace(old, new, 1))
+
+    def test_ordinary_prototype_requires_valid_return_type(self):
+        self.assertEqual(self.api.commands["clQuery"].result.base, "cl_int")
+        for malformed in (b"", b"*", b"const", b"<type> </type>", b"<type>*</type>"):
+            with self.subTest(malformed=malformed), self.assertRaisesRegex(RegistryError, r"(?:clQuery.*type|type.*clQuery)"):
+                registry.parse(FIXTURE.replace(b"<proto><type>cl_int</type>", b"<proto>" + malformed, 1))
+
+    def test_ordinary_parameter_requires_type(self):
+        with self.assertRaisesRegex(RegistryError, r"clQuery: handles: missing or invalid parameter type"):
+            registry.parse(FIXTURE.replace(b"<param><type>cl_handle</type>*", b"<param>*", 1))
+
+    def test_callbacks_are_retained_without_lowering(self):
+        for callback in (b"cl_int (CL_CALLBACK* <name>notify</name>)(void *user_data)",
+                         b"<type>cl_int</type> (*<name>notify</name>)(void *user_data)"):
+            with self.subTest(callback=callback):
+                data = FIXTURE.replace(b"<param><type>cl_int</type>* <name>out</name></param>",
+                                       b"<param>" + callback + b"</param>")
+                api = registry.parse(data)
+                query = api.commands["clQuery"]
+                self.assertEqual(query.parameters[-1].type.kind, "callback")
+                with self.assertRaisesRegex(Unsupported, "callback declarator"):
+                    commands.dependencies(api, query)
+
+    def test_malformed_callbacks_are_not_unsupported(self):
+        needle = b"<type>cl_int</type>* <name>out</name>"
+        for bad in (b"(CL_CALLBACK* <name>notify</name>)(void*)",
+                    b"cl_int (CL_CALLBACK* <name>notify</name>)(void*",
+                    b"cl_int (CL_CALLBACK* <name>notify</name>)(void*[)",
+                    b"cl_int (CL_CALLBACK* <name>notify</name>)(void*[])(void*)",
+                    b"<type>cl_int</type> (*<name>notify</name>)(void*;"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(RegistryError, r"clQuery: notify:"):
+                registry.parse(FIXTURE.replace(needle, bad))
+
+    def test_union_members_preserved_but_not_lowered(self):
+        for field in (b"<member><type>cl_int</type> <name>value</name></member>",
+                      b"<member>union { cl_int value; }</member>"):
+            with self.subTest(field=field):
+                api = registry.parse(FIXTURE.replace(b"</types>", b'<type category="union" name="cl_union">' +
+                                                     field + b"</type></types>"))
+                with self.assertRaisesRegex(Unsupported, "no ABI mapping for union cl_union"):
+                    resolve(api, "cl_union")
+
+    def test_invalid_type_category_and_members(self):
+        for old, new, message in (
+            (b'category="struct"', b'category="mystery"', r"cl_struct: unknown.*category"),
+            (b"<member><type>cl_int</type>", b"<member>", r"cl_struct: values: missing or invalid member type"),
+            (b"<name>values</name>[", b"<name>values</name>", r"cl_struct: values: expected <enum> as an array bound"),
+            (b"</member>", b"</member>typedef int extra;", r"cl_struct: unexpected declaration text"),
+            (b"typedef struct _handle *", b"typedef struct *", r"cl_handle: malformed typedef"),
+            (b"</type>\n    <type category=\"struct\"", b"; extra</type>\n    <type category=\"struct\"",
+             r"cl_handle: malformed typedef"),
+        ):
+            with self.subTest(new=new), self.assertRaisesRegex(RegistryError, message):
+                registry.parse(FIXTURE.replace(old, new, 1))
+
+    def test_alias_does_not_hide_invalid_signature(self):
+        for addition, diagnostic in ((b"<proto><name>clAlias</name></proto>", r"clAlias:.*return type"),
+                                     (b"<param><name>value</name></param>", r"clAlias: missing command prototype")):
+            with self.subTest(addition=addition), self.assertRaisesRegex(RegistryError, diagnostic):
+                registry.parse(FIXTURE.replace(b'alias="clQuery"/>', b'alias="clQuery">' + addition + b'</command>'))
+
+    def test_unknown_xml(self):
+        with self.assertRaisesRegex(RegistryError, "unexpected contents.*mystery"):
+            registry.parse(FIXTURE.replace(b"<types>", b"<types><mystery/>"))
+
+    def test_unknown_type(self):
+        mutations = ((b"<type>int32_t</type>", b"<type>missing_t</type>"),
+                     (b"<param><type>cl_handle</type>", b"<param><type>missing_t</type>"))
+        for old, new in mutations:
+            with self.subTest(old=old), self.assertRaisesRegex(RegistryError, "unknown dependency 'missing_t'"):
+                registry.parse(FIXTURE.replace(old, new, 1))
+
+    def test_duplicate_conflicting_definitions(self):
+        for old, new in ((b'name="CL_COUNT"', b'name="CL_NEGATIVE"'),
+                         (b'name="int32_t"', b'name="uint64_t"'),
+                         (b'name="clAlias"', b'name="clQuery"')):
+            with self.subTest(old=old), self.assertRaisesRegex(RegistryError, "duplicate or conflicting"):
+                registry.parse(FIXTURE.replace(old, new, 1))
+
+    def test_command_alias(self):
+        cmd = self.api.commands["clAlias"]
+        self.assertEqual(cmd.alias, "clQuery")
+        self.assertIsNone(cmd.result)
+        with self.assertRaisesRegex(Unsupported, "exported-symbol policy"):
+            commands.dependencies(self.api, cmd)
+        modified = FIXTURE.replace(b'alias="clQuery"/>', b'><alias name="clQuery"/></command>')
+        self.assertEqual(registry.parse(modified).commands["clAlias"], cmd)
+
+    def test_invalid_aliases(self):
+        for target, message in ((b"missing", "unknown dependency"), (b"clAlias", "cyclic alias")):
+            with self.subTest(target=target), self.assertRaisesRegex(RegistryError, message):
+                registry.parse(FIXTURE.replace(b'alias="clQuery"', b'alias="' + target + b'"'))
+
+    def test_version_extension_membership(self):
+        self.assertEqual(self.api.versions, {"CL_VERSION_1_0": "1.0", "CL_VERSION_1_1": "1.1"})
+        core = self.api.memberships["command", "clQuery"]
+        self.assertEqual([(m.kind, m.owner, m.action) for m in core],
+                         [("feature", "CL_VERSION_1_0", "require"), ("feature", "CL_VERSION_1_1", "remove")])
+        extension, = self.api.memberships["command", "clAlias"]
+        self.assertEqual((extension.kind, extension.owner, extension.conditions),
+                         ("extension", "cl_example", (("condition", "fixture"),)))
+
+    def test_invalid_membership(self):
+        with self.assertRaisesRegex(RegistryError, "unknown command reference missing"):
+            registry.parse(FIXTURE.replace(b'<command name="clQuery"/>', b'<command name="missing"/>'))
+
+
+class LoweringTests(unittest.TestCase):
+    def setUp(self):
+        self.api = registry.parse(FIXTURE)
+
+    def test_signed_scalar(self):
+        self.assertEqual(resolve(self.api, "cl_int"), (Scalar(32, True), ("int32_t", "cl_int")))
+
+    def test_lowering_revalidates_basetype_in_direct_ir(self):
+        types = dict(self.api.types)
+        types["int32_t"] = replace(types["int32_t"], source="typedef uint64_t int32_t;")
+        with self.assertRaisesRegex(RegistryError, r"int32_t: basetype must not contain a declaration body"):
+            resolve(replace(self.api, types=types), "cl_int")
+
+    def test_unsigned_scalar_and_dependency_order(self):
+        self.assertEqual(resolve(self.api, "cl_mask"),
+                         (Scalar(64, False), ("uint64_t", "cl_uint64", "cl_mask")))
+        self.assertEqual(order(["b", "c"], lambda n: {"a": (), "b": ("a",), "c": ("a", "b")}[n]),
+                         ("a", "b", "c"))
+
+    def test_cyclic_type_dependencies(self):
+        api = registry.parse(FIXTURE.replace(b"<type>uint64_t</type>", b"<type>cl_mask</type>"))
+        with self.assertRaisesRegex(RegistryError, "cl_mask -> cl_uint64 -> cl_mask"):
+            resolve(api, "cl_mask")
+
+    def test_opaque_handle(self):
+        handle, chain = resolve(self.api, "cl_handle")
+        self.assertEqual((handle.kind, handle.target, chain), ("handle", "_handle", ("cl_handle",)))
+
+    def test_unsupported_width_or_layout_is_not_guessed(self):
+        with self.assertRaisesRegex(Unsupported, "no ABI mapping for struct"):
+            resolve(self.api, "cl_struct")
+
+    def test_negative_error_and_constant_alias(self):
+        for name in ("CL_NEGATIVE", "CL_NEGATIVE_ALIAS"):
+            self.assertEqual(literal(self.api.constants[name], self.api.constants, bits=32, signed=True), "-1001")
+
+    def test_unsigned_constant_and_signedness_rejection(self):
+        constants = self.api.constants
+        value = constants["CL_COUNT"]
+        self.assertEqual(literal(value, constants, bits=32, signed=False), "2")
+        with self.assertRaisesRegex(RegistryError, "signed 32-bit"):
+            literal(value, constants, bits=32, signed=True)
+        with self.assertRaisesRegex(RegistryError, "unsigned 32-bit"):
+            literal(constants["CL_NEGATIVE"], constants, bits=32, signed=False)
+
+    def test_hex_and_device_type_bitmask(self):
+        constants = self.api.constants
+        for name, expected in (("CL_MASK", "16#FFFF_FFFF#"), ("CL_BIT", "16#8000_0000_0000_0000#")):
+            self.assertEqual(literal(constants[name], constants, bits=64, signed=False), expected)
+        with self.assertRaisesRegex(RegistryError, "unsigned 32-bit"):
+            literal(constants["CL_BIT"], constants, bits=32, signed=False)
+
+    def test_unsupported_constant_expressions(self):
+        for entry in (self.api.constants["CL_COMPLEX"], Constant("OVERFLOW", "fixture", "bitpos", "64"),
+                      Constant("WRAPS", "fixture", "value", "-1U")):
+            with self.subTest(entry=entry), self.assertRaises(Unsupported):
+                evaluate(entry, self.api.constants)
+
+    def test_parameter_order_and_nullable_pointers(self):
+        rendered = commands.emit(self.api, self.api.commands["clQuery"], "Query",
+                                 {"cl_int": "Int", "cl_handle": "Handle", "cl_mask": "Bit_Mask"}, {})
+        self.assertEqual(rendered, ["   function Query", "     (Handles : access Handle;",
+                                    "      Mask    : Bit_Mask;", "      Out_C   : access Int) return Int",
+                                    '     with Import, Convention => C, External_Name => "clQuery";'])
+
+    def test_pointer_to_pointer_not_silently_lowered(self):
+        cmd = self.api.commands["clIndirect"]
+        self.assertEqual(cmd.parameters[0].type.pointers, 2)
+        with self.assertRaisesRegex(Unsupported, "pointer-to-pointer"):
+            commands.dependencies(self.api, cmd)
+
+    def test_reserved_and_normalized_identifiers(self):
+        self.assertEqual(normalize("parallel"), "Parallel_C")
+        self.assertEqual(normalize("get__ChannelIDs"), "Get_Channel_I_Ds")
+        self.assertEqual(normalize("cl_ABCValue"), "Cl_ABC_Value")
+        self.assertEqual(normalize("_9foo"), "C_9foo")
+        with self.assertRaisesRegex(RegistryError, "invalid Ada identifier"):
+            Namespace().claim("name", override="RaNgE")
+
+    def test_case_insensitive_collision_and_override(self):
+        names = Namespace()
+        names.claim("device_id")
+        with self.assertRaisesRegex(RegistryError, "Ada identifier collision"):
+            names.claim("DEVICE_ID")
+        self.assertEqual(names.claim("DEVICE_ID", override="Device_ID_C"), "Device_ID_C")
+
+
+class PinnedRegistryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pins, cls.data = provenance.verify(ROOT / "upstream/khronos")
+        cls.api = registry.parse(cls.data, external_types=policy.EXTERNAL_TYPES)
+
+    def test_actual_registry_inventory(self):
+        self.assertEqual((len(self.api.commands), len(self.api.types), len(self.api.constants)), (252, 249, 1334))
+        self.assertEqual(len(self.api.extensions), 156)
+        for prefix in ("", "u"):
+            for bits in (8, 16, 32, 64):
+                with self.subTest(prefix=prefix, bits=bits):
+                    name = f"{prefix}int{bits}_t"
+                    self.assertEqual(resolve(self.api, name), (Scalar(bits, not prefix), (name,)))
+        self.assertEqual(resolve(self.api, "cl_device_type")[1],
+                         ("uint64_t", "cl_ulong", "cl_bitfield", "cl_device_type"))
+        membership, = self.api.memberships["enum", "CL_PLATFORM_NOT_FOUND_KHR"]
+        self.assertEqual(membership.owner, "cl_khr_icd")
+
+    def test_deterministic_emission(self):
+        self.assertEqual(artifacts(self.pins, self.data), artifacts(self.pins, self.data))
+
+    def test_pinned_registry_basetype_with_contradictory_body(self):
+        old = b'<type category="basetype" requires="CL/cl_platform.h" name="int32_t"/>'
+        self.assertEqual(self.data.count(old), 1)
+        changed = self.data.replace(old, old[:-2] + b">typedef uint64_t int32_t;</type>")
+        self.assert_semantic_rejection(changed, r"int32_t: basetype must not contain a declaration body")
+
+    def test_pinned_registry_command_missing_return_type(self):
+        changed, count = re.subn(rb"<type>cl_int</type>(\s*<name>clRetainContext</name>)", rb"\1", self.data)
+        self.assertEqual(count, 1)
+        self.assert_semantic_rejection(changed, r"clRetainContext: missing or invalid return type; expected <type>")
+
+    def assert_semantic_rejection(self, changed, message):
+        # Verify the parser and the whole artifact API independently of the
+        # CLI integrity gate; these in-memory bytes never touch the checkout.
+        with self.assertRaisesRegex(RegistryError, message):
+            registry.parse(changed, external_types=policy.EXTERNAL_TYPES)
+        with self.assertRaisesRegex(RegistryError, message):
+            artifacts(self.pins, changed)
+
+    def test_duplicate_c_handle_mapping_rejected(self):
+        from generator.emit import raw
+
+        types = dict(self.api.types)
+        types["cl_device_id"] = replace(types["cl_device_id"], target=types["cl_platform_id"].target)
+        with self.assertRaisesRegex(RegistryError, "distinct C struct tags"):
+            raw(replace(self.api, types=types), self.pins)
