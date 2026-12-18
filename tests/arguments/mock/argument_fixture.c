@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #define CL_TARGET_OPENCL_VERSION 300
 #include <CL/cl.h>
+#include <limits.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -13,7 +14,7 @@ static struct _cl_platform_id { int id; } platform;
 static struct _cl_device_id { int id; } device;
 static struct _cl_context { unsigned refs, programs, buffers; } contexts[12];
 static struct _cl_program { unsigned refs, kernels; cl_context context; } programs[12];
-static struct _cl_mem { unsigned refs, fail_release; cl_int fail_retain, fail_info; cl_context context; } buffers[32];
+static struct _cl_mem { unsigned refs, releases, fail_release; cl_int fail_retain, fail_info; cl_context context; } buffers[32];
 struct slot { cl_uint index; unsigned kind; size_t size; union { cl_mem mem; unsigned char bytes[8]; } data; };
 struct expectation {
     unsigned kind, align, unset, overlap;
@@ -40,8 +41,10 @@ static unsigned generation;
 
 cl_device_id a_device(void) { return &device; }
 unsigned a_refs(cl_mem m) { CHECK(m, "buffer identity"); return m->refs; }
+unsigned a_mem_releases(cl_mem m) { return m->releases; }
 unsigned a_calls(cl_kernel k) { return k->calls; }
 unsigned a_releases(cl_kernel k) { return k->releases; }
+unsigned a_kernel_refs(cl_kernel k) { return k->refs; }
 unsigned a_overlaps(void) { return generation; }
 void a_count(cl_kernel k, cl_uint count) { k->count = count; }
 void a_fail_kernel(cl_kernel k) { k->fail_release = 1; }
@@ -72,6 +75,12 @@ static struct slot *slot(cl_kernel k, cl_uint index)
 }
 
 unsigned a_slot(cl_kernel k, cl_uint index) { return slot(k, index)->kind; }
+cl_mem a_slot_buffer(cl_kernel k, cl_uint index)
+{
+    CHECK(k && k->refs, "live kernel for slot inspection");
+    struct slot *s = slot(k, index);
+    return s->kind == BUFFER ? s->data.mem : NULL;
+}
 
 static void rendezvous(cl_kernel k, const void *data)
 {
@@ -218,7 +227,11 @@ cl_int CL_API_CALL __wrap_clRetainMemObject(cl_mem m)
 cl_int CL_API_CALL __wrap_clReleaseMemObject(cl_mem m)
 {
     CHECK(m && m->refs, "duplicate buffer release");
-    if (m->fail_release) { --m->fail_release; return CL_OUT_OF_HOST_MEMORY; }
+    ++m->releases;
+    if (m->fail_release) {
+        if (m->fail_release != UINT_MAX) --m->fail_release;
+        return CL_OUT_OF_HOST_MEMORY;
+    }
     if (!--m->refs) --m->context->buffers;
     return CL_SUCCESS;
 }

@@ -110,6 +110,10 @@ MOCK = (
      "unexpected assignment or kernel identity"),
     ("assign despite pending cleanup", [edit(BODY, ("elsif Has_Pending_Cleanup (Owner) then", "elsif False then"))],
      "unexpected assignment or kernel identity"),
+    ("abandon independent pending cleanup after failed kernel finalization",
+     [edit(BODY, ("      if Has_Pending_Cleanup (Owner) then",
+                  "      if not Is_Open (Owner) and then Has_Pending_Cleanup (Owner) then"))],
+     "finalization CANDIDATE: exactly one pending release attempt and no active releases"),
 )
 
 

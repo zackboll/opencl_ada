@@ -19,17 +19,21 @@ procedure Argument_Mock is
    package P renames OpenCL.Programs;
    package R renames OpenCL.Results;
    subtype Unsigned is Interfaces.C.unsigned;
-   use type CL.Char, CL.Short, CL.Int, CL.UInt, CL.Long, CL.Float, D.Count, D.Byte_Count, K.Binding_Kind,
+   use type CL.Char, CL.Short, CL.Int, CL.UInt, CL.Long, CL.Float, CL.Mem, D.Count, D.Byte_Count, K.Binding_Kind,
             K.Scalar_Representation,
             R.Outcome_Kind, Unsigned;
 
    function Device return CL.Device_ID with Import, Convention => C, External_Name => "a_device";
    function Refs (M : CL.Mem) return Unsigned with Import, Convention => C, External_Name => "a_refs";
+   function Mem_Releases (M : CL.Mem) return Unsigned with Import, Convention => C, External_Name => "a_mem_releases";
    function Calls (ID : CL.Kernel) return Unsigned with Import, Convention => C, External_Name => "a_calls";
    function Releases (ID : CL.Kernel) return Unsigned with Import, Convention => C, External_Name => "a_releases";
+   function Kernel_Refs (ID : CL.Kernel) return Unsigned with Import, Convention => C, External_Name => "a_kernel_refs";
    function Overlaps return Unsigned with Import, Convention => C, External_Name => "a_overlaps";
    function Slot (ID : CL.Kernel; Index : CL.UInt) return Unsigned
      with Import, Convention => C, External_Name => "a_slot";
+   function Slot_Buffer (ID : CL.Kernel; Index : CL.UInt) return CL.Mem
+     with Import, Convention => C, External_Name => "a_slot_buffer";
    procedure Count (ID : CL.Kernel; N : CL.UInt) with Import, Convention => C, External_Name => "a_count";
    procedure Fail_Kernel (ID : CL.Kernel) with Import, Convention => C, External_Name => "a_fail_kernel";
    procedure Fail_Release (M : CL.Mem; Attempts : Unsigned) with Import, Convention => C,
@@ -351,6 +355,81 @@ procedure Argument_Mock is
       Fail_Release (B_ID, 1);
    end Lifetime;
 
+   type Pending_Case is (Candidate, Superseded, Persistent_Candidate);
+
+   procedure Finalize_With_Pending (Context : C.Context; Program : P.Program; Scenario : Pending_Case) is
+      Label : constant String := "finalization " & Scenario'Image & ": ";
+      Old, New_Buffer : B.Buffer;
+      ID : CL.Kernel;
+      Old_ID, New_ID, Pending_ID, Slot_Zero : CL.Mem;
+      Old_Before, New_Before : Unsigned;
+      Replaced : constant Boolean := Scenario = Superseded;
+      Persistent : constant Boolean := Scenario = Persistent_Candidate;
+      Reply : K.Assignment_Result;
+      Outcome : R.Outcome;
+   begin
+      Make (Old, Context);
+      Make (New_Buffer, Context);
+      Old_ID := B.Borrow (Old);
+      New_ID := B.Borrow (New_Buffer);
+      Pending_ID := (if Replaced then Old_ID else New_ID);
+      Slot_Zero := (if Replaced then New_ID else Old_ID);
+      declare
+         Owner : K.Kernel;
+      begin
+         Open_Kernel (Owner, Program);
+         ID := K.Borrow (Owner);
+         Count (ID, 2);
+         Set_Buffer (Owner, 0, Old, Reply);
+         Assigned (Reply, Label & "initial slot");
+         Set_Buffer (Owner, 1, Old, Reply);
+         Assigned (Reply, Label & "shared slot");
+         --  If replaced, the debt and the live slot 1 have the same native
+         --  identity, but own separate references.
+         Fail_Release (Pending_ID, 1);
+         declare
+            Code : constant CL.Int := (if Replaced then CL.Success else CL.Invalid_Arg_Value);
+         begin
+            Set_Buffer (Owner, 0, New_Buffer, Reply, Code => Code);
+            Check (Native (Reply.Assignment, Code) and then Native (Reply.Cleanup, CL.Out_Of_Host_Memory) and then
+                   K.Has_Pending_Cleanup (Owner) and then K.Arguments_Ready (Owner).Value,
+                   Label & "independent pending reference");
+         end;
+         B.Close (Old, Outcome);
+         OK (Outcome, Label & "close original buffer");
+         B.Close (New_Buffer, Outcome);
+         OK (Outcome, Label & "close candidate buffer owner");
+         Check (Refs (Old_ID) = 2 and then Refs (New_ID) = 1 and then Releases (ID) = 0,
+                Label & "only kernel-owned references remain");
+         Old_Before := Mem_Releases (Old_ID);
+         New_Before := Mem_Releases (New_ID);
+         if Persistent then
+            Fail_Release (Pending_ID, Unsigned'Last);
+         end if;
+         Fail_Kernel (ID);
+      end;
+      --  Observe the native objects before any artificial fixture recovery.
+      Check (Releases (ID) = 1 and then Kernel_Refs (ID) = 1, Label & "one failed kernel release");
+      Check (Mem_Releases (Old_ID) = Old_Before + (if Replaced then 1 else 0) and then
+             Mem_Releases (New_ID) = New_Before + (if Replaced then 0 else 1),
+             Label & "exactly one pending release attempt and no active releases");
+      Check (Slot_Buffer (ID, 0) = Slot_Zero and then Slot_Buffer (ID, 1) = Old_ID and then
+             Refs (Old_ID) = (if Replaced then 1 else 2) and then
+             Refs (New_ID) = (if Replaced or else Persistent then 1 else 0),
+             Label & "active references intact and pending reference released unless refused");
+
+      --  Only the fixture takes over the deliberately unreleased references.
+      Check (CL.Release_Kernel (ID) = CL.Success and then Releases (ID) = 2 and then Kernel_Refs (ID) = 0,
+             Label & "recover native kernel before its active references");
+      Check (CL.Release_Mem_Object (Slot_Zero) = CL.Success, Label & "recover slot 0 reference");
+      Check (CL.Release_Mem_Object (Old_ID) = CL.Success, Label & "recover slot 1 reference");
+      if Persistent then
+         Fail_Release (Pending_ID, 0);
+         Check (CL.Release_Mem_Object (Pending_ID) = CL.Success, Label & "recover refused pending reference");
+      end if;
+      Check (Refs (Old_ID) = 0 and then Refs (New_ID) = 0, Label & "native buffers recovered");
+   end Finalize_With_Pending;
+
    procedure Reservation (Context : C.Context; Program : P.Program) is
       Owner : K.Kernel;
       Value : B.Buffer;
@@ -446,6 +525,9 @@ begin
    Lifetime (Context, Foreign_Context, Program);
    Reservation (Context, Program);
    Concurrent (Context, Program);
+   for Scenario in Pending_Case loop
+      Finalize_With_Pending (Context, Program, Scenario);
+   end loop;
    P.Close (Program, Result);
    OK (Result, "program closure");
    C.Close (Context, Result);

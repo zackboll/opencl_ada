@@ -145,8 +145,9 @@ package body OpenCL.Kernels is
          when others => null;
       end;
       --  Preserve the original one-attempt kernel finalization contract.
-      --  A second pass is only for buffer debt after the kernel is closed.
-      if not Is_Open (Owner) and then Has_Pending_Cleanup (Owner) then
+      --  If release failed, Retry_Cleanup attempts only the independent
+      --  pending reference. It never releases live argument bindings.
+      if Has_Pending_Cleanup (Owner) then
          begin
             Retry_Cleanup (Owner, Ignored);
          exception

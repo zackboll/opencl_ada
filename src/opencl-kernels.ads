@@ -17,9 +17,11 @@ package OpenCL.Kernels is
    --  native kernel keeps its program, and transitively its context, alive
    --  independently of the Ada owners. Closing an owner need not destroy
    --  the native object if another native reference remains. Finalization
-   --  attempts kernel release once and, after closure, tries each buffer
-   --  release at most twice. It contains exceptions; a refusing runtime
-   --  may leave native references outstanding.
+   --  attempts kernel release once. On failure it preserves potentially
+   --  active argument references but attempts the independent pending release
+   --  once, if present. After closure it tries each buffer release at most
+   --  twice. It contains exceptions; a refusing runtime may leave native
+   --  references outstanding.
 
    Default_Max_Name_Bytes : constant Discovery.Native_Size := 4_096;
    --  Maximum temporary native name storage, including the terminating NUL.
