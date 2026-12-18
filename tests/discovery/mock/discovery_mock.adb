@@ -16,7 +16,8 @@ procedure Discovery_Mock is
    package CL renames OpenCL.Raw;
    package C renames Interfaces.C;
    use type R.Outcome_Kind, R.Runtime_Status, CL.Int, CL.ULong, H.Native_Size;
-   use type CL.Device_Type, H.Count, H.Byte_Count, H.Platform, D.Device_Type, D.Work_Item_List;
+   use type CL.Device_Type, H.Count, H.Byte_Count, H.Platform, H.Device, D.Device_Type, D.Work_Item_List;
+   use type P.Platform_List, D.Device_List;
 
    Platforms : constant C.int := 0;
    Devices : constant C.int := 1;
@@ -32,21 +33,44 @@ procedure Discovery_Mock is
    U64 : constant H.Native_Size := CL.ULong'Object_Size / System.Storage_Unit;
    Word : constant H.Native_Size := H.Native_Size'Object_Size / System.Storage_Unit;
    Name_Selector : constant CL.ULong := CL.ULong (CL.Platform_Name);
+   Device_Name_Selector : constant CL.ULong := CL.ULong (CL.Device_Name);
+   Units_Selector : constant CL.ULong := CL.ULong (CL.Device_Max_Compute_Units);
+   Dimensions_Selector : constant CL.ULong := CL.ULong (CL.Device_Max_Work_Item_Dimensions);
    Sizes_Selector : constant CL.ULong := CL.ULong (CL.Device_Max_Work_Item_Sizes);
    All_Mask : constant CL.ULong := CL.ULong (CL.Device_Type_All);
    Pair_Mask : constant CL.ULong := CL.ULong (CL.Device_Type_CPU or CL.Device_Type_GPU);
 
    procedure Push (Op : C.int; Selector : CL.ULong; Capacity : H.Native_Size;
-                   Code : CL.Int; Reported, Value : CL.ULong; Flag : C.int)
+                   Code : CL.Int; Reported, Value : CL.ULong; Flag, Identity : C.int;
+                   Round : C.unsigned)
      with Import, Convention => C, External_Name => "discovery_mock_push";
    procedure Finish with Import, Convention => C, External_Name => "discovery_mock_finish";
    procedure Begin_Overlap with Import, Convention => C, External_Name => "discovery_mock_begin_overlap";
    procedure End_Overlap with Import, Convention => C, External_Name => "discovery_mock_end_overlap";
 
-   procedure Step (Op : C.int; Selector : CL.ULong := 0; Capacity : H.Native_Size := 0;
-                   Reported, Value : CL.ULong := 0; Code : CL.Int := CL.Success; Flag : C.int := 0) is
+   subtype Identity_Index is C.int range 0 .. 3;
+   type Identity_List is array (Positive range <>) of Identity_Index;
+
+   function Packed (Order : Identity_List) return CL.ULong is
+      Value : CL.ULong := 0;
    begin
-      Push (Op, Selector, Capacity, Code, Reported, Value, Flag);
+      for Index in reverse Order'Range loop
+         Value := 4 * Value + CL.ULong (Order (Index));
+      end loop;
+      return Value;
+   end Packed;
+
+   Default_Order : constant CL.ULong := Packed ([0, 1, 2, 3]);
+   use type C.int;
+
+   procedure Step (Op : C.int; Selector : CL.ULong := 0; Capacity : H.Native_Size := 0;
+                   Reported, Value : CL.ULong := 0; Code : CL.Int := CL.Success; Flag : C.int := 0;
+                   Identity : Identity_Index := 0; Order : CL.ULong := Default_Order;
+                   Round : C.unsigned := 0) is
+   begin
+      Push (Op, Selector, Capacity, Code, Reported,
+            (if Op in Platforms | Devices then Order else Value), Flag,
+            (if Op = Platforms then -1 else Identity), Round);
    end Step;
 
    Passed : Natural := 0;
@@ -482,6 +506,186 @@ procedure Discovery_Mock is
       end;
       End_Overlap;
    end Concurrent_Cases;
+
+   procedure Concurrent_Fills (First_Platform, Second_Platform : H.Platform;
+                               First_Device, Second_Device : H.Device) is
+      type Case_Kind is (Platform_Text, Device_Text, Scalar, Work_Items, Runtime_Status, Limits, Retries);
+      type Outcomes is array (Case_Kind) of Boolean;
+
+      task type Caller (First : Boolean) is
+         entry Result (Checks : out Outcomes);
+      end Caller;
+
+      task body Caller is
+         Platform : constant H.Platform := (if First then First_Platform else Second_Platform);
+         Device : constant H.Device := (if First then First_Device else Second_Device);
+         Platform_ID : constant Identity_Index := (if First then 2 else 0);
+         Device_ID : constant Identity_Index := (if First then 3 else 2);
+         Platform_Name : constant String := (if First then "platform two" else "platform zero");
+         Device_Name : constant String := (if First then "device three" else "device two");
+         Platform_Value : constant CL.ULong := (if First then 5 else 6);
+         Device_Value : constant CL.ULong := (if First then 7 else 8);
+         Platform_Bytes : constant H.Native_Size := Platform_Name'Length + 1;
+         Device_Bytes : constant H.Native_Size := Device_Name'Length + 1;
+         Units : constant CL.ULong := (if First then 19 else 73);
+         Dimensions : constant H.Native_Size := (if First then 2 else 3);
+         Array_Bytes : constant H.Native_Size := Dimensions * Word;
+         Base : constant H.Native_Size := (if First then 16 else 128);
+         Error : constant CL.Int := (if First then Error_Code else CL.Invalid_Device);
+         Budget : constant H.Limits := (Max_Information_Bytes => (if First then 16 else 24),
+                                        Max_Attempts => (if First then 1 else 2), others => <>);
+         OK : Outcomes := [others => False];
+      begin
+         Step (Platform_Info, Name_Selector, Reported => CL.ULong (Platform_Bytes), Identity => Platform_ID);
+         Step (Platform_Info, Name_Selector, Platform_Bytes, CL.ULong (Platform_Bytes), Platform_Value,
+               Identity => Platform_ID, Round => 1);
+         Step (Device_Info, Device_Name_Selector, Reported => CL.ULong (Device_Bytes), Identity => Device_ID);
+         Step (Device_Info, Device_Name_Selector, Device_Bytes, CL.ULong (Device_Bytes), Device_Value,
+               Identity => Device_ID, Round => 2);
+         Step (Device_Info, Units_Selector, U32, CL.ULong (U32), Units, Identity => Device_ID, Round => 3);
+         Step (Device_Info, Dimensions_Selector, U32, CL.ULong (U32), CL.ULong (Dimensions), Identity => Device_ID);
+         Step (Device_Info, Sizes_Selector, Reported => CL.ULong (Array_Bytes), Identity => Device_ID);
+         Step (Device_Info, Sizes_Selector, Array_Bytes, CL.ULong (Array_Bytes), CL.ULong (Base),
+               Identity => Device_ID, Round => 4);
+         Step (Device_Info, Units_Selector, U32, Code => Error, Identity => Device_ID, Round => 5);
+         --  The same 17-byte requirement exceeds only the first caller's cap.
+         Step (Platform_Info, Name_Selector, Reported => 17, Flag => Overlap, Identity => Platform_ID);
+         if not First then
+            Step (Platform_Info, Name_Selector, 17, 17, 11, Identity => Platform_ID);
+         end if;
+         --  Both fills fail and confirm growth within their byte budget, but
+         --  only the second caller has a remaining attempt.
+         Step (Device_Info, Device_Name_Selector, Reported => 1, Identity => Device_ID);
+         Step (Device_Info, Device_Name_Selector, 1, Code => CL.Invalid_Value, Identity => Device_ID, Round => 6);
+         Step (Device_Info, Device_Name_Selector, Reported => CL.ULong (Device_Bytes), Identity => Device_ID);
+         if not First then
+            Step (Device_Info, Device_Name_Selector, Device_Bytes, CL.ULong (Device_Bytes), Device_Value,
+                  Identity => Device_ID);
+         end if;
+
+         declare
+            Platform_Result : constant H.Strings.Result := P.Name (Platform, Budget);
+            Device_Result : constant H.Strings.Result := D.Name (Device, Budget);
+            Units_Result : constant D.Counts.Result := D.Compute_Units (Device, Budget);
+            Sizes_Result : constant D.Work_Items.Result := D.Max_Work_Item_Sizes (Device, Budget);
+            Runtime_Error : constant D.Counts.Result := D.Compute_Units (Device, Budget);
+            Limited_Result : constant H.Strings.Result := P.Name (Platform, Budget);
+            Retry_Result : constant H.Strings.Result := D.Name (Device, Budget);
+         begin
+            OK (Platform_Text) := Platform_Result.Kind = R.Success and then not Platform_Result.Status.Present
+              and then Platform_Result.Length = Platform_Name'Length and then Platform_Result.Value = Platform_Name;
+            OK (Device_Text) := Device_Result.Kind = R.Success and then not Device_Result.Status.Present
+              and then Device_Result.Length = Device_Name'Length and then Device_Result.Value = Device_Name;
+            OK (Scalar) := Units_Result.Kind = R.Success and then not Units_Result.Status.Present
+              and then Units_Result.Value = H.Count (Units);
+            OK (Work_Items) := Sizes_Result.Kind = R.Success and then not Sizes_Result.Status.Present
+              and then Sizes_Result.Length = Natural (Dimensions) and then Sizes_Result.Value =
+                [for Index in 1 .. Natural (Dimensions) => Base + H.Native_Size (Index) - 1];
+            OK (Runtime_Status) := Runtime_Error.Kind = R.Runtime_Failure
+              and then Status_Is (Runtime_Error.Status, Error);
+            OK (Limits) := not Limited_Result.Status.Present and then
+              (if First then Limited_Result.Kind = R.Resource_Limit and then Limited_Result.Length = 0
+               else Limited_Result.Kind = R.Success and then Limited_Result.Length = 16
+                 and then Limited_Result.Value = "0123456789abcdef");
+            OK (Retries) :=
+              (if First then Retry_Result.Kind = R.Retry_Exhausted and then Retry_Result.Length = 0
+                 and then Status_Is (Retry_Result.Status, CL.Invalid_Value)
+               else Retry_Result.Kind = R.Success and then not Retry_Result.Status.Present
+                 and then Retry_Result.Length = Device_Name'Length and then Retry_Result.Value = Device_Name);
+         end;
+         Finish;
+         accept Result (Checks : out Outcomes) do
+            Checks := OK;
+         end Result;
+      end Caller;
+   begin
+      Begin_Overlap;
+      declare
+         First : Caller (True);
+         Second : Caller (False);
+         A, B : Outcomes;
+      begin
+         First.Result (A);
+         Second.Result (B);
+         for Kind in Case_Kind loop
+            Pass (A (Kind) and then B (Kind), "multi-identity concurrent " & Kind'Image);
+         end loop;
+      end;
+      End_Overlap;
+   end Concurrent_Fills;
+
+   procedure Multi_Identity_Cases is
+      function Platform_Handles (Order : Identity_List) return P.Lists.Result is
+         Count : constant CL.ULong := Order'Length;
+      begin
+         Step (Platforms, Reported => Count);
+         Step (Platforms, Capacity => H.Native_Size (Count), Reported => Count, Order => Packed (Order));
+         return P.Enumerate;
+      end Platform_Handles;
+
+      function Device_Handles (Platform : H.Platform; Identity : Identity_Index;
+                               Order : Identity_List) return D.Lists.Result is
+         Count : constant CL.ULong := Order'Length;
+      begin
+         Step (Devices, All_Mask, Reported => Count, Identity => Identity);
+         Step (Devices, All_Mask, H.Native_Size (Count), Count, Identity => Identity, Order => Packed (Order));
+         return D.Enumerate (Platform);
+      end Device_Handles;
+
+      function Text_Matches (Result : H.Strings.Result; Expected : String) return Boolean is
+        (Result.Kind = R.Success and then Result.Length = Expected'Length and then Result.Value = Expected);
+
+      procedure Platform_Text (Item : H.Platform; ID : Identity_Index; Value : CL.ULong; Expected : String) is
+         Bytes : constant H.Native_Size := Expected'Length + 1;
+      begin
+         Step (Platform_Info, Name_Selector, Reported => CL.ULong (Bytes), Identity => ID);
+         Step (Platform_Info, Name_Selector, Bytes, CL.ULong (Bytes), Value, Identity => ID);
+         Pass (Text_Matches (P.Name (Item), Expected), "forwarded platform identity: " & Expected);
+      end Platform_Text;
+
+      procedure Device_Text (Item : H.Device; ID : Identity_Index; Value : CL.ULong; Expected : String) is
+         Bytes : constant H.Native_Size := Expected'Length + 1;
+      begin
+         Step (Device_Info, Device_Name_Selector, Reported => CL.ULong (Bytes), Identity => ID);
+         Step (Device_Info, Device_Name_Selector, Bytes, CL.ULong (Bytes), Value, Identity => ID);
+         Pass (Text_Matches (D.Name (Item), Expected), "forwarded device identity: " & Expected);
+      end Device_Text;
+
+      P0 : constant P.Lists.Result := Platform_Handles ([0]);
+      P2 : constant P.Lists.Result := Platform_Handles ([2]);
+      Both : constant P.Lists.Result := Platform_Handles ([2, 0]);
+   begin
+      Pass (P0.Kind = R.Success and then P2.Kind = R.Success and then P0.Value /= P2.Value
+            and then Both.Kind = R.Success and then Both.Value = [P2.Value (1), P0.Value (1)],
+            "platform enumeration preserves distinct identities in order");
+      Platform_Text (Both.Value (1), 2, 5, "platform two");
+      Platform_Text (Both.Value (2), 0, 6, "platform zero");
+      declare
+         D0 : constant D.Lists.Result := Device_Handles (Both.Value (2), 0, [0]);
+         D1 : constant D.Lists.Result := Device_Handles (Both.Value (1), 2, [1]);
+         D2 : constant D.Lists.Result := Device_Handles (Both.Value (2), 0, [2]);
+         D3 : constant D.Lists.Result := Device_Handles (Both.Value (1), 2, [3]);
+         On_Two : constant D.Lists.Result := Device_Handles (Both.Value (1), 2, [3, 1]);
+         On_Zero : constant D.Lists.Result := Device_Handles (Both.Value (2), 0, [2, 0]);
+      begin
+         Check (D0.Kind = R.Success and then D1.Kind = R.Success and then D2.Kind = R.Success
+                and then D3.Kind = R.Success, "singleton device references");
+         declare
+            Reference : constant D.Device_List := [D0.Value (1), D1.Value (1), D2.Value (1), D3.Value (1)];
+         begin
+            Pass ((for all I in Reference'Range =>
+                    (for all J in I + 1 .. Reference'Last => Reference (I) /= Reference (J)))
+                  and then On_Two.Kind = R.Success and then On_Two.Value = [Reference (4), Reference (2)]
+                  and then On_Zero.Kind = R.Success and then On_Zero.Value = [Reference (3), Reference (1)],
+                  "device enumeration preserves distinct platform-specific identities in order");
+         end;
+         Device_Text (On_Two.Value (1), 3, 7, "device three");
+         Device_Text (On_Two.Value (2), 1, 9, "device one");
+         Device_Text (On_Zero.Value (1), 2, 8, "device two");
+         Device_Text (On_Zero.Value (2), 0, 10, "device zero");
+         Concurrent_Fills (Both.Value (1), Both.Value (2), On_Two.Value (1), On_Zero.Value (1));
+      end;
+   end Multi_Identity_Cases;
 begin
    Platform_Cases;
    Start_Lists;
@@ -496,6 +700,7 @@ begin
       Scalar_Cases (Device.Value (1));
       Array_Cases (Device.Value (1));
    end;
+   Multi_Identity_Cases;
    Concurrent_Cases;
    Ada.Text_IO.Put_Line ("PASS:" & Passed'Image & " deterministic typed discovery scenarios");
 end Discovery_Mock;

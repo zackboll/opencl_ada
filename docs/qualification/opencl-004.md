@@ -58,19 +58,69 @@ and extra calls, including unexpected retries.
 | Strings and byte limits | 22 |
 | Scalars, native widths and Boolean | 12 |
 | Work-item arrays and dimension counts | 20 |
-| Independent concurrent Ada callers | 2 |
-| **Total** | **83** |
+| Original overlapping success/error callers | 2 |
+| Multi-identity enumeration and information forwarding (R1) | 8 |
+| Multi-identity concurrent information retrieval (R1) | 7 |
+| **Total (83 original + 15 R1)** | **98** |
 
 Resource checks include platform/device count caps, limits reached during
 growth, information-byte caps including fixed-size values, and native values
 too large for Ada allocation arithmetic even with raised limits. Tests check
 growth/shrinkage, zero results, null handles, unwritten slots, invalid
 terminators, inconsistent counts, unrelated runtime errors without retry, and
-exhaustion for enumeration, strings and arrays. The two callers rendezvous
-inside the actual fixture on both enumeration and information calls, with
-independent thread-local scripts. They obtain different counts and one receives
-a value while the other retains its own runtime error; a process timeout bounds
-the test in case a regression prevents a rendezvous.
+exhaustion for enumeration, strings and arrays. The original two callers still
+rendezvous at the enumeration and information probes, obtain different counts,
+and receive a value and runtime error respectively.
+
+### R1: identities and overlapping fills
+
+R1 addresses the P2 review finding on `ba49bb4820115118ea1803dab5dce5615deb855d`
+without changing production code. The fixture makes each step carry its expected
+incoming identity (or no identity for `clGetPlatformIDs`) and lets enumeration
+steps script the returned order independently. The test checks noncanonical
+platform order `[2, 0]` and device orders `[3, 1]` and `[2, 0]` against singleton
+references, checks that the identities are distinct, and queries all six names
+through the returned handles. Device enumeration checks the selected platform
+at both count and fill.
+
+Two Ada tasks use different platforms and devices, with separate thread-local
+scripts. Six paired rounds rendezvous inside nonzero-capacity information calls:
+platform names, device names, compute-unit scalars, native work-item arrays,
+distinct failing scalar statuses, and failed string fills followed by
+independent growth probes. In the four successful rounds, both calls enter with
+their value and byte-count outputs live. The fixture checks that all output
+ranges are disjoint before either writes, and waits after the writes before
+allowing either call to return. It checks the paired selector, round, and
+distinct identities; the Ada driver checks exact content, lengths, scalar and
+array values, and statuses. This forces overlapping call lifetimes, not an
+assumption that two machine instructions execute simultaneously.
+
+The callers use 16- and 24-byte limits: a synchronized 17-byte name probe
+allows a fill only for the second caller. Both later receive `CL_INVALID_VALUE`
+and confirm eligible string growth; the one-attempt caller exhausts its budget
+with that original status while the two-attempt caller succeeds. The existing
+30-second process timeout bounds a missed rendezvous. All 98 scenarios passed
+20 consecutive local runs.
+
+### R1: negative controls
+
+The [disposable mutation runner](../../tools/tests/qualify_discovery_mutations.py)
+builds one unmodified control and five independent mutants. Locally, the
+unmodified build passed, and all five mutants compiled and were rejected by
+their expected runtime diagnostics:
+
+| Mutation | Rejection |
+| --- | --- |
+| Substitute device 0 for device 1 | Device identity/order assertion |
+| Reverse enumeration order | Platform identity/order assertion |
+| Duplicate the first enumerated identity | Platform identity/order assertion |
+| Forward device 0 instead of the queried device | Wrong device information identity |
+| Model shared scalar output storage at the fixture boundary | Overlapping information output buffers, before any write |
+
+The runner does not accept build failures or timeouts as rejections. Both
+native CI jobs run these controls separately from the 16 existing ABI checks.
+The [delivery PR](https://github.com/zackboll/opencl_ada/pull/3) records the
+exact R1 commit, tree, base, and hosted job results.
 
 ## Native runtime and distribution
 
@@ -113,6 +163,7 @@ empty=$(mktemp -d)
 OCL_ICD_VENDORS="$empty" ./tests/bin/opencl_smoke --expect-no-platform
 rmdir "$empty"
 python3 tools/tests/qualify_abi_mutations.py
+python3 tools/tests/qualify_discovery_mutations.py
 git diff --exit-code 52d3643d6903d32ca60ff7873fae65059af822e2 HEAD -- \
   src/opencl-raw.ads generated upstream/khronos LICENSE
 git diff --check origin/main HEAD

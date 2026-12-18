@@ -92,6 +92,8 @@ jobs:
           OCL_ICD_VENDORS="$empty" ./tests/bin/opencl_smoke --expect-no-platform
       - name: Exercise independent ABI mutation checks
         run: python3 tools/tests/qualify_abi_mutations.py
+      - name: Exercise discovery identity and concurrent fill negative controls
+        run: python3 tools/tests/qualify_discovery_mutations.py
       - name: Verify byte identity of the OPENCL-004 raw baseline
         run: |
           baseline=52d3643d6903d32ca60ff7873fae65059af822e2

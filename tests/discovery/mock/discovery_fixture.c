@@ -11,11 +11,12 @@
 
 enum { PLATFORMS, DEVICES, PLATFORM_INFO, DEVICE_INFO };
 enum { WRITE, OMIT_LAST, NULL_LAST, OVERLAP, OMIT_FIRST, OMIT_COUNT };
+enum { NO_IDENTITY = -1, IDENTITIES = 4 };
 
 struct _cl_platform_id { unsigned index; };
 struct _cl_device_id { unsigned index; };
-static struct _cl_platform_id platforms[4];
-static struct _cl_device_id devices[4];
+static struct _cl_platform_id platforms[IDENTITIES];
+static struct _cl_device_id devices[IDENTITIES];
 
 struct step {
     int op;
@@ -25,11 +26,19 @@ struct step {
     cl_ulong reported;
     cl_ulong value;
     int flag;
+    int identity;
+    unsigned round;
 };
 
-static _Thread_local struct step steps[24];
+static _Thread_local struct step steps[40];
 static _Thread_local unsigned length, current;
 static pthread_barrier_t overlap;
+static pthread_mutex_t fill_lock = PTHREAD_MUTEX_INITIALIZER;
+static unsigned arrived;
+static struct fill {
+    struct step step;
+    uintptr_t data, size;
+} fills[2];
 
 static void require(int condition, const char *message)
 {
@@ -45,10 +54,14 @@ static int aligned(const void *address, size_t alignment)
 }
 
 void discovery_mock_push(int op, cl_ulong selector, size_t capacity, cl_int status,
-                         cl_ulong reported, cl_ulong value, int flag)
+                         cl_ulong reported, cl_ulong value, int flag, int identity, unsigned round)
 {
     require(length < sizeof steps / sizeof steps[0], "script overflow");
-    steps[length++] = (struct step){op, selector, capacity, status, reported, value, flag};
+    require(op == PLATFORMS ? identity == NO_IDENTITY : identity >= 0 && identity < IDENTITIES,
+            "invalid scripted identity");
+    require(!round || ((op == PLATFORM_INFO || op == DEVICE_INFO) && capacity && flag == WRITE),
+            "fill round requires a value call");
+    steps[length++] = (struct step){op, selector, capacity, status, reported, value, flag, identity, round};
 }
 
 void discovery_mock_finish(void)
@@ -64,28 +77,85 @@ void discovery_mock_begin_overlap(void)
 
 void discovery_mock_end_overlap(void)
 {
+    require(arrived == 0, "incomplete fill round");
     require(pthread_barrier_destroy(&overlap) == 0, "barrier destroy");
 }
 
-static struct step next(int op, cl_ulong selector, size_t capacity, void *value, void *size)
+static int meet(void)
+{
+    int status = pthread_barrier_wait(&overlap);
+    require(status == 0 || status == PTHREAD_BARRIER_SERIAL_THREAD, "barrier wait");
+    return status == PTHREAD_BARRIER_SERIAL_THREAD;
+}
+
+static struct step next(int op, const void *handle, cl_ulong selector, size_t capacity,
+                        void *value, void *size)
 {
     require(current < length, "unexpected extra call");
     struct step step = steps[current++];
     require(step.op == op && step.selector == selector, "wrong operation, selector or filter");
+    switch (op) {
+    case DEVICES: require(handle == &platforms[step.identity], "wrong device enumeration platform"); break;
+    case PLATFORM_INFO: require(handle == &platforms[step.identity], "wrong platform info identity"); break;
+    case DEVICE_INFO: require(handle == &devices[step.identity], "wrong device info identity"); break;
+    }
     require(step.capacity == capacity, "wrong input capacity");
     require((capacity == 0) == (value == NULL), "wrong data pointer for capacity");
     require(size != NULL, "missing returned-count pointer");
-    if (step.flag == OVERLAP) {
-        int status = pthread_barrier_wait(&overlap);
-        require(status == 0 || status == PTHREAD_BARRIER_SERIAL_THREAD, "barrier wait");
-    }
+    if (step.flag == OVERLAP)
+        meet();
     return step;
+}
+
+static int disjoint(uintptr_t a, size_t a_bytes, uintptr_t b, size_t b_bytes)
+{
+    return a < b ? b - a >= a_bytes : a - b >= b_bytes;
+}
+
+static void begin_fill(struct step step, void *out, size_t *written)
+{
+    if (!step.round)
+        return;
+    require(pthread_mutex_lock(&fill_lock) == 0, "fill lock");
+    require(arrived < 2, "too many fills in round");
+    fills[arrived++] = (struct fill){step, (uintptr_t)out, (uintptr_t)written};
+    require(pthread_mutex_unlock(&fill_lock) == 0, "fill unlock");
+    meet();
+    /* Both calls are in flight. Validate all output ranges before either
+       writer can touch a bad (shared) range, including its own size output. */
+    const struct fill a = fills[0], b = fills[1];
+    require(a.step.round == b.step.round && a.step.op == b.step.op &&
+            a.step.selector == b.step.selector && a.step.identity != b.step.identity,
+            "wrong pair of information fills");
+    require(disjoint(a.data, a.step.capacity, b.data, b.step.capacity) &&
+            disjoint(a.size, sizeof(size_t), b.size, sizeof(size_t)) &&
+            disjoint(a.data, a.step.capacity, a.size, sizeof(size_t)) &&
+            disjoint(a.data, a.step.capacity, b.size, sizeof(size_t)) &&
+            disjoint(b.data, b.step.capacity, a.size, sizeof(size_t)) &&
+            disjoint(b.data, b.step.capacity, b.size, sizeof(size_t)),
+            "overlapping information output buffers");
+}
+
+static void end_fill(struct step step)
+{
+    if (!step.round)
+        return;
+    /* Both writes complete before either call returns to its Ada caller.
+       Publish the reset before the next round may register. */
+    if (meet())
+        arrived = 0;
+    meet();
+}
+
+static unsigned list_identity(struct step step, size_t slot)
+{
+    return (step.value >> (2 * slot)) & 3;
 }
 
 static size_t slots(struct step step)
 {
     size_t count = step.reported < step.capacity ? step.reported : step.capacity;
-    require(count <= 4, "fixture list too large");
+    require(count <= IDENTITIES, "fixture list too large");
     if (count && step.flag == OMIT_LAST)
         --count;
     return count;
@@ -94,7 +164,7 @@ static size_t slots(struct step step)
 CL_API_ENTRY cl_int CL_API_CALL __wrap_clGetPlatformIDs(
     cl_uint capacity, cl_platform_id *out, cl_uint *total)
 {
-    struct step step = next(PLATFORMS, 0, capacity, out, total);
+    struct step step = next(PLATFORMS, NULL, 0, capacity, out, total);
     require(aligned(total, _Alignof(cl_uint)), "misaligned platform count");
     if (step.status == CL_SUCCESS) {
         if (step.flag != OMIT_COUNT)
@@ -102,7 +172,8 @@ CL_API_ENTRY cl_int CL_API_CALL __wrap_clGetPlatformIDs(
         size_t count = slots(step);
         require(aligned(out, _Alignof(cl_platform_id)), "misaligned platform storage");
         for (size_t i = 0; i < count; ++i)
-            out[i] = (i + 1 == count && step.flag == NULL_LAST) ? NULL : &platforms[i];
+            out[i] = (i + 1 == count && step.flag == NULL_LAST) ? NULL
+                : &platforms[list_identity(step, i)];
     }
     return step.status;
 }
@@ -110,8 +181,7 @@ CL_API_ENTRY cl_int CL_API_CALL __wrap_clGetPlatformIDs(
 CL_API_ENTRY cl_int CL_API_CALL __wrap_clGetDeviceIDs(
     cl_platform_id platform, cl_device_type filter, cl_uint capacity, cl_device_id *out, cl_uint *total)
 {
-    struct step step = next(DEVICES, filter, capacity, out, total);
-    require(platform == &platforms[0], "wrong platform identity");
+    struct step step = next(DEVICES, platform, filter, capacity, out, total);
     require(aligned(total, _Alignof(cl_uint)), "misaligned device count");
     if (step.status == CL_SUCCESS) {
         if (step.flag != OMIT_COUNT)
@@ -119,14 +189,19 @@ CL_API_ENTRY cl_int CL_API_CALL __wrap_clGetDeviceIDs(
         size_t count = slots(step);
         require(aligned(out, _Alignof(cl_device_id)), "misaligned device storage");
         for (size_t i = 0; i < count; ++i)
-            out[i] = (i + 1 == count && step.flag == NULL_LAST) ? NULL : &devices[i];
+            out[i] = (i + 1 == count && step.flag == NULL_LAST) ? NULL
+                : &devices[list_identity(step, i)];
     }
     return step.status;
 }
 
 static void write_string(struct step step, void *out)
 {
-    static const char data[][5] = { "Ada", "", "Bad!", "A\0a", "CL" };
+    static const char data[][17] = {
+        "Ada", "", "Bad!", "A\0a", "CL",
+        "platform two", "platform zero", "device three", "device two", "device one", "device zero",
+        "0123456789abcdef"
+    };
     require(step.value < sizeof data / sizeof data[0], "bad string fixture value");
     size_t bytes = step.reported < step.capacity ? step.reported : step.capacity;
     require(bytes <= sizeof data[0], "bad fixture string size");
@@ -139,14 +214,15 @@ static void write_string(struct step step, void *out)
 CL_API_ENTRY cl_int CL_API_CALL __wrap_clGetPlatformInfo(
     cl_platform_id platform, cl_platform_info selector, size_t capacity, void *out, size_t *written)
 {
-    struct step step = next(PLATFORM_INFO, selector, capacity, out, written);
-    require(platform == &platforms[0], "wrong platform info identity");
+    struct step step = next(PLATFORM_INFO, platform, selector, capacity, out, written);
     require(aligned(written, _Alignof(size_t)), "misaligned size pointer");
+    begin_fill(step, out, written);
     if (step.status == CL_SUCCESS) {
         *written = (size_t)step.reported;
         if (out)
             write_string(step, out);
     }
+    end_fill(step);
     return step.status;
 }
 
@@ -156,17 +232,25 @@ CL_API_ENTRY cl_int CL_API_CALL __wrap_clGetPlatformInfo(
     memcpy(out, &value, sizeof value); \
 } while (0)
 
+static void write_device_value(struct step step, cl_device_info selector, size_t capacity, void *out);
+
 CL_API_ENTRY cl_int CL_API_CALL __wrap_clGetDeviceInfo(
     cl_device_id device, cl_device_info selector, size_t capacity, void *out, size_t *written)
 {
-    struct step step = next(DEVICE_INFO, selector, capacity, out, written);
-    require(device == &devices[0], "wrong device info identity");
+    struct step step = next(DEVICE_INFO, device, selector, capacity, out, written);
     require(aligned(written, _Alignof(size_t)), "misaligned size pointer");
-    if (step.status != CL_SUCCESS)
-        return step.status;
-    *written = (size_t)step.reported;
-    if (!out)
-        return CL_SUCCESS;
+    begin_fill(step, out, written);
+    if (step.status == CL_SUCCESS) {
+        *written = (size_t)step.reported;
+        if (out)
+            write_device_value(step, selector, capacity, out);
+    }
+    end_fill(step);
+    return step.status;
+}
+
+static void write_device_value(struct step step, cl_device_info selector, size_t capacity, void *out)
+{
     switch (selector) {
     case CL_DEVICE_TYPE: SCALAR(cl_device_type); break;
     case CL_DEVICE_VENDOR_ID:
@@ -190,5 +274,4 @@ CL_API_ENTRY cl_int CL_API_CALL __wrap_clGetDeviceInfo(
     }
     default: write_string(step, out); break;
     }
-    return CL_SUCCESS;
 }
