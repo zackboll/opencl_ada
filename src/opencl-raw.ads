@@ -39,10 +39,24 @@ package OpenCL.Raw is
    --  One native signed element of a context property list.
    type Context_Info is new Interfaces.Unsigned_32;
    --  Selector for the type and layout of context information.
+
+   type Command_Queue is private;
+   --  Opaque queue identity. Copying this value does not retain it.
+
+   type Command_Queue_Info is new Interfaces.Unsigned_32;
+   --  Selector for the type and layout of queue information.
+   type Command_Queue_Properties is new Interfaces.Unsigned_64;
+   --  Full-width queue property bitfield, not a list element.
+   type Property_Word is new Interfaces.Unsigned_64;
+   --  Unsigned cl_ulong-based property word in the pinned headers.
+   type Queue_Properties is new Interfaces.Unsigned_64;
+   --  Unsigned element of a command queue property list.
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
    --  No native context identity.
+   Null_Command_Queue : constant Command_Queue;
+   --  No native queue identity.
 
    Success : constant Int := 0;
    Device_Not_Found : constant Int := -1;
@@ -99,6 +113,24 @@ package OpenCL.Raw is
    --  Khronos CL_OUT_OF_RESOURCES.
    Out_Of_Host_Memory : constant Int := -6;
    --  Khronos CL_OUT_OF_HOST_MEMORY.
+   Queue_Context : constant Command_Queue_Info := 16#1090#;
+   --  Khronos CL_QUEUE_CONTEXT.
+   Queue_Device : constant Command_Queue_Info := 16#1091#;
+   --  Khronos CL_QUEUE_DEVICE.
+   Queue_Reference_Count : constant Command_Queue_Info := 16#1092#;
+   --  Khronos CL_QUEUE_REFERENCE_COUNT.
+   Queue_Properties_Info : constant Command_Queue_Info := 16#1093#;
+   --  Khronos CL_QUEUE_PROPERTIES.
+   Queue_Out_Of_Order_Exec_Mode_Enable : constant Command_Queue_Properties := 16#1#;
+   --  Khronos CL_QUEUE_OUT_OF_ORDER_EXEC_MODE_ENABLE.
+   Queue_Profiling_Enable : constant Command_Queue_Properties := 16#2#;
+   --  Khronos CL_QUEUE_PROFILING_ENABLE.
+   Invalid_Command_Queue : constant Int := -36;
+   --  Khronos CL_INVALID_COMMAND_QUEUE.
+   Invalid_Queue_Properties : constant Int := -35;
+   --  Khronos CL_INVALID_QUEUE_PROPERTIES.
+   Queue_Properties_Key : constant Queue_Properties := 16#1093#;
+   --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
    type Context_Notify is access procedure
      (Errinfo      : access constant Interfaces.C.char;
@@ -200,11 +232,86 @@ package OpenCL.Raw is
       Param_Value_Size_Ret : access Size_T) return Int
      with Import, Convention => C, External_Name => "clGetContextInfo";
 
+   function Create_Command_Queue
+     (On_Context  : Context;
+      Device      : Device_ID;
+      Flags       : Command_Queue_Properties;
+      Errcode_Ret : access Int) return Command_Queue
+     with Import, Convention => C, External_Name => "clCreateCommandQueue";
+   --  Create a host queue (core 1.0, deprecated in 2.0).
+   --  @param On_Context The native parent context.
+   --  @param Device The selected device in that context.
+   --  @param Flags The native host queue property bitfield.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return An owned queue reference on success; null on failure.
+
+   function Create_Command_Queue_With_Properties
+     (On_Context    : Context;
+      Device        : Device_ID;
+      Property_List : access constant Queue_Properties;
+      Errcode_Ret   : access Int) return Command_Queue
+     with Import, Convention => C, External_Name => "clCreateCommandQueueWithProperties";
+   --  Create a queue with a property list (core 2.0).
+   --  @param On_Context The native parent context.
+   --  @param Device The selected device in that context.
+   --  @param Property_List Null or a pointer to the first of the terminated queue words.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return An owned queue reference on success; null on failure.
+
+   function Retain_Command_Queue
+     (Item : Command_Queue) return Int
+     with Import, Convention => C, External_Name => "clRetainCommandQueue";
+   --  Acquire one additional native reference on success.
+   --  @param Item A live native queue.
+   --  @return The native OpenCL status.
+
+   function Release_Command_Queue
+     (Item : Command_Queue) return Int
+     with Import, Convention => C, External_Name => "clReleaseCommandQueue";
+   --  Release one reference and implicitly flush; not a Finish.
+   --  @param Item A live native queue.
+   --  @return The native OpenCL status.
+
+   function Get_Command_Queue_Info
+     (Item                 : Command_Queue;
+      Param_Name           : Command_Queue_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetCommandQueueInfo";
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+   --  @param Item A live native queue.
+   --  @param Param_Name Selector determining the native value layout.
+   --  @param Param_Value_Size Capacity in bytes (zero for a size query).
+   --  @param Param_Value Writable aligned storage or System.Null_Address.
+   --  @param Param_Value_Size_Ret Optional writable byte count.
+   --  @return The native OpenCL status.
+
+   function Flush
+     (Item : Command_Queue) return Int
+     with Import, Convention => C, External_Name => "clFlush";
+   --  Issue previously queued commands; does not wait for completion.
+   --  @param Item A live native queue.
+   --  @return The native OpenCL status.
+
+   function Finish
+     (Item : Command_Queue) return Int
+     with Import, Convention => C, External_Name => "clFinish";
+   --  Wait for all previously queued commands to complete.
+   --  @param Item A live native queue.
+   --  @return The native OpenCL status.
+
 private
    type Platform_ID is new System.Address;
    type Device_ID is new System.Address;
    type Context is new System.Address;
+   type Command_Queue is new System.Address;
    Null_Platform : constant Platform_ID := Platform_ID (System.Null_Address);
    Null_Device : constant Device_ID := Device_ID (System.Null_Address);
    Null_Context : constant Context := Context (System.Null_Address);
+   Null_Command_Queue : constant Command_Queue := Command_Queue (System.Null_Address);
 end OpenCL.Raw;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Protect the exact OPENCL-004 declarations and original pinned inputs."""
+"""Protect exact previous Raw declarations and original pinned inputs."""
 
 from difflib import SequenceMatcher
 import json
@@ -8,21 +8,22 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-BASE = "35f4535ccaca9357a2f4dc6c1a4258c3443661d3"
+BASELINES = {"OPENCL-004": "35f4535ccaca9357a2f4dc6c1a4258c3443661d3",
+             "OPENCL-005": "458f59f56b1ffb4389d0432fc0cca05f2a61b22b"}
 
 
 def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True)
 
 
-def verify():
+def verify(label, base):
     raw = "src/opencl-raw.ads"
-    before = git("show", f"{BASE}:{raw}").splitlines()
+    before = git("show", f"{base}:{raw}").splitlines()
     after = (ROOT / raw).read_text().splitlines()
     deltas = SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
     for tag, i, j, _, _ in deltas:
         if tag not in {"insert", "equal"}:
-            raise ValueError(f"regressed OPENCL-004 Raw lines {i+1}..{j}: {before[i:j]}")
+            raise ValueError(f"regressed {label} Raw lines {i+1}..{j}: {before[i:j]}")
     # Match complete declarations too, to detect insertion *inside* an old
     # signature even when every old line remains verbatim.
     def declarations(lines):
@@ -43,20 +44,21 @@ def verify():
         return set(records)
 
     if missing := declarations(before) - declarations(after):
-        raise ValueError(f"changed OPENCL-004 Raw declarations: {missing}")
+        raise ValueError(f"changed {label} Raw declarations: {missing}")
     path = "generated/coverage.json"
-    old, new = json.loads(git("show", f"{BASE}:{path}")), json.loads((ROOT / path).read_text())
+    old, new = json.loads(git("show", f"{base}:{path}")), json.loads((ROOT / path).read_text())
     for kind, rows in old["symbols"].items():
         for name, row in rows.items():
             if row["status"] == "generated":
                 actual = new["symbols"][kind][name]
                 if actual != row:
-                    raise ValueError(f"changed OPENCL-004 selected {kind}: {name}")
+                    raise ValueError(f"changed {label} selected {kind}: {name}")
     if any(row not in new["synthesized"] for row in old["synthesized"]):
-        raise ValueError("changed OPENCL-004 synthesized declarations")
-    git("diff", "--exit-code", BASE, "--", "upstream/khronos", "LICENSE")
-    print("PASS: exact OPENCL-004 declarations, coverage identities, pins and license preserved")
+        raise ValueError(f"changed {label} synthesized declarations")
+    git("diff", "--exit-code", base, "--", "upstream/khronos", "LICENSE")
+    print(f"PASS: exact {label} declarations, coverage identities, pins and license preserved")
 
 
 if __name__ == "__main__":
-    verify()
+    for label, base in BASELINES.items():
+        verify(label, base)

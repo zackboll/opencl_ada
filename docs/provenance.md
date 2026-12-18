@@ -57,3 +57,9 @@ native type policy and the C ABI and lifecycle oracles were written independentl
 for this repository. No previous OpenCL Ada binding or fork was consulted or
 used. The same OpenCL Platform Layer source informs context creation, ownership,
 properties and callback behavior; no additional upstream files are vendored.
+OPENCL-006 also uses the same pinned [Runtime Layer source](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc)
+for command queue creation, property interpretation, queries and implicit
+flush on release. The Platform Layer `clReleaseContext` contract explicitly
+includes attached queues in context lifetime. Queue Ada code and its test
+fixtures are independent implementations; expected C types and calls in the
+oracle are written against the unchanged pinned headers, not the Ada output.

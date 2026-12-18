@@ -34,11 +34,43 @@ COMMENTS.update({
     "clRetainContext": ["Acquire one additional native reference on success."],
     "clReleaseContext": ["Release one native reference; other references may keep Item alive."],
 })
+QUEUE_DOCS = {
+    "clCreateCommandQueue": ["Create a host queue (core 1.0, deprecated in 2.0).",
+                             "@param On_Context The native parent context.",
+                             "@param Device The selected device in that context.",
+                             "@param Flags The native host queue property bitfield.",
+                             "@param Errcode_Ret Optional writable status storage.",
+                             "@return An owned queue reference on success; null on failure."],
+    "clCreateCommandQueueWithProperties": ["Create a queue with a property list (core 2.0).",
+                                           "@param On_Context The native parent context.",
+                                           "@param Device The selected device in that context.",
+                                           "@param Property_List Null or a pointer to the first of the terminated queue words.",
+                                           "@param Errcode_Ret Optional writable status storage.",
+                                           "@return An owned queue reference on success; null on failure."],
+    "clRetainCommandQueue": ["Acquire one additional native reference on success."],
+    "clReleaseCommandQueue": ["Release one reference and implicitly flush; not a Finish."],
+    "clFlush": ["Issue previously queued commands; does not wait for completion."],
+    "clFinish": ["Wait for all previously queued commands to complete."],
+    "clGetCommandQueueInfo": [*INFO_COMMENT,
+                              "@param Item A live native queue.",
+                              "@param Param_Name Selector determining the native value layout.",
+                              "@param Param_Value_Size Capacity in bytes (zero for a size query).",
+                              "@param Param_Value Writable aligned storage or System.Null_Address.",
+                              "@param Param_Value_Size_Ret Optional writable byte count.",
+                              "@return The native OpenCL status."],
+}
+for command in ("clRetainCommandQueue", "clReleaseCommandQueue", "clFlush", "clFinish"):
+    QUEUE_DOCS[command] += ["@param Item A live native queue.", "@return The native OpenCL status."]
 TYPE_COMMENTS = {
     "cl_context": "Opaque context identity. Copying this value does not retain it.",
     "intptr_t": "Native signed pointer-sized integer on the qualified GNAT/Linux ABI.",
     "cl_context_properties": "One native signed element of a context property list.",
     "cl_context_info": "Selector for the type and layout of context information.",
+    "cl_command_queue": "Opaque queue identity. Copying this value does not retain it.",
+    "cl_command_queue_info": "Selector for the type and layout of queue information.",
+    "cl_command_queue_properties": "Full-width queue property bitfield, not a list element.",
+    "cl_properties": "Unsigned cl_ulong-based property word in the pinned headers.",
+    "cl_queue_properties": "Unsigned element of a command queue property list.",
 }
 
 
@@ -60,6 +92,8 @@ def raw(registry, pins):
             raise RegistryError(f"{name}: select Ada mapping for {c_type}")
     if policy.NULL_HANDLES.keys() - policy.TYPES.keys():
         raise RegistryError("null handle selected without an Ada type mapping")
+    if policy.PROPERTY_KEYS.keys() - policy.CONSTANTS.keys():
+        raise RegistryError("property key selected without its registry constant")
 
     ns = Namespace()
     for fixed in ("OpenCL", "Raw", "Interfaces", "System"):
@@ -144,6 +178,8 @@ def raw(registry, pins):
         lines.append(f"   {null} : constant {ada};")
         if name == "cl_context":
             lines.append("   --  No native context identity.")
+        elif name == "cl_command_queue":
+            lines.append("   --  No native queue identity.")
         private.append(f"   {null} : constant {ada} := {ada} (System.Null_Address);")
 
     emitted = {"type": names, "enum": {}, "command": {}}
@@ -159,12 +195,22 @@ def raw(registry, pins):
             raise RegistryError(f"{name}: constant requires an integer type")
         value = literal(registry.constants[name], registry.constants, bits=scalar.bits, signed=scalar.signed)
         lines.append(f"   {ada} : constant {names[c_type]} := {value};")
-        if name.startswith("CL_CONTEXT_") or name in {
+        if name.startswith(("CL_CONTEXT_", "CL_QUEUE_")) or name in {
             "CL_INVALID_CONTEXT", "CL_INVALID_PROPERTY", "CL_INVALID_DEVICE_TYPE",
-            "CL_INVALID_OPERATION", "CL_OUT_OF_RESOURCES", "CL_OUT_OF_HOST_MEMORY"
+            "CL_INVALID_OPERATION", "CL_OUT_OF_RESOURCES", "CL_OUT_OF_HOST_MEMORY",
+            "CL_INVALID_COMMAND_QUEUE", "CL_INVALID_QUEUE_PROPERTIES",
         }:
             lines.append(f"   --  Khronos {name}.")
         emitted["enum"][name] = ada
+
+    for name, (spelling, c_type) in policy.PROPERTY_KEYS.items():
+        ada = ns.claim(f"property key {name}", override=spelling)
+        scalar, _ = representations[c_type]
+        if not isinstance(scalar, Scalar) or scalar.signed:
+            raise RegistryError(f"{name}: expected an unsigned fixed-width property key type")
+        value = literal(registry.constants[name], registry.constants, bits=scalar.bits, signed=False)
+        lines.append(f"   {ada} : constant {names[c_type]} := {value};")
+        lines.append(f"   --  Khronos {name} as a property-list key.")
 
     for ada, decl in callbacks.items():
         lines.append("")
@@ -182,6 +228,7 @@ def raw(registry, pins):
         lines.extend(f"   --  {line}" for line in COMMENTS.get(name, ()))
         lines.extend(commands.emit(registry, registry.commands[name], ada, names, policy.PARAM_NAMES,
                                    selected_callbacks))
+        lines.extend(f"   --  {line}" for line in QUEUE_DOCS.get(name, ()))
         emitted["command"][name] = ada
     lines += ["", "private", *private, "end OpenCL.Raw;", ""]
     return "\n".join(lines), emitted, required

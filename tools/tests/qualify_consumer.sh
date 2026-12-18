@@ -21,6 +21,11 @@ qualify_example() (
         printf '%s\n' "$output" | grep -Fq '  Device: '
         output=$("./bin/$2" --scope-exit)
         printf '%s\n' "$output" | grep -Fq 'Leaving scope with open owner (automatic cleanup)'
+    elif [ "$2" = opencl_managed_queue ]; then
+        for line in '  Device: ' '  Queue property mask:' '  Queue reference count (observation):' \
+                    '  Queue still valid after originating context closed' 'Queue explicitly closed'; do
+            printf '%s\n' "$output" | grep -Fq "$line"
+        done
     fi
     printf 'PASS: independent Ada-only Alire consumer %s\n' "$2"
 )
@@ -28,6 +33,7 @@ qualify_example() (
 qualify_example "$root/examples/discovery" opencl_discovery
 qualify_example "$root/examples/typed_discovery" opencl_typed_discovery
 qualify_example "$root/examples/contexts" opencl_managed_context
+qualify_example "$root/examples/queues" opencl_managed_queue
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -36,7 +42,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

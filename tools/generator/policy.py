@@ -8,20 +8,33 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clGetPlatformInfo": "Get_Platform_Info", "clGetDeviceInfo": "Get_Device_Info",
             "clCreateContext": "Create_Context", "clCreateContextFromType": "Create_Context_From_Type",
             "clRetainContext": "Retain_Context", "clReleaseContext": "Release_Context",
-            "clGetContextInfo": "Get_Context_Info"}
+            "clGetContextInfo": "Get_Context_Info",
+            "clCreateCommandQueue": "Create_Command_Queue",
+            "clCreateCommandQueueWithProperties": "Create_Command_Queue_With_Properties",
+            "clRetainCommandQueue": "Retain_Command_Queue", "clReleaseCommandQueue": "Release_Command_Queue",
+            "clGetCommandQueueInfo": "Get_Command_Queue_Info", "clFlush": "Flush", "clFinish": "Finish"}
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
          "cl_platform_info": "Platform_Info", "cl_device_info": "Device_Info", "size_t": "Size_T",
          "cl_platform_id": "Platform_ID", "cl_device_id": "Device_ID",
          "cl_context": "Context", "intptr_t": "Intptr_T",
-         "cl_context_properties": "Context_Properties", "cl_context_info": "Context_Info"}
+         "cl_context_properties": "Context_Properties", "cl_context_info": "Context_Info",
+         "cl_command_queue": "Command_Queue", "cl_command_queue_info": "Command_Queue_Info",
+         "cl_command_queue_properties": "Command_Queue_Properties", "cl_properties": "Property_Word",
+         "cl_queue_properties": "Queue_Properties"}
 NULL_HANDLES = {"cl_platform_id": "Null_Platform", "cl_device_id": "Null_Device",
-                "cl_context": "Null_Context"}
+                "cl_context": "Null_Context", "cl_command_queue": "Null_Command_Queue"}
 PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateContextFromType", "device_type"): "Kind",
                ("clRetainContext", "context"): "Item", ("clReleaseContext", "context"): "Item",
-               ("clGetContextInfo", "context"): "Item"}
+               ("clGetContextInfo", "context"): "Item",
+               ("clCreateCommandQueue", "context"): "On_Context",
+               ("clCreateCommandQueueWithProperties", "context"): "On_Context",
+               ("clCreateCommandQueue", "properties"): "Flags",
+               ("clCreateCommandQueueWithProperties", "properties"): "Property_List",
+               **{(name, "command_queue"): "Item" for name in
+                  ("clRetainCommandQueue", "clReleaseCommandQueue", "clGetCommandQueueInfo", "clFlush", "clFinish")}}
 CALLBACKS = {("clCreateContext", "pfn_notify"): "Context_Notify",
              ("clCreateContextFromType", "pfn_notify"): "Context_Notify"}
 
@@ -72,7 +85,18 @@ CONSTANTS = {
     "CL_INVALID_OPERATION": ("Invalid_Operation", "cl_int"),
     "CL_OUT_OF_RESOURCES": ("Out_Of_Resources", "cl_int"),
     "CL_OUT_OF_HOST_MEMORY": ("Out_Of_Host_Memory", "cl_int"),
+    "CL_QUEUE_CONTEXT": ("Queue_Context", "cl_command_queue_info"),
+    "CL_QUEUE_DEVICE": ("Queue_Device", "cl_command_queue_info"),
+    "CL_QUEUE_REFERENCE_COUNT": ("Queue_Reference_Count", "cl_command_queue_info"),
+    "CL_QUEUE_PROPERTIES": ("Queue_Properties_Info", "cl_command_queue_info"),
+    "CL_QUEUE_OUT_OF_ORDER_EXEC_MODE_ENABLE": ("Queue_Out_Of_Order_Exec_Mode_Enable", "cl_command_queue_properties"),
+    "CL_QUEUE_PROFILING_ENABLE": ("Queue_Profiling_Enable", "cl_command_queue_properties"),
+    "CL_INVALID_COMMAND_QUEUE": ("Invalid_Command_Queue", "cl_int"),
+    "CL_INVALID_QUEUE_PROPERTIES": ("Invalid_Queue_Properties", "cl_int"),
 }
+
+# A second, typed use of a single registry definition (not a second enum).
+PROPERTY_KEYS = {"CL_QUEUE_PROPERTIES": ("Queue_Properties_Key", "cl_queue_properties")}
 
 # cl_loader_layers describes this include as a requirement, not a definition.
 # It is not needed for the selected binding or vendored header compilation.

@@ -23,3 +23,8 @@ command = ["sh", "run.sh"]
 type = "test"
 directory = "tests/contexts"
 command = ["sh", "run.sh"]
+
+[[actions]]
+type = "test"
+directory = "tests/queues"
+command = ["sh", "run.sh"]

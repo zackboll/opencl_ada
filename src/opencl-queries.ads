@@ -22,6 +22,17 @@ private package OpenCL.Queries is
    end Scratch;
 
    generic
+      type Value_Type is private;
+      Initial : Value_Type;
+      with function Valid (Value : Value_Type) return Boolean;
+      with package Output is new R.Scalars (Value_Type);
+   function Read_Fixed
+     (Call : not null access function
+        (Capacity : CL.Size_T; Data : System.Address; Written : access CL.Size_T)
+         return CL.Int;
+      Maximum : Interfaces.C.size_t) return Output.Result;
+
+   generic
       type Scalar is (<>);
    package Fixed is
       package Output is new R.Scalars (Scalar);

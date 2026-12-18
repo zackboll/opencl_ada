@@ -465,6 +465,71 @@ class PinnedRegistryTests(unittest.TestCase):
         for snippet in ("type Context is private;", "Null_Context : constant Context;", "Param_Name           : Context_Info;"):
             self.assertIn(snippet, ada)
 
+    def test_queue_native_typedef_chains(self):
+        for name, base in (("cl_command_queue_properties", ("cl_bitfield",)),
+                           ("cl_properties", ()), ("cl_queue_properties", ("cl_properties",))):
+            with self.subTest(name=name):
+                self.assertEqual(resolve(self.api, name), (Scalar(64, False, 8), ("uint64_t", "cl_ulong", *base, name)))
+        self.assertEqual(resolve(self.api, "cl_command_queue_info")[0], Scalar(32, False, 4))
+        self.assertEqual(resolve(self.api, "cl_context_properties")[0],
+                         NativeInteger("Interfaces.C.ptrdiff_t", signed_pointer=True))
+
+    def test_queue_opaque_result_and_mask(self):
+        result, args = commands.lower(self.api, self.api.commands["clCreateCommandQueue"])
+        self.assertEqual(result.render(policy.TYPES), "Command_Queue")
+        self.assertEqual([arg.render(policy.TYPES) for arg in args],
+                         ["Context", "Device_ID", "Command_Queue_Properties", "access Int"])
+        ada, _, _ = emit.raw(self.api, self.pins)
+        for snippet in ("type Command_Queue is private;", "type Command_Queue is new System.Address;",
+                        "Null_Command_Queue : constant Command_Queue;", "type Queue_Properties is new Interfaces.Unsigned_64;"):
+            self.assertIn(snippet, ada)
+
+    def test_modern_queue_signature_and_const_pointer(self):
+        cmd = self.api.commands["clCreateCommandQueueWithProperties"]
+        result, args = commands.lower(self.api, cmd)
+        self.assertEqual(result.render(policy.TYPES), "Command_Queue")
+        self.assertEqual([arg.render(policy.TYPES) for arg in args],
+                         ["Context", "Device_ID", "access constant Queue_Properties", "access Int"])
+        self.assertEqual(commands.dependencies(self.api, cmd),
+                         ("cl_command_queue", "cl_context", "cl_device_id", "cl_queue_properties", "cl_int"))
+        with patch.dict(policy.TYPES, clear=True, **{k: v for k, v in policy.TYPES.items() if k != "cl_queue_properties"}):
+            with self.assertRaisesRegex(RegistryError, "clCreateCommandQueueWithProperties: select Ada mappings"):
+                emit.raw(self.api, self.pins)
+
+    def test_queue_core_membership_and_deprecation(self):
+        legacy = self.api.commands["clCreateCommandQueue"]
+        self.assertEqual(dict(legacy.annotations), {"prefix": "CL_API_PREFIX__VERSION_1_1_DEPRECATED",
+                                                   "suffix": "CL_API_SUFFIX__VERSION_1_2_DEPRECATED"})
+        for name, version in ((legacy.name, "1_0"), ("clCreateCommandQueueWithProperties", "2_0")):
+            members = self.api.memberships["command", name]
+            self.assertEqual([m.owner for m in members if m.kind == "feature" and m.action == "require"],
+                             ["CL_VERSION_" + version])
+
+    def test_queue_key_has_distinct_type_and_one_registry_identity(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertRegex(ada, r"Queue_Properties_Info : constant Command_Queue_Info := (?:4243|16#1093#);")
+        self.assertRegex(ada, r"Queue_Properties_Key : constant Queue_Properties := (?:4243|16#1093#);")
+        self.assertEqual(emitted["enum"]["CL_QUEUE_PROPERTIES"], "Queue_Properties_Info")
+        self.assertNotIn("Queue_Properties_Key", emitted["enum"].values())
+
+    def test_malformed_queue_typedef(self):
+        needle = b"<name>cl_queue_properties</name>;"
+        self.assertIn(needle, self.data)
+        self.assert_semantic_rejection(self.data.replace(needle, needle[:-1]), "cl_queue_properties: malformed typedef")
+
+    def test_unsupported_modern_property_representation(self):
+        cmd = self.api.commands["clCreateCommandQueueWithProperties"]
+        param = cmd.parameters[2]
+        pointer = replace(param.type, pointers=2)
+        with self.assertRaisesRegex(Unsupported, "pointer-to-pointer"):
+            commands.lower(self.api, replace(cmd, parameters=(*cmd.parameters[:2], replace(param, type=pointer),
+                                                              cmd.parameters[3])))
+
+    def test_queue_key_name_collision(self):
+        with patch.dict(policy.PROPERTY_KEYS, {"CL_QUEUE_PROPERTIES": ("queue_properties_info", "cl_queue_properties")}):
+            with self.assertRaisesRegex(RegistryError, "Ada identifier collision"):
+                emit.raw(self.api, self.pins)
+
     def test_const_pointer_representations(self):
         _, args = commands.lower(self.api, self.api.commands["clCreateContext"])
         self.assertEqual([args[i].render(policy.TYPES) for i in (0, 2, 4, 5)],

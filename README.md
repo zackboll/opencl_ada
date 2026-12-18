@@ -4,8 +4,8 @@
 
 An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
 development version (`0.1.0-dev`) provides typed platform/device discovery
-and managed OpenCL contexts through the system OpenCL loader. It has no queue,
-buffer or kernel execution API yet.
+and managed OpenCL contexts and host command queues through the system OpenCL
+loader. It has no buffer, transfer, kernel execution or event API yet.
 
 ## Build and run
 
@@ -85,6 +85,7 @@ remains a separate consumer of [OpenCL.Raw](src/opencl-raw.ads); see the
 (cd examples/typed_discovery && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/discovery && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 (cd examples/contexts && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+(cd examples/queues && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
 The [managed context example](examples/contexts/src/opencl_managed_context.adb)
@@ -94,6 +95,20 @@ exercise automatic cleanup instead. A context owns one reference and cannot be
 copied. A failed explicit `Close` leaves it open; scope exit attempts one
 best-effort release but cannot guarantee successful cleanup. Raw asynchronous
 callbacks are not registered or managed by `OpenCL.Contexts`.
+
+The [managed queue example](examples/queues/src/opencl_managed_queue.adb)
+selects a context and device, creates a profiling-enabled host queue, prints
+its property mask and reference count, and flushes and finishes it. It then
+closes the context owner and uses the queue again: the native queue keeps its
+context alive. Closing or finalizing the queue releases one reference; it
+does not wait for completion with `Finish`.
+
+Choose `Legacy` (core 1.0, deprecated in 2.0) or `With_Properties` (core 2.0)
+explicitly. A consumer linking `OpenCL.Command_Queues` needs an OpenCL loader
+exporting **both** creation symbols, even if it only calls `Legacy`. The
+selected runtime/device must implement the chosen path and requested host
+options (out-of-order execution and/or profiling); there is no silent fallback
+or capability downgrade. Profiling event data is not supported yet.
 
 ## Development
 
@@ -112,7 +127,8 @@ The [coverage report](generated/coverage.md) inventories the registry; it is
 not a claim of complete support for any OpenCL version. See the
 [generator guide](docs/generator/README.md), [source provenance](docs/provenance.md),
 [typed discovery qualification record](docs/qualification/opencl-004.md),
-[context qualification record](docs/qualification/opencl-005.md) and
+[context qualification record](docs/qualification/opencl-005.md),
+[queue qualification record](docs/qualification/opencl-006.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

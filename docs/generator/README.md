@@ -138,9 +138,20 @@ that a type has been assigned. Unsupported entries have no current lowering
 rule. Invalid data fail validation rather than becoming an omission.
 
 The JSON lists synthesized Ada helpers separately from registry counts.
-Runtime qualification exercises platform/device discovery, managed contexts and
-their information queries. Parsed versions/extensions and generated declarations do not prove
-any device's features or claim full support for any OpenCL version.
+`CL_QUEUE_PROPERTIES` is counted once as an information selector; its
+additional `Queue_Properties_Key` declaration is synthesized from the same
+registry value. Queue mask and list elements resolve to unsigned 64-bit
+types through `cl_bitfield` and `cl_properties`, respectively. Neither is
+the signed `intptr_t` context property word. Modern queue creation lowers
+`const cl_queue_properties *` to a nullable `access constant Queue_Properties`.
+Raw imports preserve registry ABI annotations and membership separately:
+legacy queue creation is core 1.0, deprecated in 2.0; the modern symbol
+is core 2.0. See [queue qualification](../qualification/opencl-006.md).
+
+Runtime qualification exercises platform/device discovery, managed contexts
+and host command queues. Parsed versions/extensions and generated
+declarations do not establish a device feature or full support for any
+OpenCL version.
 
 ## Update pinned Khronos inputs
 

@@ -8,10 +8,10 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 9 | 48 | 9 | 18/55 | 40/314 |
+| 1.0 | 66 | 15 | 42 | 9 | 22/55 | 48/314 |
 | 1.1 | 8 | 0 | 8 | 0 | 0/1 | 2/32 |
 | 1.2 | 15 | 0 | 12 | 3 | 0/9 | 1/91 |
-| 2.0 | 13 | 0 | 10 | 3 | 0/7 | 0/53 |
+| 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
 | 3.0 | 3 | 0 | 2 | 1 | 0/13 | 0/35 |
@@ -19,23 +19,30 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 9 | 188 | 55 |
-| Types | 249 | 20 | 150 | 79 |
-| Constants | 1334 | 44 | 1221 | 69 |
+| Commands | 252 | 16 | 181 | 55 |
+| Types | 249 | 25 | 145 | 79 |
+| Constants | 1334 | 52 | 1213 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
 `void *` uses `System.Address`; there is no separate Ada declaration for `void`.
-Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Context`, `OpenCL.Raw.Null_Device`, `OpenCL.Raw.Null_Platform`, `OpenCL.Raw.Context_Notify`.
+Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `OpenCL.Raw.Null_Context`, `OpenCL.Raw.Null_Device`, `OpenCL.Raw.Null_Platform`, `OpenCL.Raw.Context_Notify`, `OpenCL.Raw.Queue_Properties_Key`.
 
 ## Generated commands
 
+- `clCreateCommandQueue` → `OpenCL.Raw.Create_Command_Queue` (CL_VERSION_1_0)
+- `clCreateCommandQueueWithProperties` → `OpenCL.Raw.Create_Command_Queue_With_Properties` (CL_VERSION_2_0)
 - `clCreateContext` → `OpenCL.Raw.Create_Context` (CL_VERSION_1_0)
 - `clCreateContextFromType` → `OpenCL.Raw.Create_Context_From_Type` (CL_VERSION_1_0)
+- `clFinish` → `OpenCL.Raw.Finish` (CL_VERSION_1_0)
+- `clFlush` → `OpenCL.Raw.Flush` (CL_VERSION_1_0)
+- `clGetCommandQueueInfo` → `OpenCL.Raw.Get_Command_Queue_Info` (CL_VERSION_1_0)
 - `clGetContextInfo` → `OpenCL.Raw.Get_Context_Info` (CL_VERSION_1_0)
 - `clGetDeviceIDs` → `OpenCL.Raw.Get_Device_IDs` (CL_VERSION_1_0)
 - `clGetDeviceInfo` → `OpenCL.Raw.Get_Device_Info` (CL_VERSION_1_0)
 - `clGetPlatformIDs` → `OpenCL.Raw.Get_Platform_IDs` (CL_VERSION_1_0)
 - `clGetPlatformInfo` → `OpenCL.Raw.Get_Platform_Info` (CL_VERSION_1_0)
+- `clReleaseCommandQueue` → `OpenCL.Raw.Release_Command_Queue` (CL_VERSION_1_0)
 - `clReleaseContext` → `OpenCL.Raw.Release_Context` (CL_VERSION_1_0)
+- `clRetainCommandQueue` → `OpenCL.Raw.Retain_Command_Queue` (CL_VERSION_1_0)
 - `clRetainContext` → `OpenCL.Raw.Retain_Context` (CL_VERSION_1_0)
