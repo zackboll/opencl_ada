@@ -139,14 +139,20 @@ package body OpenCL.Kernels is
       Ignored : R.Outcome;
       Current : Entry_Access;
    begin
-      for Attempt in 1 .. 2 loop
+      begin
+         Close (Owner, Ignored);
+      exception
+         when others => null;
+      end;
+      --  Preserve the original one-attempt kernel finalization contract.
+      --  A second pass is only for buffer debt after the kernel is closed.
+      if not Is_Open (Owner) and then Has_Pending_Cleanup (Owner) then
          begin
-            Close (Owner, Ignored);
-            exit when Ignored.Kind = R.Success;
+            Retry_Cleanup (Owner, Ignored);
          exception
             when others => null;
          end;
-      end loop;
+      end if;
       --  A refusing runtime can leave native references outstanding. If the
       --  kernel was never released, do not drop its potentially live buffers.
       --  The Ada owner cannot be retried once gone; reclaim its Ada nodes.

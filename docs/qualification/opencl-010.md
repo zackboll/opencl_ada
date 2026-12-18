@@ -21,7 +21,7 @@ buffer, 75 program, and 81 kernel scenarios (399 total), as expected.
 | Synthesized declarations | 12 | 12 |
 | Generator/workflow tests | 81 | 83 |
 | Existing deterministic mock scenarios | 399 | 399 |
-| New deterministic mock checks | 0 | 111 |
+| New deterministic mock checks | 0 | 119 |
 | New argument ABI checks | 0 | 34 |
 | Negative / unmodified mutation controls | 139 / 12 | 167 / 14 |
 | Independent Alire consumers (each built twice) | 7 | 8 |
@@ -98,7 +98,10 @@ that they are not selected. GNAT rejected positional aggregate boxes,
 generic instantiations used directly as overload bodies, and missing test
 operator visibility. The ABI width mutant was originally rejected by the
 signed range check before its intended layout check; the oracle now runs
-layouts before ranges. The native local-memory discrepancy is reproducible
+layouts before ranges. The first clean regression run caught an extra native
+kernel release attempt during finalization. Finalization now preserves the
+previous single kernel release attempt; the second pass is restricted to
+buffer cleanup on a closed owner. The native local-memory discrepancy is reproducible
 in both the managed and independent Raw query and is not an Ada accounting
 failure. Hosted results apply to the exact CI-tested merge-preview tree.
 

@@ -10,6 +10,10 @@
 typedef cl_int (CL_API_CALL *argument_signature)(cl_kernel, cl_uint, size_t, const void *);
 _Static_assert(_Generic(&clSetKernelArg, argument_signature: 1, default: 0), "pinned argument signature");
 _Static_assert(CHAR_BIT == 8 && sizeof(cl_uint) == 4 && sizeof(size_t) == 8, "qualified Linux targets");
+_Static_assert((cl_char)-1 < 0 && (cl_short)-1 < 0 && (cl_int)-1 < 0 && (cl_long)-1 < 0,
+               "signed Khronos integer typedefs");
+_Static_assert((cl_uchar)-1 > 0 && (cl_ushort)-1 > 0 && (cl_uint)-1 > 0 && (cl_ulong)-1 > 0,
+               "unsigned Khronos integer typedefs");
 _Static_assert(FLT_RADIX == 2 && FLT_MANT_DIG == 24 && FLT_MAX_EXP == 128 &&
                DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "binary32 and binary64");
 

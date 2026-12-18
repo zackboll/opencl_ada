@@ -395,8 +395,9 @@ kernel identity is immediately cleared, all argument releases are attempted,
 and only failed obligations remain. A closed owner cannot be reused until
 cleanup succeeds. Repeating `Close` (or calling `Retry_Cleanup`) on that
 closed owner retries release obligations without releasing the kernel again.
-`Has_Pending_Cleanup` is independent of `Is_Open`. Finalization does at most
-two passes and contains exceptions. A runtime refusing release can still
+`Has_Pending_Cleanup` is independent of `Is_Open`. Finalization attempts
+kernel release once and makes at most two buffer cleanup passes after
+closure. It contains exceptions. A runtime refusing release can still
 leave native references outstanding. If the kernel cannot be released,
 finalization does not release buffers it may still need.
 

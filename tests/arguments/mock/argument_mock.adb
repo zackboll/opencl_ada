@@ -19,7 +19,8 @@ procedure Argument_Mock is
    package P renames OpenCL.Programs;
    package R renames OpenCL.Results;
    subtype Unsigned is Interfaces.C.unsigned;
-   use type CL.Char, CL.Int, CL.UInt, CL.Long, CL.Float, D.Count, D.Byte_Count, K.Binding_Kind, K.Scalar_Representation,
+   use type CL.Char, CL.Short, CL.Int, CL.UInt, CL.Long, CL.Float, D.Count, D.Byte_Count, K.Binding_Kind,
+            K.Scalar_Representation,
             R.Outcome_Kind, Unsigned;
 
    function Device return CL.Device_ID with Import, Convention => C, External_Name => "a_device";
@@ -157,6 +158,10 @@ procedure Argument_Mock is
       Expect (ID, S, 0, 4, 4, 32, Code => CL.Invalid_Arg_Value);
       K.Set_Argument (Kernel, 0, CL.Int'(32), Reply);
       Check (Native (Reply.Assignment, CL.Invalid_Arg_Value), "exact native value failure");
+      Char (0, 89, 1, 16#59#, K.Signed_8);
+      Short (2, -12_345, 2, 16#CFC7#, K.Signed_16);
+      Int (4, 123_456_789, 4, 16#075B_CD15#, K.Signed_32);
+      Long (6, 16#123_4567_89AB_CDEF#, 8, 16#0123_4567_89AB_CDEF#, K.Signed_64);
    end Scalars;
 
    procedure Local (Program : P.Program) is
