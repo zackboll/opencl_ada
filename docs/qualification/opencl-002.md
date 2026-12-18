@@ -106,3 +106,86 @@ are not assumed equivalent, no device feature support is inferred, and
 only Linux x86-64 is qualified. Hosted PR qualification and independent
 technical review are tracked on the PR. OPENCL-003 should broaden independent
 declaration-level layout and signature checks before increasing API coverage.
+
+## R1 corrective qualification
+
+| Identity | Commit | Tree |
+| --- | --- | --- |
+| Reviewed and fetched PR #1 HEAD before R1 | `d67c4a66b5cfa8f849ecdc4d0c7cee5a6ddec000` | `c360e31ab21f8401ab09cd153de7610dd5d49963` |
+| Fetched `origin/main`, incorporated unchanged; also the merge base | `a4c1f9e28bacd45f67e7446e34d7bc3be9f76d82` | `f971839156c69abcedd23052e572bd88ce030d28` |
+| R1 implementation payload qualified from a clean clone | `185f1a2a18764e1f70d708420af83e14061086cd` | `a0283fc3fc42a68560adf1edb7201e851c79586e` |
+
+The delivery adds this documentation-only record to the tested payload.
+Its exact commit and tree are recorded externally in PR #1. The
+[reviewed HEAD's hosted Ubuntu run](https://github.com/zackboll/opencl_ada/actions/runs/49975923190)
+passed with Python 3.12.3 and 31 tests, before the corrections below.
+
+### P2 — malformed declarations accepted by the parser
+
+Both independent mutations were replayed against the reviewed implementation
+using in-memory copies of the real registry. Each was tested with both
+`registry.parse` and `artifacts`, bypassing the CLI checksum gate. Neither
+mutation touched the vendored file.
+
+| Mutation | Reviewed implementation | Corrected implementation |
+| --- | --- | --- |
+| Put `typedef uint64_t int32_t;` in the `int32_t` basetype | Both calls succeeded without diagnostics, and the Ada was byte-identical. The IR kept the body, but lowering mapped the name alone. | Both calls raise `RegistryError`: `int32_t: basetype must not contain a declaration body`. Lowering also checks the precondition when handed an IR directly. |
+| Remove `<type>cl_int</type>` from `clRetainContext` | Both calls succeeded without diagnostics, and the Ada was byte-identical. The valid command's `deferred` entry changed to `unsupported` with reason `unclassified declarator: clRetainContext`. | Both calls raise `RegistryError`: `clRetainContext: missing or invalid return type; expected <type>`. No coverage artifact is produced from invalid data. |
+
+The first defect arose because `basetype` accepted arbitrary text, and the
+second because missing type markers were accepted by the same fallback that
+retained callbacks. R1 validates declarations by category. It distinguishes
+header directives from external type names, validates typedefs, handles,
+aggregate member shapes, marked prototypes and parameters, callback
+envelopes, and alias-only commands. Positive controls passed for all eight
+pinned fixed-width integer base names, ordinary prototypes, marked and
+unmarked callbacks, alias-only commands, pointer-to-pointer parameters,
+structs/unions, and the full pinned registry. Recognized unsupported forms
+remain unsupported. See the [grammar boundary](../generator/README.md#registry-grammar-boundary):
+the parser does not type-check callback argument lists or interpret macro
+bodies, and unrecognized declaration grammar requires explicit review.
+
+### P3 — Python 3.10 compatibility
+
+On Python 3.10.19, the five original workflow tests failed at setup with
+`AttributeError: 'WorkflowTests' object has no attribute 'enterContext'`.
+R1 uses `addCleanup` to register temporary directory cleanup immediately.
+After reviewing the generator and tests for newer APIs, the full suite and
+both `--verify-inputs` and `--check` passed on each interpreter below.
+
+| Interpreter run locally on Debian 13.8 x86-64 | Tests |
+| --- | ---: |
+| CPython 3.10.19 built from python.org source | 43 passed |
+| CPython 3.12.3 built from python.org source, matching the earlier hosted CI version | 43 passed |
+| Debian 13 system Python 3.13.5 | 43 passed |
+
+Python 3.10 remains the minimum. The R1 workflow adds a Python 3.10 job and
+retains the Ubuntu system-Python and Ada/PoCL checks.
+
+### R1 requalification results
+
+- Ran the commands listed under **Environment and commands** on the clean
+  payload, including `alr build`, `alr test`, the independent consumer build,
+  empty ICD test, ABI mutations, and `git diff --check`. Also built an Ada-only
+  archive omitting `tools`, `upstream` and the generated coverage reports.
+- All three interpreters ran three regenerations (hash seeds `0`, `7`,
+  `8675309`; three working directories). All outputs matched the committed
+  bytes. The missing/altered/unexpected input checks and missing/altered
+  artifact checks passed, including detection of six stale Ada edits.
+- `git diff` against the reviewed HEAD was empty for the Ada source, both
+  reports, the upstream tree and `LICENSE`. The three artifact hashes in the
+  original qualification remain valid. There are no changes to omission
+  reasons or counts: 252 commands, 249 types, 1,334 constants, 156 extensions;
+  generated 2 commands, 5 types, 4 registry constants and 2 synthesized null
+  handles. Public formals, constants, calling convention and symbols are
+  unchanged.
+- The same Alire 2.1.1, GNAT/GCC 16.1.0, GPRbuild 26.0.0, ocl-icd 2.3.3-1,
+  and isolated PoCL 6.0-6 environment passed the ABI probes. PoCL returned
+  one CPU device; the empty ICD test reported `CL_PLATFORM_NOT_FOUND_KHR`.
+  All six independent ABI mutations were again rejected by the expected
+  compiler, linker or runtime gate in the table above.
+- Checked manifest hashes and compared XML/header bytes to the immutable
+  upstream files fetched for the original qualification. Notices, license
+  and pins are unchanged; relative documentation links resolve. No new
+  API declarations or platform ABI qualifications are added. Hosted R1 CI
+  and independent re-review are tracked on PR #1.
