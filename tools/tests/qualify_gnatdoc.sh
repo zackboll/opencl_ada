@@ -22,3 +22,11 @@ for entity in Create_From_Source Close Is_Open Borrow Associated_Context Referen
     grep -Eiq ">$entity<" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes the managed program API'
+page=$(grep -ilF '<h1>OpenCL.Kernels</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Kernel Create Close Is_Open Borrow Default_Max_Name_Bytes Function_Name Number_Of_Arguments \
+              Reference_Count Associated_Context Associated_Program Attributes Work_Group_Dimensions Work_Group_Size \
+              Compile_Work_Group_Size Local_Memory_Size Preferred_Work_Group_Size_Multiple Private_Memory_Size; do
+    grep -Eiq ">$entity<" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes the managed kernel API'

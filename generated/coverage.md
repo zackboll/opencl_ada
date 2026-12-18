@@ -8,9 +8,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 27 | 31 | 8 | 31/55 | 78/314 |
+| 1.0 | 66 | 32 | 26 | 8 | 34/55 | 92/314 |
 | 1.1 | 8 | 0 | 8 | 0 | 0/1 | 4/32 |
-| 1.2 | 15 | 0 | 12 | 3 | 0/9 | 1/91 |
+| 1.2 | 15 | 0 | 12 | 3 | 0/9 | 2/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
@@ -19,14 +19,14 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 28 | 170 | 54 |
-| Types | 249 | 34 | 136 | 79 |
-| Constants | 1334 | 84 | 1181 | 69 |
+| Commands | 252 | 33 | 165 | 54 |
+| Types | 249 | 37 | 133 | 79 |
+| Constants | 1334 | 99 | 1166 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
 `void *` uses `System.Address`; there is no separate Ada declaration for `void`.
-Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `OpenCL.Raw.Null_Context`, `OpenCL.Raw.Null_Device`, `OpenCL.Raw.Null_Event`, `OpenCL.Raw.Null_Mem`, `OpenCL.Raw.Null_Platform`, `OpenCL.Raw.Null_Program`, `OpenCL.Raw.Context_Notify`, `OpenCL.Raw.Program_Notify`, `OpenCL.Raw.Queue_Properties_Key`, `OpenCL.Raw.Source_Char_Pointer`.
+Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `OpenCL.Raw.Null_Context`, `OpenCL.Raw.Null_Device`, `OpenCL.Raw.Null_Event`, `OpenCL.Raw.Null_Kernel`, `OpenCL.Raw.Null_Mem`, `OpenCL.Raw.Null_Platform`, `OpenCL.Raw.Null_Program`, `OpenCL.Raw.Context_Notify`, `OpenCL.Raw.Program_Notify`, `OpenCL.Raw.Queue_Properties_Key`, `OpenCL.Raw.Source_Char_Pointer`.
 
 ## Generated commands
 
@@ -36,6 +36,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clCreateCommandQueueWithProperties` → `OpenCL.Raw.Create_Command_Queue_With_Properties` (CL_VERSION_2_0)
 - `clCreateContext` → `OpenCL.Raw.Create_Context` (CL_VERSION_1_0)
 - `clCreateContextFromType` → `OpenCL.Raw.Create_Context_From_Type` (CL_VERSION_1_0)
+- `clCreateKernel` → `OpenCL.Raw.Create_Kernel` (CL_VERSION_1_0)
 - `clCreateProgramWithSource` → `OpenCL.Raw.Create_Program_With_Source` (CL_VERSION_1_0)
 - `clEnqueueReadBuffer` → `OpenCL.Raw.Enqueue_Read_Buffer` (CL_VERSION_1_0)
 - `clEnqueueWriteBuffer` → `OpenCL.Raw.Enqueue_Write_Buffer` (CL_VERSION_1_0)
@@ -45,6 +46,8 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetContextInfo` → `OpenCL.Raw.Get_Context_Info` (CL_VERSION_1_0)
 - `clGetDeviceIDs` → `OpenCL.Raw.Get_Device_IDs` (CL_VERSION_1_0)
 - `clGetDeviceInfo` → `OpenCL.Raw.Get_Device_Info` (CL_VERSION_1_0)
+- `clGetKernelInfo` → `OpenCL.Raw.Get_Kernel_Info` (CL_VERSION_1_0)
+- `clGetKernelWorkGroupInfo` → `OpenCL.Raw.Get_Kernel_Work_Group_Info` (CL_VERSION_1_0)
 - `clGetMemObjectInfo` → `OpenCL.Raw.Get_Mem_Object_Info` (CL_VERSION_1_0)
 - `clGetPlatformIDs` → `OpenCL.Raw.Get_Platform_IDs` (CL_VERSION_1_0)
 - `clGetPlatformInfo` → `OpenCL.Raw.Get_Platform_Info` (CL_VERSION_1_0)
@@ -52,9 +55,11 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetProgramInfo` → `OpenCL.Raw.Get_Program_Info` (CL_VERSION_1_0)
 - `clReleaseCommandQueue` → `OpenCL.Raw.Release_Command_Queue` (CL_VERSION_1_0)
 - `clReleaseContext` → `OpenCL.Raw.Release_Context` (CL_VERSION_1_0)
+- `clReleaseKernel` → `OpenCL.Raw.Release_Kernel` (CL_VERSION_1_0)
 - `clReleaseMemObject` → `OpenCL.Raw.Release_Mem_Object` (CL_VERSION_1_0)
 - `clReleaseProgram` → `OpenCL.Raw.Release_Program` (CL_VERSION_1_0)
 - `clRetainCommandQueue` → `OpenCL.Raw.Retain_Command_Queue` (CL_VERSION_1_0)
 - `clRetainContext` → `OpenCL.Raw.Retain_Context` (CL_VERSION_1_0)
+- `clRetainKernel` → `OpenCL.Raw.Retain_Kernel` (CL_VERSION_1_0)
 - `clRetainMemObject` → `OpenCL.Raw.Retain_Mem_Object` (CL_VERSION_1_0)
 - `clRetainProgram` → `OpenCL.Raw.Retain_Program` (CL_VERSION_1_0)

@@ -105,6 +105,14 @@ corresponding Ada type; `const char *` uses `Interfaces.C.char` and both forms
 of `void *` map to `System.Address`. Opaque typedef handles can be returned by
 value; arbitrary C pointer results are not lowered. See the [ABI guide](../abi.md) for alignment,
 calling convention rules, consumer contracts and qualification limits.
+The five selected kernel imports use existing lowering rules: an opaque
+handle result, read-only `const char *` name, nullable writable status, and
+generic information buffers with native capacities. `Null_Kernel` is the
+only new synthesized declaration. The fixed three-element native dimension
+array belongs to the handwritten typed API; the Raw query accepts `void *`.
+Kernel argument access, cloning, enumeration and NDRange are not selected.
+Core membership counts remain literal to the pinned XML; see the ABI guide
+for the historical availability of preferred multiples and private memory.
 Selected callback formals reuse a named C-convention access-to-procedure type.
 The generator requires compatible declarations when sharing that name, checks
 its namespace and dependencies, and derives the profile from the registry, not

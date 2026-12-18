@@ -18,6 +18,7 @@ the system loader; it adds no C imports or production C adapters above Raw.
 | [`OpenCL.Command_Queues`](../src/opencl-command_queues.ads) | Limited queue owner, explicit legacy and property-based creation, four metadata queries, `Flush` and `Finish` |
 | [`OpenCL.Buffers`](../src/opencl-buffers.ads) | Limited buffer owner, five metadata queries, bounded host `Write` and `Read` |
 | [`OpenCL.Programs`](../src/opencl-programs.ads) | Limited source program owner, four program metadata queries, synchronous `Build`, and three per-device build queries |
+| [`OpenCL.Kernels`](../src/opencl-kernels.ads) | Limited named kernel owner, six kernel information queries, and five explicit-device work-group queries |
 
 Discovery never chooses a platform or device on the caller's behalf. Device
 enumeration requires an explicit platform. `All_Types` is the OpenCL special
@@ -94,7 +95,7 @@ checked layout and alignment and are reclaimed on every return or exception.
 The private `OpenCL.Queries` package owns the fixed-size, string and contiguous
 array protocols. Bind a handle and selector in a local Ada function that calls
 Raw, then pass it to the helper. Contexts extend the array helper to definite
-opaque handles initialized to null. Future program, kernel and event
+opaque handles initialized to null. Future event
 queries can use the same helpers without introducing new C adapters. Raw handles
 and storage addresses are implementation details of this layer.
 
@@ -310,4 +311,52 @@ Independent owners can be used concurrently subject to the ICD contract.
 Separate queries do not form an atomic snapshot. Bounds constrain Ada
 allocations and retrieval attempts; they cannot stop an in-process ICD from
 violating its buffer contract, blocking, or allocating memory internally.
-See the [qualification record](qualification/opencl-008.md).
+See the [program qualification record](qualification/opencl-008.md).
+
+## Managed kernels and work-group metadata
+
+`OpenCL.Kernels.Kernel` starts empty and owns exactly one native kernel
+reference when open. `Create` requires an open managed Program and an empty
+Kernel. It does not build the Program. It copies the exact bytes of the Ada
+`String`, regardless of its lower bound, and appends one NUL. Empty names,
+embedded NULs and lengths exceeding the configured storage budget or native
+representation are rejected locally. The default is 4,096 bytes including the
+NUL. No identifier parsing, trimming, normalization or fallback occurs.
+The runtime checks whether the program has an executable, the name exists,
+and the definitions agree across executable devices. A contradictory or
+unwritten creation reply does not establish ownership; no guessed reference
+is released. A written creation status is preserved even on success.
+
+`Close` on an empty owner does nothing. On success it releases the owner's
+reference and empties the owner; on failure the owner remains open for retry.
+Finalization attempts one best-effort release and contains exceptions. An Ada
+owner becoming empty is not proof of native destruction: a sibling kernel
+has its own attachment and an externally retained reference can keep the same
+kernel alive. A live native kernel keeps the Program alive, and that Program
+keeps its Context alive, even after both Ada parents close or finalize. The
+binding neither retains these parents nor stores Ada references to their
+owners; no queue or buffer is retained. `Borrow`, `Associated_Program`, and
+`Associated_Context` expose borrowed identities, not additional owned
+references. Use them only while a native owner or attachment makes them live.
+Native `clBuildProgram` may reject a build with `CL_INVALID_OPERATION` while
+kernel objects remain attached; managed `Build` does not bypass the restriction.
+
+Names and attributes use bounded, terminating-NUL-checked retrieval with
+bounded retries. Empty attributes are valid but empty names are not. Context
+and program replies must carry non-null identities. Counts are full native
+`cl_uint`; reference counts are observations, not synchronization. Bounded
+fixed replies must have the exact native byte count. Caller synchronization
+is required for access, closure and finalization of the same owner and for
+keeping inputs live. Separate queries are not a snapshot.
+
+Work-group queries require an explicit non-null borrowed device. The runtime
+decides executable/device compatibility and selector availability. Kernel
+work-group sizes and preferred multiples are native `size_t`; local memory
+bytes and per-work-item private memory bytes preserve all of `cl_ulong`.
+`Compile_Work_Group_Size` returns three native `size_t` values in X/Y/Z order;
+the runtime's all-zero result is preserved. Kernel-specific limits differ
+from device-wide limits. Preferred multiples and memory use depend on the
+implementation; these observations alone cannot establish that an NDRange
+is valid. Argument-dependent local memory use needs further treatment in
+OPENCL-010. See the [selector availability notes](abi.md#kernel-information-and-work-group-information)
+and [kernel qualification record](qualification/opencl-009.md).

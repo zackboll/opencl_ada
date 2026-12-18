@@ -1,0 +1,11 @@
+name = "opencl_managed_kernel"
+description = "Standalone named kernel ownership and per-device metadata example"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_managed_kernel"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

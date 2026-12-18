@@ -55,11 +55,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ocl-icd-opencl-dev pocl-opencl-icd
-      - name: Verify required queue, buffer and program symbols in the system OpenCL loader
+      - name: Verify required queue, buffer, program and kernel symbols in the system OpenCL loader
         run: |
           python3 tools/tests/verify_queue_loader.py
           python3 tools/tests/verify_buffer_loader.py
           python3 tools/tests/verify_program_loader.py
+          python3 tools/tests/verify_kernel_loader.py
       - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
         with:
           version: '2.1.1'
@@ -92,7 +93,10 @@ jobs:
       - name: Repeat deterministic program scenarios 20 times
         run: |
           for i in $(seq 20); do timeout 30 ./tests/programs/bin/program_mock || exit; done
-      - name: Build the Ada-only distribution and run all six independent Alire consumers
+      - name: Repeat deterministic kernel scenarios 20 times
+        run: |
+          for i in $(seq 20); do timeout 30 ./tests/kernels/bin/kernel_mock || exit; done
+      - name: Build the Ada-only distribution and run all seven independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
@@ -117,13 +121,16 @@ jobs:
         run: python3 tools/tests/qualify_buffer_mutations.py
       - name: Exercise program ABI, ownership, build and diagnostic negative controls
         run: python3 tools/tests/qualify_program_mutations.py
-      - name: Verify exact OPENCL-004 through OPENCL-007 declarations, license and pins
+      - name: Exercise kernel ABI, ownership and metadata negative controls
+        run: python3 tools/tests/qualify_kernel_mutations.py
+      - name: Verify exact OPENCL-004 through OPENCL-008 declarations, license and pins
         run: |
           git fetch --no-tags --depth=1 origin \
             35f4535ccaca9357a2f4dc6c1a4258c3443661d3 \
             458f59f56b1ffb4389d0432fc0cca05f2a61b22b \
             5a9fb9c66c8fd789243c93644815c495862f4338 \
-            1965bfdbc282fa8db3ea92a5976c5850a5620248
+            1965bfdbc282fa8db3ea92a5976c5850a5620248 \
+            10b0a88a9ebdd431675948860a9f2c18c482474c
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

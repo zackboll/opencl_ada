@@ -1,0 +1,40 @@
+--  SPDX-License-Identifier: Apache-2.0
+with "opencl_ada";
+
+project Kernel_Tests is
+   type Mode is ("abi", "mock", "live");
+   Target : Mode := external ("KERNEL_TEST_MODE", "abi");
+   for Object_Dir use "obj/" & Target;
+   for Exec_Dir use "bin";
+   for Source_Dirs use (Target);
+   for Main use ("kernel_" & Target & ".adb");
+   case Target is
+      when "abi" | "mock" =>
+         for Languages use ("Ada", "C");
+      when "live" =>
+         for Languages use ("Ada");
+   end case;
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnata");
+      for Default_Switches ("C") use
+        ("-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread",
+         "-I" & OpenCL_Ada'Project_Dir & "upstream/khronos/headers");
+   end Compiler;
+
+   Kernel_Wrappers := ("-Wl,--wrap=clCreateKernel", "-Wl,--wrap=clRetainKernel", "-Wl,--wrap=clReleaseKernel",
+                       "-Wl,--wrap=clGetKernelInfo", "-Wl,--wrap=clGetKernelWorkGroupInfo");
+   package Linker is
+      case Target is
+         when "abi" =>
+            for Default_Switches ("Ada") use Kernel_Wrappers;
+         when "mock" =>
+            for Default_Switches ("Ada") use Kernel_Wrappers &
+              ("-pthread", "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clRetainContext", "-Wl,--wrap=clReleaseContext",
+               "-Wl,--wrap=clCreateProgramWithSource", "-Wl,--wrap=clRetainProgram", "-Wl,--wrap=clReleaseProgram",
+               "-Wl,--wrap=clGetProgramInfo", "-Wl,--wrap=clBuildProgram");
+         when "live" =>
+            null;
+      end case;
+   end Linker;
+end Kernel_Tests;

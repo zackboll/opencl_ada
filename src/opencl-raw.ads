@@ -73,6 +73,14 @@ package OpenCL.Raw is
    --  Selector for per-device build information.
    type Build_Status is new Interfaces.Integer_32;
    --  Signed compilation status, distinct from a query's return status.
+
+   type Kernel is private;
+   --  Opaque kernel identity. Copying this value does not retain it.
+
+   type Kernel_Info is new Interfaces.Unsigned_32;
+   --  Selector for the type and layout of kernel information.
+   type Kernel_Work_Group_Info is new Interfaces.Unsigned_32;
+   --  Selector for per-device kernel work-group information.
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -85,6 +93,8 @@ package OpenCL.Raw is
    --  No native memory or event identity.
    Null_Program : constant Program;
    --  No native program identity.
+   Null_Kernel : constant Kernel;
+   --  No native kernel identity.
 
    Success : constant Int := 0;
    Device_Not_Found : constant Int := -1;
@@ -189,6 +199,21 @@ package OpenCL.Raw is
    Invalid_Binary : constant Int := -42;
    Invalid_Build_Options : constant Int := -43;
    Invalid_Program : constant Int := -44;
+   Invalid_Program_Executable : constant Int := -45;
+   Invalid_Kernel_Name : constant Int := -46;
+   Invalid_Kernel_Definition : constant Int := -47;
+   Invalid_Kernel : constant Int := -48;
+   Kernel_Function_Name : constant Kernel_Info := 16#1190#;
+   Kernel_Num_Args : constant Kernel_Info := 16#1191#;
+   Kernel_Reference_Count : constant Kernel_Info := 16#1192#;
+   Kernel_Context : constant Kernel_Info := 16#1193#;
+   Kernel_Program : constant Kernel_Info := 16#1194#;
+   Kernel_Attributes : constant Kernel_Info := 16#1195#;
+   Kernel_Work_Group_Size : constant Kernel_Work_Group_Info := 16#11B0#;
+   Kernel_Compile_Work_Group_Size : constant Kernel_Work_Group_Info := 16#11B1#;
+   Kernel_Local_Mem_Size : constant Kernel_Work_Group_Info := 16#11B2#;
+   Kernel_Preferred_Work_Group_Size_Multiple : constant Kernel_Work_Group_Info := 16#11B3#;
+   Kernel_Private_Mem_Size : constant Kernel_Work_Group_Info := 16#11B4#;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -532,6 +557,52 @@ package OpenCL.Raw is
    --  and lifetime. The caller interprets the bytes according to Param_Name.
    --  Param_Value_Size_Ret can be null when the byte count is not needed.
 
+   function Create_Kernel
+     (On_Program  : Program;
+      Kernel_Name : access constant Interfaces.C.char;
+      Errcode_Ret : access Int) return Kernel
+     with Import, Convention => C, External_Name => "clCreateKernel";
+   --  Create one owned kernel reference from an executable program.
+   --  Keep the read-only NUL-terminated Kernel_Name live through the call.
+   --  Errcode_Ret is nullable and receives the native creation status.
+
+   function Retain_Kernel
+     (Item : Kernel) return Int
+     with Import, Convention => C, External_Name => "clRetainKernel";
+   --  Acquire one native kernel reference on success.
+
+   function Release_Kernel
+     (Item : Kernel) return Int
+     with Import, Convention => C, External_Name => "clReleaseKernel";
+   --  Release one native kernel reference.
+
+   function Get_Kernel_Info
+     (Item                 : Kernel;
+      Param_Name           : Kernel_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetKernelInfo";
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+
+   function Get_Kernel_Work_Group_Info
+     (Item                 : Kernel;
+      On_Device            : Device_ID;
+      Param_Name           : Kernel_Work_Group_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetKernelWorkGroupInfo";
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+
 private
    type Platform_ID is new System.Address;
    type Device_ID is new System.Address;
@@ -540,6 +611,7 @@ private
    type Mem is new System.Address;
    type Event is new System.Address;
    type Program is new System.Address;
+   type Kernel is new System.Address;
    Null_Platform : constant Platform_ID := Platform_ID (System.Null_Address);
    Null_Device : constant Device_ID := Device_ID (System.Null_Address);
    Null_Context : constant Context := Context (System.Null_Address);
@@ -547,4 +619,5 @@ private
    Null_Mem : constant Mem := Mem (System.Null_Address);
    Null_Event : constant Event := Event (System.Null_Address);
    Null_Program : constant Program := Program (System.Null_Address);
+   Null_Kernel : constant Kernel := Kernel (System.Null_Address);
 end OpenCL.Raw;
