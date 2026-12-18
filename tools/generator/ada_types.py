@@ -3,7 +3,7 @@
 
 from dataclasses import dataclass
 
-from . import target
+from . import policy, target
 from .c_types import validate_basetype, validate_header_reference
 from .dependencies import order
 from .model import RegistryError, Unsupported
@@ -24,6 +24,11 @@ class Scalar:
 class NativeInteger:
     ada_parent: str
     signed_pointer: bool = False
+
+
+@dataclass(frozen=True)
+class NativeFloat:
+    ada_parent: str
 
 
 @dataclass(frozen=True)
@@ -60,6 +65,14 @@ def resolve(registry, name):
 
     chain = order([name], parent)
     root = registry.types[chain[0]]
+    if name in policy.FLOAT_TYPEDEFS:
+        base, alignment, ada = policy.FLOAT_TYPEDEFS[name]
+        if (tuple(chain) != (base, name)
+                or root.kind != "basetype" or registry.types[name].alignment != alignment):
+            raise Unsupported(f"{name}: unexpected floating-point typedef")
+        validate_basetype(root)
+        validate_header_reference(root, registry.types)
+        return NativeFloat(ada), chain
     if root.kind == "handle" and len(chain) == 1:
         return root, chain
     if root.kind != "basetype" or root.name not in INTEGERS.keys() | target.NATIVE_INTEGERS.keys() | {"intptr_t"}:
@@ -115,5 +128,7 @@ def lower_declarator(registry, decl, *, result=False, source_pointer=None):
         if decl.pointers == 1:
             return LoweredDeclarator(None, const=decl.const)  # Both render as thin addresses.
         raise Unsupported("bare void declarator; procedure lowering not implemented")
-    resolve(registry, decl.base)
+    representation, _ = resolve(registry, decl.base)
+    if isinstance(representation, NativeFloat):
+        raise Unsupported("floating-point command declarator")
     return LoweredDeclarator(decl.base, access=decl.pointers == 1, const=decl.const)

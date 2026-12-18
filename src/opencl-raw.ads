@@ -81,6 +81,8 @@ package OpenCL.Raw is
    --  Selector for the type and layout of kernel information.
    type Kernel_Work_Group_Info is new Interfaces.Unsigned_32;
    --  Selector for per-device kernel work-group information.
+   type Float is new Interfaces.C.C_float;
+   type Double is new Interfaces.C.double;
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -214,6 +216,9 @@ package OpenCL.Raw is
    Kernel_Local_Mem_Size : constant Kernel_Work_Group_Info := 16#11B2#;
    Kernel_Preferred_Work_Group_Size_Multiple : constant Kernel_Work_Group_Info := 16#11B3#;
    Kernel_Private_Mem_Size : constant Kernel_Work_Group_Info := 16#11B4#;
+   Invalid_Arg_Index : constant Int := -49;
+   Invalid_Arg_Value : constant Int := -50;
+   Invalid_Arg_Size : constant Int := -51;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -602,6 +607,16 @@ package OpenCL.Raw is
    --  storage of at least Param_Value_Size bytes with the required alignment
    --  and lifetime. The caller interprets the bytes according to Param_Name.
    --  Param_Value_Size_Ret can be null when the byte count is not needed.
+
+   function Set_Kernel_Arg
+     (Item      : Kernel;
+      Arg_Index : UInt;
+      Arg_Size  : Size_T;
+      Arg_Value : System.Address) return Int
+     with Import, Convention => C, External_Name => "clSetKernelArg";
+   --  Zero-based index, native byte size, and address of read-only argument storage.
+   --  Pass System.Null_Address where allowed (e.g. local memory). Argument bytes
+   --  are copied during the call; the kernel does not retain memory objects.
 
 private
    type Platform_ID is new System.Address;

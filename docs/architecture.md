@@ -327,15 +327,15 @@ and the definitions agree across executable devices. A contradictory or
 unwritten creation reply does not establish ownership; no guessed reference
 is released. A written creation status is preserved even on success.
 
-`Close` on an empty owner does nothing. On success it releases the owner's
-reference and empties the owner; on failure the owner remains open for retry.
-Finalization attempts one best-effort release and contains exceptions. An Ada
-owner becoming empty is not proof of native destruction: a sibling kernel
+`Close` releases the owner's kernel reference before any managed argument
+references. Kernel release failure leaves it open for retry. See the argument
+cleanup rules below for the closed-but-pending state and finalization. An Ada
+owner becoming closed is not proof of native destruction: a sibling kernel
 has its own attachment and an externally retained reference can keep the same
 kernel alive. A live native kernel keeps the Program alive, and that Program
 keeps its Context alive, even after both Ada parents close or finalize. The
 binding neither retains these parents nor stores Ada references to their
-owners; no queue or buffer is retained. `Borrow`, `Associated_Program`, and
+owners; no queue is retained. `Borrow`, `Associated_Program`, and
 `Associated_Context` expose borrowed identities, not additional owned
 references. Use them only while a native owner or attachment makes them live.
 Native `clBuildProgram` may reject a build with `CL_INVALID_OPERATION` while
@@ -357,6 +357,70 @@ bytes and per-work-item private memory bytes preserve all of `cl_ulong`.
 the runtime's all-zero result is preserved. Kernel-specific limits differ
 from device-wide limits. Preferred multiples and memory use depend on the
 implementation; these observations alone cannot establish that an NDRange
-is valid. Argument-dependent local memory use needs further treatment in
-OPENCL-010. See the [selector availability notes](abi.md#kernel-information-and-work-group-information)
+is valid. See the [selector availability notes](abi.md#kernel-information-and-work-group-information)
 and [kernel qualification record](qualification/opencl-009.md).
+
+## Managed kernel arguments
+
+`Set_Argument` overloads take zero-based `Argument_Index` (`cl_uint`) and a
+typed scalar or managed Buffer. `Set_Local_Argument` requests positive local
+bytes. The native argument count is validated without narrowing; no dense
+allocation depends on that count. Managed scalar typing ensures size, layout
+and representation, not that the declared OpenCL C type matches. A matching
+OpenCL C executable is the caller's responsibility. See the [scalar ABI](abi.md#kernel-argument-storage).
+
+Each sparse slot stores its index, a binding kind (`Unset`, `Scalar`, `Buffer`,
+`Local_Memory`, `Uncertain`), scalar representation or local byte count when
+known, and at most one owned buffer reference. Untracked indices are unset.
+Setters validate the open owner, index, metadata and limits before reserving
+any needed slot. Buffer setters require an open non-null Buffer with the same
+native context; metadata failures are preserved. No managed argument points
+to an Ada Buffer owner. Storage reservation failure is local and precedes
+native reference acquisition or argument changes.
+
+| Native outcome | Managed state and reference behavior |
+| --- | --- |
+| Candidate retain fails | Keep the old slot unchanged; no native assignment. |
+| Native assignment succeeds | Commit the slot and its candidate reference, then release the old reference. Even self-replacement retains first and releases afterward. |
+| Ordinary native assignment error | Keep the old slot unchanged and release the candidate, if acquired. |
+| `CL_OUT_OF_RESOURCES` or `CL_OUT_OF_HOST_MEMORY` | Report the assignment failure and mark the slot uncertain. The pinned spec permits keeping the old value or clearing it, not installing the candidate. Keep the old reference and local size upper bound; release the candidate. A successful reassignment restores known state. |
+| Candidate or superseded release fails | Report the exact release status in `Cleanup`, independent of `Assignment`. Store the obligation for `Retry_Cleanup`; further assignments are blocked while it is pending. |
+
+`clSetKernelArg` copies argument data and does not retain memory objects. The
+managed owner acquires one reference per buffer binding, even when the same
+buffer is used in multiple slots or kernels. `Retry_Cleanup` on an open owner
+only retries the single pending release. On `Close`, if the kernel release
+fails, no bindings or cleanup obligations are discarded. On success the
+kernel identity is immediately cleared, all argument releases are attempted,
+and only failed obligations remain. A closed owner cannot be reused until
+cleanup succeeds. Repeating `Close` (or calling `Retry_Cleanup`) on that
+closed owner retries release obligations without releasing the kernel again.
+`Has_Pending_Cleanup` is independent of `Is_Open`. Finalization does at most
+two passes and contains exceptions. A runtime refusing release can still
+leave native references outstanding. If the kernel cannot be released,
+finalization does not release buffers it may still need.
+
+`Argument_Limits` defaults to 128 tracked entries (configurable 0–4096),
+1 MiB per local argument, 4 MiB total dynamic local bytes, and the normal
+metadata budget. Each assignment allocates at most one fixed-size entry, and
+all other temporary argument storage is fixed-size stack storage. Each owner
+can hold at most 4096 tracked nodes and one extra release obligation. Closed
+cleanup reuses the same nodes, not a second data structure. Limit checks
+subtract from the remaining aggregate budget to avoid overflow and exclude
+the replaced slot; any *other* uncertain former local slot is conservatively
+charged its previous size. `Bound_Local_Memory_Bytes` reports only requested
+dynamic bytes and fails if any slot is uncertain. It is distinct from native
+`CL_KERNEL_LOCAL_MEM_SIZE` (implementation/compiler requirements, static and
+per spec dynamic bytes), and from device-wide capacity. Do not add the dynamic
+total to the native value or use either as a guarantee of launch fit.
+
+`Arguments_Ready` checks that all native indices have a known managed binding
+(including the vacuously ready zero-argument kernel). It does not prove that
+the signature, queue, device, geometry, or resource usage permits execution.
+Release debt does not undo a committed binding. Synchronize all operations
+on a given owner, including inspections, closure and Raw access, and keep
+input owners live throughout a call. Independent owners may be used in
+parallel. Raw borrowing remains non-owning; an external native kernel retain
+does not extend argument-buffer lifetimes. After managed closure, external
+Raw users must own any buffer references they still need. Direct Raw argument
+mutation invalidates managed bookkeeping; inspections cannot detect it.

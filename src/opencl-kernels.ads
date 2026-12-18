@@ -1,13 +1,14 @@
 --  SPDX-License-Identifier: Apache-2.0
 
 private with Ada.Finalization;
+with OpenCL.Buffers;
 with OpenCL.Discovery;
 with OpenCL.Programs;
 with OpenCL.Raw;
 with OpenCL.Results;
 
 package OpenCL.Kernels is
-   --  Named kernels and bounded metadata; no argument binding or execution.
+   --  Named kernels, bounded metadata and typed arguments; no execution.
    --  The caller must synchronize access, closure and finalization of the
    --  same owner, and keep input owners and borrowed devices live during calls.
 
@@ -15,7 +16,9 @@ package OpenCL.Kernels is
    --  Initially empty. An open owner holds one native reference. A live
    --  native kernel keeps its program, and transitively its context, alive
    --  independently of the Ada owners. Closing an owner need not destroy
-   --  the native object if another native reference remains.
+   --  the native object if another native reference remains. Finalization
+   --  makes at most two best-effort cleanup passes and contains exceptions;
+   --  a refusing runtime may leave native references outstanding.
 
    Default_Max_Name_Bytes : constant Discovery.Native_Size := 4_096;
    --  Maximum temporary native name storage, including the terminating NUL.
@@ -34,8 +37,10 @@ package OpenCL.Kernels is
    --  @param Max_Name_Bytes The native storage budget, including the NUL.
 
    procedure Close (Owner : in out Kernel; Result : out Results.Outcome);
-   --  Empty owners make no native call. Failure leaves the owner open for
-   --  retry. Finalization attempts one best-effort release.
+   --  Kernel release failure leaves the owner open with all bindings intact.
+   --  On kernel release success, the owner is closed even if an argument
+   --  reference release fails. Call Close again or Retry_Cleanup to retry.
+   --  An empty owner without cleanup obligations makes no native call.
    --  @param Owner The kernel owner.
    --  @param Result The release outcome.
 
@@ -46,6 +51,9 @@ package OpenCL.Kernels is
 
    function Borrow (Owner : Kernel) return Raw.Kernel;
    --  No retain or ownership transfer. Do not release a borrowed identity.
+   --  Independently retaining a kernel does not retain its argument buffers.
+   --  Raw users must maintain those lifetimes after managed closure. Direct
+   --  Raw argument mutation invalidates managed bookkeeping assumptions.
    --  @param Owner The kernel owner.
    --  @return The native identity, or null if empty.
 
@@ -61,6 +69,115 @@ package OpenCL.Kernels is
    --  Results carrying native size_t work-group values.
    package Memory_Sizes is new Results.Scalars (Discovery.Byte_Count);
    --  Results carrying full-width native cl_ulong byte counts.
+
+   subtype Argument_Index is Raw.UInt;
+   --  Zero-based native cl_uint, checked against the native argument count.
+
+   type Scalar_Representation is
+     (Signed_8, Unsigned_8, Signed_16, Unsigned_16, Signed_32, Unsigned_32,
+      Signed_64, Unsigned_64, Binary_32, Binary_64);
+   type Binding_Kind is (Unset, Scalar, Buffer, Local_Memory, Uncertain);
+   type Binding_State (Kind : Binding_Kind := Unset) is record
+      case Kind is
+         when Scalar => Representation : Scalar_Representation;
+         when Local_Memory => Bytes : Discovery.Byte_Count;
+         when others => null;
+      end case;
+   end record;
+   package Argument_States is new Results.Scalars (Binding_State);
+   package Readiness is new Results.Scalars (Boolean);
+
+   subtype Tracked_Entry_Limit is Natural range 0 .. 4_096;
+   type Argument_Limits is record
+      Max_Entries : Tracked_Entry_Limit := 128;
+      Max_Local_Argument_Bytes : Discovery.Byte_Count := 1_048_576;
+      Max_Local_Total_Bytes : Discovery.Byte_Count := 4_194_304;
+      Metadata : Discovery.Limits := Discovery.Default_Limits;
+   end record;
+   --  Per-call limits. At most one entry allocation per assignment; existing
+   --  entries stay allocated until close. A lower limit can reject replacement.
+   --  Byte budgets are host policy, not device or kernel capacity checks.
+   Default_Argument_Limits : constant Argument_Limits := (others => <>);
+
+   type Assignment_Result is record
+      Assignment : Results.Outcome;
+      Cleanup : Results.Outcome := (Kind => Results.Success, Status => <>);
+   end record;
+   --  Assignment carries the validation, retain or native assignment outcome.
+   --  Cleanup independently carries a failed candidate or superseded release.
+   --  Assignment success stands even if Cleanup failed. While cleanup is
+   --  pending, setters reject locally; use Retry_Cleanup and then retry.
+
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Raw.Char;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Assign a signed 8-bit scalar. Typed setters specify ABI representation,
+   --  not the kernel signature; callers must match the OpenCL C parameter.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Raw.UChar;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Assign an unsigned 8-bit scalar.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Raw.Short;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Assign a signed 16-bit scalar.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Raw.UShort;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Assign an unsigned 16-bit scalar.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Raw.Int;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Assign a signed 32-bit scalar.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Raw.UInt;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Assign an unsigned 32-bit scalar.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Raw.Long;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Assign a signed 64-bit scalar.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Raw.ULong;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Assign an unsigned 64-bit scalar.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Raw.Float;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Assign an IEEE binary32 scalar on qualified targets.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Raw.Double;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Assign an IEEE binary64 scalar on qualified targets; requires a matching
+   --  executable, not universal device FP64 support.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Buffers.Buffer;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  On success hold one independent native reference per bound index.
+   --  The managed Buffer owner is needed only during this call.
+   procedure Set_Local_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Bytes : Discovery.Byte_Count;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Request positive dynamic local bytes, represented as native size_t.
+
+   function Argument_State
+     (Owner : Kernel; Index : Argument_Index; Budget : Discovery.Limits := Discovery.Default_Limits)
+      return Argument_States.Result;
+   --  Managed state at a valid index, including Unset and Uncertain.
+   function Number_Of_Assigned_Arguments (Owner : Kernel) return Counts.Result;
+   --  Number of known assigned indices. Does not count uncertain entries.
+   function Arguments_Ready
+     (Owner : Kernel; Budget : Discovery.Limits := Discovery.Default_Limits) return Readiness.Result;
+   --  True if every native index has a known managed assignment (including
+   --  the zero-argument case). Not a signature or execution check. Cleanup
+   --  debt is reported separately and does not undo a committed assignment.
+   function Bound_Local_Memory_Bytes (Owner : Kernel) return Memory_Sizes.Result;
+   --  Sum of managed dynamic requests only. Fails if any state is uncertain.
+   function Has_Pending_Cleanup (Owner : Kernel) return Boolean;
+   --  Release debt, independent of whether the kernel is open.
+   procedure Retry_Cleanup (Owner : in out Kernel; Result : out Results.Outcome);
+   --  Retry only pending releases; when closed, attempt each remaining buffer
+   --  once. Returns the first error, preserving every failed obligation.
 
    type Work_Group_Dimensions is array (Positive range 1 .. 3) of Discovery.Native_Size
      with Convention => C;
@@ -127,8 +244,8 @@ package OpenCL.Kernels is
    function Local_Memory_Size
      (Owner : Kernel; Device : Discovery.Device; Budget : Discovery.Limits := Discovery.Default_Limits)
       return Memory_Sizes.Result;
-   --  Implementation-dependent. Argument-dependent local memory needs
-   --  separate treatment when kernel arguments are supported.
+   --  Native query, including implementation requirements and (per spec)
+   --  dynamic argument bytes. Do not add Bound_Local_Memory_Bytes to it.
    --  @param Owner An open kernel.
    --  @param Device The explicit non-null borrowed device identity.
    --  @param Budget Bounds native metadata storage.
@@ -153,8 +270,21 @@ package OpenCL.Kernels is
    --  @return Native private memory bytes, or a failure.
 
 private
+   type Argument_Entry;
+   type Entry_Access is access Argument_Entry;
+   type Argument_Entry is record
+      Index : Argument_Index;
+      State : Binding_State;
+      Memory : Raw.Mem;
+      Local_Upper_Bound : Discovery.Byte_Count;
+      Next : Entry_Access;
+   end record;
+
    type Kernel is new Ada.Finalization.Limited_Controlled with record
       ID : Raw.Kernel := Raw.Null_Kernel;
+      Entries : Entry_Access;
+      Tracked : Tracked_Entry_Limit := 0;
+      Pending : Raw.Mem := Raw.Null_Mem;
    end record;
 
    overriding procedure Finalize (Owner : in out Kernel);

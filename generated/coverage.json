@@ -2,23 +2,23 @@
   "core_versions": [
     {
       "commands": {
-        "deferred": 26,
-        "generated": 32,
+        "deferred": 25,
+        "generated": 33,
         "registered": 66,
         "unsupported": 8
       },
       "constants": {
-        "deferred": 177,
-        "generated": 92,
+        "deferred": 174,
+        "generated": 95,
         "registered": 314,
         "unsupported": 45
       },
       "feature": "CL_VERSION_1_0",
       "types": {
         "deferred": 15,
-        "generated": 34,
+        "generated": 36,
         "registered": 55,
-        "unsupported": 6
+        "unsupported": 4
       },
       "version": "1.0"
     },
@@ -6600,7 +6600,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Set_Kernel_Arg",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_int",
@@ -6617,8 +6617,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clSetKernelArgDevicePointerEXT": {
         "abi_annotations": {
@@ -18837,7 +18837,7 @@
         "status": "deferred"
       },
       "CL_INVALID_ARG_INDEX": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Arg_Index",
         "expression": "-49",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -18849,11 +18849,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_ARG_SIZE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Arg_Size",
         "expression": "-51",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -18865,11 +18865,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_ARG_VALUE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Arg_Value",
         "expression": "-50",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -18881,8 +18881,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_BINARY": {
         "ada": "OpenCL.Raw.Invalid_Binary",
@@ -30473,7 +30473,7 @@
         "status": "deferred"
       },
       "cl_double": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Double",
         "constant_dependencies": [],
         "dependencies": [
           "double",
@@ -30488,8 +30488,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "cl_double: no ABI mapping for basetype double",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "cl_dx9_device_set_intel": {
         "ada": null,
@@ -30694,7 +30694,7 @@
         "status": "deferred"
       },
       "cl_float": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Float",
         "constant_dependencies": [],
         "dependencies": [
           "float",
@@ -30709,8 +30709,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "cl_float: no ABI mapping for basetype float",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "cl_gl_context_info": {
         "ada": null,
@@ -32665,8 +32665,8 @@
         ],
         "kind": "basetype",
         "membership": [],
-        "reason": "double: no ABI mapping for basetype double",
-        "status": "unsupported"
+        "reason": "used by an emitted mapping; no separate Ada declaration",
+        "status": "deferred"
       },
       "dxgiformat.h": {
         "ada": null,
@@ -32694,8 +32694,8 @@
         ],
         "kind": "basetype",
         "membership": [],
-        "reason": "float: no ABI mapping for basetype float",
-        "status": "unsupported"
+        "reason": "used by an emitted mapping; no separate Ada declaration",
+        "status": "deferred"
       },
       "int": {
         "ada": null,
@@ -32950,22 +32950,22 @@
   "target": "GNAT/Linux C ABI with OpenCL ICD; qualification recorded separately",
   "totals": {
     "commands": {
-      "deferred": 165,
-      "generated": 33,
+      "deferred": 164,
+      "generated": 34,
       "registered": 252,
       "unsupported": 54
     },
     "constants": {
-      "deferred": 1166,
-      "generated": 99,
+      "deferred": 1163,
+      "generated": 102,
       "registered": 1334,
       "unsupported": 69
     },
     "types": {
-      "deferred": 133,
-      "generated": 37,
+      "deferred": 135,
+      "generated": 39,
       "registered": 249,
-      "unsupported": 79
+      "unsupported": 75
     }
   }
 }

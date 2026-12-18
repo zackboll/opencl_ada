@@ -624,9 +624,32 @@ class PinnedRegistryTests(unittest.TestCase):
                 self.assertEqual(actual.render(policy.TYPES), result)
                 self.assertEqual([arg.render(policy.TYPES) for arg in args], formals)
                 self.assertIn(name, policy.COMMANDS)
-        for name in ("clSetKernelArg", "clEnqueueNDRangeKernel", "clCreateKernelsInProgram",
+        for name in ("clEnqueueNDRangeKernel", "clCreateKernelsInProgram",
                      "clCloneKernel", "clGetKernelArgInfo"):
             self.assertNotIn(name, policy.COMMANDS)
+
+    def test_set_kernel_arg_const_void(self):
+        cmd = self.api.commands["clSetKernelArg"]
+        result, args = commands.lower(self.api, cmd)
+        self.assertEqual(result.render(policy.TYPES), "Int")
+        self.assertEqual([a.render(policy.TYPES) for a in args],
+                         ["Kernel", "UInt", "Size_T", "System.Address"])
+        self.assertEqual((cmd.parameters[3].type.base, cmd.parameters[3].type.pointers), ("void", 1))
+        self.assertTrue(args[3].const)
+
+    def test_kernel_argument_float_whitelist(self):
+        ada, _, _ = emit.raw(self.api, self.pins)
+        self.assertIn("type Float is new Interfaces.C.C_float;", ada)
+        self.assertIn("type Double is new Interfaces.C.double;", ada)
+        for name in ("float", "double", "cl_half", "cl_float2", "cl_double2"):
+            self.assertNotIn(name, policy.TYPES)
+        for name in ("float", "double"):
+            with self.subTest(name=name), self.assertRaises(Unsupported):
+                resolve(self.api, name)
+        types = dict(self.api.types)
+        types["cl_float"] = replace(types["cl_float"], alignment=8)
+        with self.assertRaisesRegex(Unsupported, "unexpected floating-point typedef"):
+            resolve(replace(self.api, types=types), "cl_float")
 
     def test_kernel_selector_types(self):
         for name in ("cl_kernel_info", "cl_kernel_work_group_info"):

@@ -2,7 +2,7 @@
 """Assemble the selected binding and return the identities actually emitted."""
 
 from . import commands, policy, target
-from .ada_types import NativeInteger, Scalar, resolve
+from .ada_types import NativeFloat, NativeInteger, Scalar, resolve
 from .constants import literal
 from .dependencies import order
 from .model import RegistryError
@@ -138,6 +138,9 @@ PROGRAM_DOCS = {
     "clReleaseKernel": ["Release one native kernel reference."],
     "clGetKernelInfo": INFO_COMMENT,
     "clGetKernelWorkGroupInfo": INFO_COMMENT,
+    "clSetKernelArg": ["Zero-based index, native byte size, and address of read-only argument storage.",
+                       "Pass System.Null_Address where allowed (e.g. local memory). Argument bytes",
+                       "are copied during the call; the kernel does not retain memory objects."],
 }
 
 
@@ -212,7 +215,7 @@ def raw(registry, pins):
     for name in order(names, selected_parents):
         ada = names[name]
         representation, _ = representations[name]
-        if isinstance(representation, (Scalar, NativeInteger)):
+        if isinstance(representation, (Scalar, NativeInteger, NativeFloat)):
             # Use distinct Ada integer types for semantic checking, even when
             # different C typedef names share a representation. Inherit the
             # qualified fixed-width layout or the compiler's native C layout.

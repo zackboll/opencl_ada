@@ -21,7 +21,7 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clGetProgramInfo": "Get_Program_Info", "clGetProgramBuildInfo": "Get_Program_Build_Info",
             "clCreateKernel": "Create_Kernel", "clRetainKernel": "Retain_Kernel",
             "clReleaseKernel": "Release_Kernel", "clGetKernelInfo": "Get_Kernel_Info",
-            "clGetKernelWorkGroupInfo": "Get_Kernel_Work_Group_Info"}
+            "clGetKernelWorkGroupInfo": "Get_Kernel_Work_Group_Info", "clSetKernelArg": "Set_Kernel_Arg"}
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
@@ -36,7 +36,10 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_program": "Program", "cl_program_info": "Program_Info",
          "cl_program_build_info": "Program_Build_Info", "cl_build_status": "Build_Status",
          "cl_kernel": "Kernel", "cl_kernel_info": "Kernel_Info",
-         "cl_kernel_work_group_info": "Kernel_Work_Group_Info"}
+         "cl_kernel_work_group_info": "Kernel_Work_Group_Info", "cl_float": "Float", "cl_double": "Double"}
+# Only these exact scalar typedefs (not their aliases or pointer forms) are qualified.
+FLOAT_TYPEDEFS = {"cl_float": ("float", 4, "Interfaces.C.C_float"),
+                  "cl_double": ("double", 8, "Interfaces.C.double")}
 NULL_HANDLES = {"cl_platform_id": "Null_Platform", "cl_device_id": "Null_Device",
                 "cl_context": "Null_Context", "cl_command_queue": "Null_Command_Queue",
                 "cl_mem": "Null_Mem", "cl_event": "Null_Event", "cl_program": "Null_Program",
@@ -55,7 +58,8 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateKernel", "program"): "On_Program",
                ("clGetKernelWorkGroupInfo", "device"): "On_Device",
                **{(name, "kernel"): "Item" for name in
-                  ("clRetainKernel", "clReleaseKernel", "clGetKernelInfo", "clGetKernelWorkGroupInfo")},
+                   ("clRetainKernel", "clReleaseKernel", "clGetKernelInfo", "clGetKernelWorkGroupInfo",
+                    "clSetKernelArg")},
                **{(name, "program"): "Item" for name in
                   ("clRetainProgram", "clReleaseProgram", "clBuildProgram", "clGetProgramInfo",
                    "clGetProgramBuildInfo")},
@@ -177,6 +181,9 @@ CONSTANTS = {
     "CL_KERNEL_LOCAL_MEM_SIZE": ("Kernel_Local_Mem_Size", "cl_kernel_work_group_info"),
     "CL_KERNEL_PREFERRED_WORK_GROUP_SIZE_MULTIPLE": ("Kernel_Preferred_Work_Group_Size_Multiple", "cl_kernel_work_group_info"),
     "CL_KERNEL_PRIVATE_MEM_SIZE": ("Kernel_Private_Mem_Size", "cl_kernel_work_group_info"),
+    "CL_INVALID_ARG_INDEX": ("Invalid_Arg_Index", "cl_int"),
+    "CL_INVALID_ARG_VALUE": ("Invalid_Arg_Value", "cl_int"),
+    "CL_INVALID_ARG_SIZE": ("Invalid_Arg_Size", "cl_int"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

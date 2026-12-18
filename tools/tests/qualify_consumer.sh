@@ -42,6 +42,11 @@ qualify_example() (
                     'Kernel, program and context explicitly closed'; do
             printf '%s\n' "$output" | grep -Fq "$line"
         done
+    elif [ "$2" = opencl_managed_arguments ]; then
+        for line in '  Device: ' 'Arguments ready after original buffer owner closed' \
+                    '  Managed dynamic local bytes: 64' 'All owners closed; kernel not executed'; do
+            printf '%s\n' "$output" | grep -Fq "$line"
+        done
     fi
     printf 'PASS: independent Ada-only Alire consumer %s\n' "$2"
 )
@@ -53,6 +58,7 @@ qualify_example "$root/examples/queues" opencl_managed_queue
 qualify_example "$root/examples/buffers" opencl_managed_buffer
 qualify_example "$root/examples/programs" opencl_managed_program
 qualify_example "$root/examples/kernels" opencl_managed_kernel
+qualify_example "$root/examples/arguments" opencl_managed_arguments
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -61,7 +67,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"
