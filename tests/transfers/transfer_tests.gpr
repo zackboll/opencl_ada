@@ -1,0 +1,42 @@
+--  SPDX-License-Identifier: Apache-2.0
+with "opencl_ada";
+
+project Transfer_Tests is
+   type Mode is ("abi", "mock", "live");
+   Target : Mode := external ("TRANSFER_TEST_MODE", "abi");
+   for Object_Dir use "obj/" & Target;
+   for Exec_Dir use "bin";
+   for Source_Dirs use (Target);
+   for Main use ("transfer_" & Target & ".adb");
+   for Languages use ("Ada", "C");
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnata");
+      for Default_Switches ("C") use
+        ("-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread", "-fexceptions",
+         "-I" & OpenCL_Ada'Project_Dir & "upstream/khronos/headers");
+   end Compiler;
+
+   package Linker is
+      case Target is
+         when "abi" =>
+            for Default_Switches ("Ada") use
+              ("-Wl,--wrap=clEnqueueReadBuffer", "-Wl,--wrap=clEnqueueWriteBuffer",
+               "-Wl,--wrap=clRetainCommandQueue", "-Wl,--wrap=clReleaseCommandQueue");
+         when "mock" =>
+            for Default_Switches ("Ada") use
+              ("-pthread", "-Wl,--wrap=__gnat_malloc", "-Wl,--wrap=__gnat_free",
+               "-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetDeviceIDs", "-Wl,--wrap=clCreateContext",
+               "-Wl,--wrap=clRetainContext", "-Wl,--wrap=clReleaseContext", "-Wl,--wrap=clCreateCommandQueue",
+               "-Wl,--wrap=clRetainCommandQueue", "-Wl,--wrap=clReleaseCommandQueue",
+               "-Wl,--wrap=clGetCommandQueueInfo", "-Wl,--wrap=clFlush", "-Wl,--wrap=clFinish",
+               "-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clRetainMemObject", "-Wl,--wrap=clReleaseMemObject",
+               "-Wl,--wrap=clGetMemObjectInfo", "-Wl,--wrap=clEnqueueReadBuffer",
+               "-Wl,--wrap=clEnqueueWriteBuffer", "-Wl,--wrap=clGetEventInfo",
+               "-Wl,--wrap=clGetEventProfilingInfo", "-Wl,--wrap=clRetainEvent", "-Wl,--wrap=clReleaseEvent",
+               "-Wl,--wrap=clWaitForEvents", "-Wl,--wrap=clEnqueueMarkerWithWaitList");
+         when "live" =>
+            for Default_Switches ("Ada") use ("-pthread");
+      end case;
+   end Linker;
+end Transfer_Tests;

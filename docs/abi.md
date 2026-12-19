@@ -119,8 +119,20 @@ the event result is different from passing a pointer to `Null_Event`.
 The C write source is `const void *`; the read destination is `void *`.
 Both use `System.Address` in Ada. The Raw caller is responsible for supplying
 valid storage, respecting constness and retaining that storage until native
-completion. The Raw flags and event arguments do not provide managed
-nonblocking transfers; the separate event API manages marker and barrier events.
+completion. In contrast, `OpenCL.Events.Transfers` passes `CL_FALSE` with
+private staging and a writable event output. It uses the existing queue
+retain/release and wait/query/finish imports. The sole Raw additions are
+`Command_Read_Buffer` (`0x11F3`) and `Command_Write_Buffer` (`0x11F4`), both
+`Command_Type`.
+
+The [independent nonblocking oracle](../tests/transfers/abi/transfer_oracle.c)
+checks four signatures against pinned headers and five wrapped calls. It
+sets the high bit of both `size_t` arguments, checks the exact host address
+and byte direction, three ordered dependencies versus zero/null, writable
+completion storage and signed status propagation. Only two payload bytes are
+touched; the high counts are ABI sentinels, not live OpenCL requests. The
+[deferred model](../tests/transfers/mock/transfer_fixture.c) separately
+checks actual storage lifetime. Neither probe replaces the blocking tests.
 
 The pinned-header oracle checks both opaque layouts and null values, flag
 signedness/width, selectors and both event-pointer cases. It forwards offsets,

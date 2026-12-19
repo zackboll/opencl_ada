@@ -68,11 +68,15 @@ BEHAVIOR = (
     ("not blocking", WRITE_CALL, WRITE_CALL.replace("True_Value", "False_Value"), "not a blocking transfer"),
     ("non-null event wait count", WRITE_CALL, WRITE_CALL.replace("0, null, null", "1, null, null"),
      "non-null event arguments"),
+)
+# Range and context validation is shared with nonblocking transfers.
+RANGES = "src/opencl-buffer_ranges.adb"
+SHARED = (
     ("missing range check", "         elsif Start > Extent.Value or else Count > Extent.Value - Start then\n"
-     "            return (Kind => R.Invalid_Argument, Status => <>);\n", "",
+     "            return Reject (R.Invalid_Argument);\n", "",
      "unexpected enqueue \\(local rejection bypassed\\)"),
     ("missing context check", "               elsif Queue_Context.Value /= Memory_Context.Value then\n"
-     "                  return (Kind => R.Invalid_Argument, Status => <>);\n", "",
+     "                  return Reject (R.Invalid_Argument);\n", "",
      "unexpected enqueue \\(local rejection bypassed\\)"),
 )
 
@@ -107,6 +111,8 @@ if __name__ == "__main__":
     qualify("abi", ABI_CASES)
     qualify("mock", [
         (label, [(BODY, ((old, new),))], diagnostic, False) for label, old, new, diagnostic in BEHAVIOR
+    ] + [
+        (label, [(RANGES, ((old, new),))], diagnostic, False) for label, old, new, diagnostic in SHARED
     ] + [
         ("non-null event output", [(BODY, (
             ("      Max_Transfer_Bytes : D.Native_Size; Budget : D.Limits) return R.Outcome\n   is",

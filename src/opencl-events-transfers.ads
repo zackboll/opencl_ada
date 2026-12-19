@@ -1,0 +1,351 @@
+--  SPDX-License-Identifier: Apache-2.0
+
+private with Ada.Finalization;
+with OpenCL.Buffers;
+
+package OpenCL.Events.Transfers is
+   --  Nonblocking buffer reads and writes through binding-owned staging memory.
+   --
+   --  Caller storage is never forwarded to a nonblocking native transfer. A
+   --  write copies the caller's bytes into private staging before enqueue, so
+   --  the caller may modify or discard its array once Enqueue_Write returns.
+   --  A read targets private staging; bytes reach the caller only through
+   --  Copy_Result after successful completion is established. This costs one
+   --  extra host copy per transfer; the API is deliberately not zero-copy.
+   --
+   --  Staging is reclaimed only after OpenCL is known to have stopped
+   --  accessing it: a successful clWaitForEvents, an exact negative terminal
+   --  command status, or a successful clFinish of the retained
+   --  queue. Enqueue acceptance, a failed wait or query, or a wish to discard
+   --  the transfer never establishes this.
+   --
+   --  State         Meaning; permitted operations
+   --  Empty         Initial or closed. Enqueue_*; Close is a no-op.
+   --  Pending       Accepted with an owned event. Poll, Wait, Synchronize,
+   --                Borrow. Close refuses without releasing anything.
+   --  Unknown       Accepted with an owned event; the last observation was
+   --                inconclusive (failed wait/query). As for Pending.
+   --  Untracked     Native success without an event, or native failure with
+   --                an unexpected (never adopted) event. Staging may still be
+   --                accessed. Synchronize only; Close refuses.
+   --  Needs_Sync    Poll saw CL_COMPLETE. Wait or Synchronize before host use.
+   --  Completed     Synchronized success. Copy_Result (reads), Borrow, Close.
+   --  Failed        Negative terminal status established. Borrow, Close.
+   --                No read data is ever exposed.
+   --  Queue_Finished  clFinish succeeded without an exact per-command status.
+   --                Close. No read data is exposed.
+   --  Cleanup_Debt  Staging reclaimed; an event and/or queue release failed.
+   --                Close retries exactly the outstanding releases.
+   --
+   --  Transitions: Empty -> Pending | Untracked on acceptance; Empty ->
+   --  Empty on rejection, or Cleanup_Debt if the rollback queue release
+   --  failed. Poll: Pending/Unknown -> Pending | Unknown | Needs_Sync | Failed.
+   --  Wait or Synchronize: Pending/Unknown/Needs_Sync -> Completed | Failed |
+   --  Unknown | Queue_Finished (failed Finish preserves state). Untracked -> Queue_Finished
+   --  via Synchronize. Completed | Failed | Queue_Finished | Cleanup_Debt ->
+   --  Empty | Cleanup_Debt via Close.
+   --
+   --  The caller must synchronize all access to one Transfer owner. Device
+   --  buffer access conflicts are not made safe automatically; order them
+   --  with explicit dependencies. Submit producer queues (e.g. Flush) where
+   --  cross-queue progress requires it. Event release does not cancel a
+   --  transfer and queue release may implicitly submit work. Satisfy any
+   --  waited-on native user events before non-event releases (including
+   --  enqueue failure rollback and finalization). Wait,
+   --  Synchronize and finalization may block indefinitely; there is no
+   --  timeout or cancellation. Raw callers remain responsible for any host
+   --  storage they pass directly to OpenCL.
+
+   type Transfer is limited private;
+   --  Starts Empty and cannot be copied. Owns at most one private staging
+   --  allocation, one completion-event reference and one independent native
+   --  queue reference retained for recovery.
+   --
+   --  FINALIZATION MAY BLOCK INDEFINITELY. Without established terminal
+   --  completion it waits on the owned event, then finishes the retained
+   --  queue. If neither establishes that native access ended, the staging
+   --  allocation and queue reference are deliberately abandoned (leaked)
+   --  instead of freed; the Event component still attempts release. Native
+   --  release failures at scope exit can leak references. Exceptions are
+   --  contained. This is an exceptional fail-closed path. Use Wait,
+   --  Synchronize and Close explicitly to observe cleanup failures.
+
+   type Direction is (To_Device, From_Device);
+   --  Transfer direction.
+   --  @enum To_Device Nonblocking write from a staging snapshot to the buffer.
+   --  @enum From_Device Nonblocking read from the buffer into staging.
+
+   type Transfer_State is
+     (Empty, Pending, Unknown, Untracked, Needs_Sync, Completed, Failed, Queue_Finished, Cleanup_Debt);
+   --  Local owner classification; see the package description.
+   --  @enum Empty No resources are owned.
+   --  @enum Pending Accepted with an owned event; completion not established.
+   --  @enum Unknown Accepted with an owned event; last observation inconclusive.
+   --  @enum Untracked Possibly accepted without a usable event; needs Synchronize.
+   --  @enum Needs_Sync Successful status observed without host synchronization.
+   --  @enum Completed Successful command completion and host synchronization established.
+   --  @enum Failed Negative terminal command status established.
+   --  @enum Queue_Finished Native access ended through clFinish; status unknown.
+   --  @enum Cleanup_Debt Only failed native reference releases remain.
+
+   Default_Max_Staging_Bytes : constant Discovery.Native_Size := Buffers.Default_Max_Transfer_Bytes;
+   --  Default per-transfer staging allocation budget (one MiB).
+
+   type Limits is record
+      Max_Transfer_Bytes : Discovery.Native_Size := Buffers.Default_Max_Transfer_Bytes;
+      Max_Staging_Bytes  : Discovery.Native_Size := Default_Max_Staging_Bytes;
+      Dependencies       : Events.Limits := Events.Default_Limits;
+   end record;
+   --  Bounds checked before any staging allocation or native transfer.
+   --  @field Max_Transfer_Bytes Transfer cap shared with blocking transfers.
+   --  @field Max_Staging_Bytes Staging allocation budget for one transfer.
+   --  @field Dependencies Dependency count bound; its Information budget also
+   --         bounds the buffer and queue validation queries.
+
+   Default_Limits : constant Limits := (others => <>);
+   --  Default nonblocking transfer bounds.
+
+   type Submission_State is
+     (Validation_Rejected, Metadata_Failed, Retain_Failed, Enqueue_Failed,
+      Accepted, Accepted_Without_Event, Failure_With_Event);
+   --  Outcome of one enqueue request.
+   --  @enum Validation_Rejected No transfer; local rejection or staging allocation failure.
+   --  @enum Metadata_Failed No transfer; a native validation query failed.
+   --  @enum Retain_Failed No transfer; the recovery queue retain failed.
+   --  @enum Enqueue_Failed Native enqueue failed without returning an event.
+   --  @enum Accepted Native success with an owned completion event (Pending).
+   --  @enum Accepted_Without_Event Native success without an event (Untracked).
+   --  @enum Failure_With_Event Native failure with an unexpected, unowned event (Untracked).
+
+   type Preflight_Phase is
+     (Destination, Dependency_List, Transfer_Range, Staging_Budget, Dependency_Marshalling,
+      Staging, Queue_Reference, Dispatched);
+   --  The phase that stopped progress, or Dispatched after native enqueue.
+   --  @enum Destination The destination owner must be Empty.
+   --  @enum Dependency_List Dependency count bound and null identities.
+   --  @enum Transfer_Range Owners, length, transfer cap, size_t, range and context.
+   --  @enum Staging_Budget Staging byte budget and Ada array representability.
+   --  @enum Dependency_Marshalling Native list allocation and event contexts.
+   --  @enum Staging Staging allocation; Resource_Limit on failure.
+   --  @enum Queue_Reference Independent recovery queue retain.
+   --  @enum Dispatched The native enqueue was called exactly once.
+
+   type Submission_Result is record
+      State       : Submission_State := Validation_Rejected;
+      Phase       : Preflight_Phase := Destination;
+      Validation  : Results.Outcome;
+      Retain      : Results.Outcome;
+      Acquisition : Results.Outcome;
+      Rollback    : Results.Outcome;
+   end record;
+   --  A native status is present in a field exactly when that call ran.
+   --  @field State Classified submission outcome.
+   --  @field Phase Last phase reached.
+   --  @field Validation Preflight outcome; Success once dispatched.
+   --  @field Retain clRetainCommandQueue outcome, when called.
+   --  @field Acquisition Exact clEnqueue*Buffer status and event acquisition.
+   --  @field Rollback clReleaseCommandQueue outcome when a rejected enqueue
+   --         released the recovery reference; failure leaves Cleanup_Debt.
+
+   type Observation is record
+      Waited          : Boolean := False;
+      Wait            : Results.Outcome;
+      Queried         : Boolean := False;
+      Query           : Results.Outcome;
+      Observed        : Boolean := False;
+      Execution       : Execution_Observation := (Queued, 0);
+      Finished        : Boolean := False;
+      Finish          : Results.Outcome;
+   end record;
+   --  Native statuses of one completion operation, kept independent.
+   --  @field Waited Whether clWaitForEvents was called.
+   --  @field Wait Exact native wait outcome, when called.
+   --  @field Queried Whether the execution status was queried.
+   --  @field Query Query outcome with its native error, when queried.
+   --  @field Observed Whether Execution holds a successfully queried status.
+   --  @field Execution Exact signed command execution status, when observed.
+   --  @field Finished Whether clFinish was called.
+   --  @field Finish Exact native clFinish outcome, when called.
+
+   type Completion_Result is record
+      State  : Transfer_State := Empty;
+      Detail : Observation;
+      Result : Results.Outcome;
+   end record;
+   --  Outcome of one Poll, Wait or Synchronize call.
+   --  @field State Owner state after the operation.
+   --  @field Detail Native observations made by this operation.
+   --  @field Result Success when a terminal state (Completed, Failed or
+   --         Queue_Finished) is now established; Invalid_Argument when the
+   --         operation does not apply; otherwise the first native failure,
+   --         or Inconsistent_Response for an unrecognized status. A successful
+   --         poll can also report Pending or Needs_Sync. Always check State.
+
+   type Cleanup_Result is record
+      Result        : Results.Outcome;
+      Event_Release : Results.Outcome;
+      Queue_Release : Results.Outcome;
+      Remaining     : Transfer_State := Empty;
+   end record;
+   --  Outcome of one Close call, with each native release kept separately.
+   --  @field Result Success when the owner is now Empty; Invalid_Argument when
+   --         Close refused because native access may continue; otherwise the
+   --         first native release failure.
+   --  @field Event_Release clReleaseEvent outcome, when called.
+   --  @field Queue_Release clReleaseCommandQueue outcome, when called.
+   --  @field Remaining Owner state after the call.
+
+   type Status_Report is record
+      State          : Transfer_State := Empty;
+      Kind           : Direction := To_Device;
+      Bytes          : Discovery.Byte_Count := 0;
+      Submission     : Submission_Result;
+      Last           : Observation;
+      Staging_Held   : Boolean := False;
+      Event_Owned    : Boolean := False;
+      Queue_Retained : Boolean := False;
+   end record;
+   --  Local snapshot; no native call is made.
+   --  @field State Current state.
+   --  @field Kind Direction of the current or last submission.
+   --  @field Bytes Requested byte count of the current or last submission.
+   --  @field Submission Result of the enqueue that opened the owner.
+   --  @field Last Most recent completion observation.
+   --  @field Staging_Held Whether a private staging allocation is held.
+   --  @field Event_Owned Whether a completion-event reference is held.
+   --  @field Queue_Retained Whether the recovery queue reference is held.
+
+   procedure Enqueue_Write
+     (Queue : Command_Queues.Command_Queue; Target : Buffers.Buffer; Offset : Discovery.Byte_Count;
+      Source : Buffers.Byte_Array; After : Dependencies; Owner : in out Transfer;
+      Result : out Submission_Result; Budget : Limits := Default_Limits);
+   --  Snapshot Source into staging and call clEnqueueWriteBuffer once with
+   --  CL_FALSE. Never waits, flushes, finishes, polls or retries. Source may
+   --  be modified or discarded once this returns.
+   --  @param Queue Open managed host queue.
+   --  @param Target Open device buffer in the queue's context.
+   --  @param Offset Destination byte offset.
+   --  @param Source Bytes to write, any lower bound; its positive length is the count.
+   --  @param After Live same-context dependencies in forwarding order, or empty.
+   --  @param Owner Empty destination; Pending or Untracked when accepted.
+   --  @param Result Submission details with exact native statuses.
+   --  @param Budget Transfer, staging and dependency limits.
+
+   procedure Enqueue_Read
+     (Queue : Command_Queues.Command_Queue; Source : Buffers.Buffer; Offset : Discovery.Byte_Count;
+      Length : Discovery.Byte_Count; After : Dependencies; Owner : in out Transfer;
+      Result : out Submission_Result; Budget : Limits := Default_Limits);
+   --  Call clEnqueueReadBuffer once with CL_FALSE into private staging. Never
+   --  waits, flushes, finishes, polls or retries. Data is available only
+   --  through Copy_Result after successful completion.
+   --  @param Queue Open managed host queue.
+   --  @param Source Open device buffer in the queue's context.
+   --  @param Offset Source byte offset.
+   --  @param Length Positive byte count.
+   --  @param After Live same-context dependencies in forwarding order, or empty.
+   --  @param Owner Empty destination; Pending or Untracked when accepted.
+   --  @param Result Submission details with exact native statuses.
+   --  @param Budget Transfer, staging and dependency limits.
+
+   function Is_Open (Owner : Transfer) return Boolean;
+   --  Inspect the local owner state.
+   --  @param Owner The transfer owner.
+   --  @return Whether Owner is not Empty; no native call is made.
+
+   function State (Owner : Transfer) return Transfer_State;
+   --  Inspect the local owner state.
+   --  @param Owner The transfer owner.
+   --  @return The local state; no native call is made.
+
+   function Status (Owner : Transfer) return Status_Report;
+   --  Inspect the local owner state and its recorded native outcomes.
+   --  @param Owner The transfer owner.
+   --  @return A local snapshot of state, submission and observations.
+
+   function Borrow (Owner : Transfer) return Identity;
+   --  Borrow the owned completion event for dependencies, status queries and
+   --  profiling. Ownership stays with Owner, which must stay open while the
+   --  identity is used. No separately closable event owner exists, so the
+   --  reference that proves staging safety cannot be released independently.
+   --  @param Owner The transfer owner.
+   --  @return The completion event identity, or null when none is owned.
+
+   procedure Poll (Owner : in out Transfer; Result : out Completion_Result;
+                   Budget : Discovery.Limits := Discovery.Default_Limits);
+   --  Query the command execution status once without waiting. CL_COMPLETE
+   --  gives Needs_Sync (not a host synchronization point, so use Wait or
+   --  Synchronize next), a negative status gives Failed, a queued, submitted or
+   --  running status leaves Pending, and a query failure or unrecognized
+   --  status gives Unknown. Applies to Pending and Unknown owners only.
+   --  @param Owner Transfer with an owned completion event.
+   --  @param Result Native observations and the resulting state.
+   --  @param Budget Bounds the event information query.
+
+   procedure Wait (Owner : in out Transfer; Result : out Completion_Result;
+                   Budget : Discovery.Limits := Discovery.Default_Limits);
+   --  Call clWaitForEvents once for the owned event; may block indefinitely.
+   --  Native success establishes Completed. After a native failure the
+   --  execution status is queried: a negative status establishes Failed.
+   --  CL_COMPLETE contradicts the failed wait; it gives Unknown with
+   --  Inconsistent_Response rather than success. Any other outcome gives
+   --  Unknown. Applies to Pending, Unknown and Needs_Sync owners only.
+   --  @param Owner Transfer with an owned completion event.
+   --  @param Result Native wait and query observations and the resulting state.
+   --  @param Budget Bounds the event information query.
+
+   procedure Synchronize (Owner : in out Transfer; Result : out Completion_Result;
+                          Budget : Discovery.Limits := Discovery.Default_Limits);
+   --  Explicit recovery: call clFinish once on the retained native queue
+   --  reference, which stays valid after the original queue owner closes. May
+   --  block indefinitely. On success native access has ended; an owned event
+   --  is then queried to give Completed or Failed, otherwise Queue_Finished,
+   --  which never exposes read data. On failure the state is unchanged. Never
+   --  resubmits. Applies to Pending, Unknown, Needs_Sync and Untracked owners only.
+   --  @param Owner Transfer with a retained queue reference.
+   --  @param Result Native finish and query observations and the resulting state.
+   --  @param Budget Bounds the event information query.
+
+   procedure Copy_Result (Owner : Transfer; Destination : in out Buffers.Byte_Array;
+                          Result : out Results.Outcome);
+   --  Copy exactly the requested bytes of a Completed read. Repeatable until
+   --  Close. Destination is in out, so a rejected call leaves every byte
+   --  unchanged. Invalid_Argument for writes, for every state other than
+   --  Completed, and when Destination'Length differs from the byte count.
+   --  @param Owner Read transfer owner.
+   --  @param Destination Any lower bound; length equal to the requested count.
+   --  @param Result Success or Invalid_Argument.
+
+   procedure Close (Owner : in out Transfer; Result : out Cleanup_Result);
+   --  Nonblocking cleanup. Empty: no-op success. Completed, Failed,
+   --  Queue_Finished or Cleanup_Debt: reclaim staging, then release the owned
+   --  event and queue references; a failed release keeps exactly that
+   --  reference as retryable Cleanup_Debt. Pending, Unknown, Needs_Sync or Untracked:
+   --  refuse with Invalid_Argument without any native call, keeping every
+   --  resource needed for completion or recovery. Releasing the queue
+   --  reference releases a non-event object: as for every owner, first
+   --  satisfy native user events that queued commands still wait on.
+   --  @param Owner Transfer owner.
+   --  @param Result Overall and per-reference release outcomes.
+
+private
+   type Staging_Access is access Buffers.Byte_Array;
+   --  Deliberately not a controlled owner: only explicit, justified paths
+   --  deallocate, so no subobject finalization can free in-flight staging.
+   --  @exclude
+
+   type Transfer is new Ada.Finalization.Limited_Controlled with record
+      Current    : Transfer_State := Empty;
+      Kind       : Direction := To_Device;
+      Bytes      : Discovery.Byte_Count := 0;
+      Staging    : Staging_Access;
+      Completion : Event;
+      Queue      : Raw.Command_Queue := Raw.Null_Command_Queue;
+      Submission : Submission_Result;
+      Last       : Observation;
+   end record;
+   --  @exclude
+
+   overriding procedure Finalize (Owner : in out Transfer);
+   --  @exclude
+   --  @param Owner The transfer owner leaving scope.
+end OpenCL.Events.Transfers;

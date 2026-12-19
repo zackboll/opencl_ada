@@ -260,6 +260,81 @@ creation, close and finalization against their use, and overlapping host
 storage access. Independent operations remain subject to the native runtime's
 threading and ordering contracts. See the [qualification record](qualification/opencl-007.md).
 
+## Managed nonblocking transfers
+
+[`OpenCL.Events.Transfers`](../src/opencl-events-transfers.ads) is a child of
+`Events` so it can reuse private event acquisition and dependency marshalling
+without exporting adoption. `Transfer` is limited and starts `Empty`.
+`Is_Open`, `State`, `Status` and `Borrow` are local observations. Serialize
+all access to one owner, including finalization. Separate owners do not share
+scratch space. The binding does not resolve conflicting device accesses.
+
+**Finalization may block indefinitely.** For observable outcomes, use `Wait`
+or `Synchronize`, then `Close`. Neither waiting nor queue synchronization has
+a production watchdog. Release is not cancellation. Submit cross-queue
+producers explicitly, normally with `Command_Queues.Flush`. A native queue
+release can itself flush. If mixing with Raw, satisfy waited-on user events
+before *any* non-event release, including failed-enqueue rollback or scope
+exit. Keep Raw host storage alive yourself.
+
+### Submission and ownership
+
+`Enqueue_Write` and `Enqueue_Read` select direction by construction. Both
+check an empty destination, bounded non-null dependencies (64 by default),
+positive byte count within **both** `Max_Transfer_Bytes` and `Max_Staging_Bytes`
+(default 1 MiB each), `Natural` staging bound and native `size_t` range.
+`OpenCL.Buffer_Ranges` shares owner, capacity, subtraction-based interval and
+context checks with blocking transfers. Each dependency must match the queue
+context. Metadata budgets apply to the fixed queries. Only after validation
+are any list and payload allocated. Allocation failure reports `Resource_Limit`.
+Limits cover payload bytes per owner, not allocator overhead or aggregate use.
+
+| Resource | Acquisition and use | End of ownership |
+| --- | --- | --- |
+| Caller array | Copy write bytes before dispatch; no borrowed pointer. Read destination used only by `Copy_Result`. | Reuse or discard immediately after the call. |
+| Private staging | One heap allocation per request reaching retain; one extra host copy per write or retrieval. | Free on safe rejection or terminal `Close`, never on inconclusive observation. |
+| Recovery queue | One successful `clRetainCommandQueue` before dispatch; no Ada owner pointer. | Roll back on clean failure, otherwise release at `Close`. |
+| Completion event | Only native success plus non-null output supplies one reference. | Borrow for dependencies, status or profiling until `Close`; never release a borrow. |
+| Buffer, context, dependencies | Native attachments protect accepted work. No extra binding retains. | Original owners may close after acceptance subject to user-event rules. The contiguous list itself lasts through dispatch only. |
+
+Dispatch uses `CL_FALSE` exactly once with writable event output, no polling,
+wait, finish, flush, retry or worker. Enqueue acceptance does not imply
+completion. `Submission_Result` distinguishes validation, metadata, retain,
+enqueue, malformed outputs and rollback. Keep the result of each operation;
+`Status` describes the dispatched request and latest observation, not a log.
+
+### Transitions
+
+| From | Operation and evidence | To |
+| --- | --- | --- |
+| Empty | Local, metadata or retain failure; no enqueue | Empty |
+| Empty | Failed enqueue, null event: free and roll back queue | Empty or Cleanup_Debt |
+| Empty | Success with event | Pending |
+| Empty | Success without event or failure with unexpected event (never adopted or released) | Untracked |
+| Pending, Unknown | Poll: positive known / unknown or query error / complete / negative | Pending / Unknown / Needs_Sync / Failed |
+| Pending, Unknown, Needs_Sync | Wait: success / error with exact negative / other error | Completed / Failed / Unknown |
+| Pending, Unknown, Needs_Sync, Untracked | Synchronize: failed Finish | unchanged |
+| Same | Successful Finish then complete / negative / absent or inconclusive event evidence | Completed / Failed / Queue_Finished |
+| Completed, Failed, Queue_Finished, Cleanup_Debt | Close | Empty or Cleanup_Debt |
+
+`Empty` also means closed; another `Close` succeeds. Other closes refuse
+without native calls. No open owner can be overwritten. `Close` frees safe
+staging once and retries only references whose releases failed. Reports keep
+wait, query, signed command status, finish and both releases distinct.
+
+A successful poll **is not host synchronization**, even for `CL_COMPLETE`.
+`Needs_Sync` requires `Wait` or `Synchronize`. Negative execution is terminal
+but never readable. Finish without command evidence permits discard only.
+Only `Completed` reads support repeatable `Copy_Result` until close. The
+`in out` destination must have exactly the requested length; any lower bound
+works. Rejection leaves all bytes unchanged.
+
+Finalization waits on a usable event and falls back to queue synchronization
+if needed. If unresolved, plain access and queue fields deliberately leak;
+only the event component attempts release. Release failures can also leak
+references. No orphan registry or hidden task exists. See the
+[qualification record](qualification/opencl-014.md) for evidence and limitations.
+
 ## Managed source programs
 
 `OpenCL.Programs.Program` starts empty and is limited. `Create_From_Source`
@@ -592,8 +667,8 @@ the native command's attachments. Retain-before-assignment, commit-before-old
 release, candidate rollback, uncertainty and retryable cleanup are unchanged;
 failed replacement cannot roll back accepted work. Callers must synchronize
 against simultaneous enqueue and argument mutation of the same kernel and
-against releases or conflicting buffer access. The binding does not pin host
-memory and does not offer asynchronous host transfers.
+against releases or conflicting buffer access. Asynchronous host transfers
+use a separate staging owner, never a pinned caller array.
 
 `Profiling` returns queued, submitted, start, or end as full unsigned 64-bit
 nanoseconds in the device timer domain. It does not wait, estimate, or use a
