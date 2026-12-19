@@ -10,3 +10,7 @@ bin/
 
 # Python generator bytecode
 __pycache__/
+
+# Local documentation qualification output
+/_site*/
+/tools/site/node_modules/

@@ -1,0 +1,113 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f8fb;
+  --surface: #fff;
+  --ink: #18263a;
+  --muted: #465970;
+  --line: #bdcada;
+  --accent: #07588a;
+  --code: #eaf0f7;
+  --on-accent: #fff;
+  font: 100%/1.6 system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111924;
+    --surface: #172332;
+    --ink: #e6edf5;
+    --muted: #adbed3;
+    --line: #465a72;
+    --accent: #94d2ff;
+    --code: #202f41;
+    --on-accent: #102033;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+a { color: var(--accent); text-underline-offset: .18em; }
+a:focus-visible, [tabindex]:focus-visible, summary:focus-visible {
+  outline: .16rem solid var(--accent);
+  outline-offset: .18rem;
+}
+h1, h2, h3, h4, h5 { line-height: 1.23; overflow-wrap: anywhere; }
+h1 { font-size: clamp(2rem, 6vw, 3.5rem); margin: .4em 0; letter-spacing: -.035em; }
+h2 { font-size: clamp(1.4rem, 3vw, 1.85rem); margin: 0 0 .7em; }
+h3 { font-size: 1.16rem; margin: 1.3em 0 .5em; }
+p, dd { max-width: 76ch; }
+main { padding-block: clamp(1.75rem, 5vw, 4rem); min-width: 0; }
+main section { margin-block: 2.75rem; }
+main section:last-child { margin-bottom: 0; }
+code { font: .92em/1.55 ui-monospace, monospace; overflow-wrap: anywhere; }
+pre, pre.ada-code-snippet {
+  margin: 1rem 0;
+  padding: .85rem 1rem;
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+  overflow: auto;
+}
+
+.wrap { width: min(100% - 2rem, 70rem); margin-inline: auto; }
+.site-header, .site-footer { background: var(--surface); padding-block: .9rem; }
+.site-header { border-bottom: 1px solid var(--line); }
+.site-footer { border-top: 1px solid var(--line); font-size: .9rem; color: var(--muted); }
+.site-header .wrap, .site-footer .wrap, .actions, .meta, .link-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .5rem 1.3rem;
+}
+.site-header .wrap, .site-footer .wrap { justify-content: space-between; }
+.site-header a { text-decoration: none; }
+.site-header a:hover, .site-header a[aria-current="page"] { text-decoration: underline; }
+.brand, .button { font-weight: 700; }
+.revision a { font: .83rem ui-monospace, monospace; overflow-wrap: anywhere; }
+.skip { position: absolute; left: 1rem; top: -5rem; padding: .6rem; background: var(--surface); }
+.skip:focus { top: .5rem; z-index: 1; }
+.hero {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: .23rem solid var(--accent);
+  border-radius: .5rem;
+  margin-top: 0;
+  padding: clamp(1.1rem, 4vw, 2.7rem);
+}
+.eyebrow, .meta { color: var(--muted); }
+.eyebrow { font: 700 .84rem ui-monospace, monospace; letter-spacing: .075em; text-transform: uppercase; }
+.meta > span { padding: .14rem .5rem; background: var(--code); border-radius: .25rem; font-size: .9rem; }
+.lede { font-size: clamp(1.12rem, 2.5vw, 1.38rem); max-width: 54ch; color: var(--muted); }
+.actions { margin-top: 1.4rem; }
+.button { border: 1px solid var(--accent); border-radius: .35rem; padding: .55rem .85rem; text-decoration: none; }
+.button:hover { text-decoration: underline; }
+.primary { background: var(--accent); color: var(--on-accent); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+.card { border: 1px solid var(--line); border-radius: .5rem; padding: 1.15rem; background: var(--surface); }
+.card > :first-child { margin-top: 0; }
+.link-list { list-style: none; padding: 0; margin: 0; }
+.on-page { border-block: 1px solid var(--line); padding: .8rem 0; margin: 1.6rem 0; }
+.contracts dt, .api-unit dt { font-weight: 700; margin-top: .75rem; }
+.contracts dd, .api-unit dd { margin-left: 0; }
+.example { border-top: 1px solid var(--line); padding-top: 1.2rem; }
+.example .note { border-left: .2rem solid var(--line); padding-left: .8rem; }
+.api-index li { padding-bottom: .3rem; }
+.api-unit ul { padding-left: 1.25rem; overflow-wrap: anywhere; }
+.api-unit h4:target { background: var(--code); outline: 1px solid var(--line); }
+.api-unit h4 { margin-top: 2rem; }
+.api-unit .breadcrumbs { font-size: .92rem; }
+.scroll-table { overflow: auto; margin: 1rem 0; }
+table { width: 100%; min-width: 29rem; border-collapse: collapse; background: var(--surface); }
+caption { text-align: left; font-weight: 700; margin-bottom: .5rem; }
+td, th { padding: .4rem .65rem; border: 1px solid var(--line); text-align: right; }
+th:first-child { text-align: left; }
+thead { background: var(--code); }
+summary { cursor: pointer; font-weight: 700; }
+.inventory li { overflow-wrap: anywhere; }
+
+@media (max-width: 36rem) {
+  .site-header .wrap, .site-footer .wrap, .link-list { gap: .35rem .85rem; }
+  .site-header nav { flex-basis: 100%; }
+  .api-unit ul { padding-left: 1.1rem; }
+}

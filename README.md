@@ -12,6 +12,13 @@ explicit kernel, marker and barrier dependencies, per-command completion and
 profiling. The library uses the system OpenCL loader. There are no managed
 user events or callbacks.
 
+## Documentation
+
+The [documentation website](https://zackboll.github.io/opencl_ada/) brings
+together getting started, the GNATdoc API reference, twelve runnable examples,
+and the declaration inventory. See the [documentation build guide](docs/site/README.md)
+to build and qualify the site from a local revision.
+
 ## Build and run
 
 On Debian 13 or Ubuntu 24.04, install [Alire](https://alire.ada.dev/) with a

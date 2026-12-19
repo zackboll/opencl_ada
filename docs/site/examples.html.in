@@ -1,0 +1,26 @@
+<h1>Working examples</h1>
+<p class="lede">Twelve independent Alire consumers, from inspecting a device to running a nonblocking command graph.</p>
+<p>Run these commands from the checkout root after <a href="../#getting-started">installing the prerequisites</a>. The commands select the PoCL CPU ICD explicitly. Some examples require a CPU device, profiling support, or a source compiler.</p>
+<nav class="on-page" aria-label="On this page">
+  <ul class="link-list">
+    <li><a href="#contracts">Contracts to know</a></li>
+    $example_links
+  </ul>
+</nav>
+
+<section aria-labelledby="contracts">
+  <h2 id="contracts">Contracts to know</h2>
+  <dl class="contracts">
+    <dt>Ownership and finalization</dt>
+    <dd>Managed owners are limited and cannot be copied. An open owner manages its native reference (a transfer also manages staging and recovery resources). Use explicit <code>Close</code> to observe cleanup failures; ordinary scope exit is best effort, not proof of native destruction. Keep owners live through use and synchronize access with closure and finalization. Native attachments can keep a child usable after its Ada parent closes.</dd>
+    <dt>Borrowed identities</dt>
+    <dd>Discovery identities and <code>Borrow</code> results do not retain anything or authorize release. Keep the native identity live for the entire use. A copied identity is not a second owner. Direct Raw mutation can invalidate managed bookkeeping.</dd>
+    <dt>Capabilities and errors</dt>
+    <dd>Choose an available device explicitly and check the capabilities needed for the operation. Passing Ada preflight does not guarantee native success. Test <code>Kind</code> before reading <code>Value</code>, and <code>Status.Present</code> before reading the exact signed <code>Status.Code</code>. A successful query can describe a failed command or build; keep the operation, query, and cleanup results distinct.</dd>
+    <dt>Ordering and blocking</dt>
+    <dd>Cross-queue dependencies require explicit submission of producer queues, normally with <code>Flush</code>. Enqueue acceptance is not completion. Native builds, blocking reads and writes, event waits, and queue <code>Finish</code> can block without a binding time limit. Transfer finalization may block indefinitely; release is not cancellation.</dd>
+  </dl>
+  <p><a href="$architecture">Full architecture and contracts</a> · <a href="../api/">Public API reference</a></p>
+</section>
+
+$examples

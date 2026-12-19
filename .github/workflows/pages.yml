@@ -1,0 +1,102 @@
+name: Documentation / GitHub Pages
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# Serialize main publications, including dispatches; PRs use separate groups.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and qualify documentation
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13.5'
+      - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
+        with:
+          version: '2.1.1'
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.5'
+          package-manager-cache: false
+      - name: Install pinned GNATdoc (Alire verifies archive integrity)
+        run: |
+          alr -n settings --global --set origins.archive.download_cmd \
+            'curl ${URL} -fL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 100 -o ${DEST}'
+          alr -n install --prefix="$RUNNER_TEMP/opencl-gnatdoc" gnatdoc_bin=26.0.0
+          echo "GNATDOC=$RUNNER_TEMP/opencl-gnatdoc/bin/gnatdoc" >> "$GITHUB_ENV"
+      - name: Generate twice and qualify the exact output
+        run: |
+          python3 tools/site/build.py "$RUNNER_TEMP/site"
+          PYTHONHASHSEED=8675309 python3 tools/site/build.py "$RUNNER_TEMP/site-repeat"
+          diff -r "$RUNNER_TEMP/site" "$RUNNER_TEMP/site-repeat"
+          echo 'PASS: independently generated site trees are byte-for-byte identical'
+          python3 tools/site/qualify.py "$RUNNER_TEMP/site" --negative-controls
+      - name: Exercise repository-prefix browser journeys without JavaScript
+        run: |
+          npm ci --prefix tools/site --ignore-scripts
+          tools/site/node_modules/.bin/playwright-core install --with-deps --only-shell chromium
+          node tools/site/browser.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/evidence"
+      - name: Record qualified file hashes and source provenance
+        run: |
+          (cd "$RUNNER_TEMP/site" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/evidence/files.sha256"
+          cp "$RUNNER_TEMP/site/provenance.json" "$RUNNER_TEMP/evidence/"
+          {
+            echo '### Qualified site provenance'
+            echo '```json'
+            cat "$RUNNER_TEMP/site/provenance.json"
+            echo '```'
+            echo 'Two clean builds matched byte-for-byte. The evidence artifact contains screenshots and per-file SHA-256 hashes.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: documentation-qualification
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: error
+      - name: Upload the qualified Pages artifact
+        if: github.repository == 'zackboll/opencl_ada' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        id: pages
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+          include-hidden-files: true
+      - name: Record Pages artifact ID
+        if: steps.pages.outputs.artifact_id != ''
+        env:
+          ARTIFACT_ID: ${{ steps.pages.outputs.artifact_id }}
+        run: |
+          echo "Qualified github-pages artifact ID: $ARTIFACT_ID" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy qualified Pages artifact
+    if: github.repository == 'zackboll/opencl_ada' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy this run's github-pages artifact
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

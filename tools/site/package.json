@@ -1,0 +1,7 @@
+{
+  "name": "opencl-ada-site-qualification",
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "1.61.1"
+  }
+}
