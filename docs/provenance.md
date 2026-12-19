@@ -117,3 +117,17 @@ fixture were written for this repository. The pinned Runtime Layer sections on
 and [profiling and flush](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L14429)
 inform the managed contract. No upstream files, attributions, pins or license
 changed.
+
+OPENCL-013 selects only `CL_COMMAND_NDRANGE_KERNEL` from the same pinned
+registry and reuses the existing NDRange import. The independent C fixture
+and live helper were written for this repository against the unchanged header
+pin. The pinned Runtime Layer's release rules for
+[queues](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L350),
+[memory objects](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L5888),
+[programs](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L9380),
+[kernels and their arguments](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L10887),
+[events](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L13079)
+and the Platform Layer's [context release rules](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_platform_layer.asciidoc#L3731)
+establish deferred destruction independently of PoCL observations. The live
+fixture obeys the pinned [user-event release restriction](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L12495).
+No upstream file, attribution, pin, or license changed.

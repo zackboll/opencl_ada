@@ -31,6 +31,7 @@ cl_int abi_constant(unsigned i) { return constants[i]; }
 size_t abi_size(unsigned i) { return i ? _Alignof(size_t) : sizeof(size_t); }
 cl_ulong abi_capacity(void) { return UINT64_C(0xf123456789abcdef); }
 cl_int abi_status(unsigned i) { return i ? -123456789 : CL_OUT_OF_RESOURCES; }
+cl_command_type abi_ndrange_type(void) { return CL_COMMAND_NDRANGE_KERNEL; }
 
 static void array(const size_t *a, const size_t expected[3])
 {
@@ -42,9 +43,16 @@ cl_int CL_API_CALL __wrap_clEnqueueNDRangeKernel(cl_command_queue q, cl_kernel k
     const size_t *offset, const size_t *global, const size_t *local, cl_uint count,
     const cl_event *wait, cl_event *out)
 {
+    static unsigned calls;
+    ++calls;
     assert(q == &queue && k == &kernel && "queue and kernel identity");
     static const size_t g[3] = {UINT64_C(0x1300000007), UINT64_C(0x210000000f), UINT64_C(0xff00000005)};
     array(global, g);
+    if (calls == 3) {
+        assert(dim == 3 && !offset && !local && !count && !wait && out && !*out && "empty asynchronous ABI");
+        *out = &event[2];
+        return CL_SUCCESS;
+    }
     if (dim == 3) {
         assert(!offset && !local && !count && !wait && !out && "optional null pointers");
         return abi_status(0);

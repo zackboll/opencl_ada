@@ -18,6 +18,8 @@ procedure Execution_ABI is
    function Layout (I : CL.UInt) return CL.Size_T with Import, Convention => C, External_Name => "abi_size";
    function Capacity return CL.ULong with Import, Convention => C, External_Name => "abi_capacity";
    function Status (I : CL.UInt) return CL.Int with Import, Convention => C, External_Name => "abi_status";
+   function NDRange_Type return CL.Command_Type with Import, Convention => C, External_Name => "abi_ndrange_type";
+   use type CL.Command_Type;
 
    Constants : constant array (CL.UInt range 0 .. 19) of CL.Int :=
      [CL.Invalid_Kernel_Args, CL.Invalid_Work_Dimension, CL.Invalid_Work_Group_Size, CL.Invalid_Work_Item_Size,
@@ -49,5 +51,9 @@ begin
       16#89ABC002#, Waits (1)'Access, Out_Event'Access);
    pragma Assert (Code = Status (1), "full-pointer call exact status");
    pragma Assert (Out_Event = Event (2), "writable event output");
-   Ada.Text_IO.Put_Line ("PASS: execution ABI: 20 constants, layout, capacity, two calls and writable event output");
+   pragma Assert (CL.Command_ND_Range_Kernel = NDRange_Type, "NDRange command type");
+   Out_Event := CL.Null_Event;
+   Code := CL.Enqueue_ND_Range_Kernel (Queue, Kernel, 3, null, Global (1)'Access, null, 0, null, Out_Event'Access);
+   pragma Assert (Code = CL.Success and then Out_Event = Event (2), "empty asynchronous dispatch and output");
+   Ada.Text_IO.Put_Line ("PASS: execution ABI: 21 constants, layout, capacity, three calls and writable event output");
 end Execution_ABI;

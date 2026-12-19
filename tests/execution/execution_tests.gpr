@@ -2,14 +2,14 @@
 with "opencl_ada";
 
 project Execution_Tests is
-   type Mode is ("abi", "mock", "live");
+   type Mode is ("abi", "mock", "live", "async_live");
    Target : Mode := external ("EXECUTION_TEST_MODE", "abi");
    for Object_Dir use "obj/" & Target;
    for Exec_Dir use "bin";
    for Source_Dirs use (Target);
    for Main use ("execution_" & Target & ".adb");
    case Target is
-      when "abi" | "mock" =>
+      when "abi" | "mock" | "async_live" =>
          for Languages use ("Ada", "C");
       when "live" =>
          for Languages use ("Ada");
@@ -37,7 +37,10 @@ project Execution_Tests is
                "-Wl,--wrap=clGetKernelWorkGroupInfo", "-Wl,--wrap=clReleaseKernel", "-Wl,--wrap=clRetainKernel",
                "-Wl,--wrap=clSetKernelArg", "-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clGetMemObjectInfo",
                "-Wl,--wrap=clRetainMemObject", "-Wl,--wrap=clReleaseMemObject",
+               "-Wl,--wrap=clGetEventInfo", "-Wl,--wrap=clWaitForEvents",
                "-Wl,--wrap=clCreateUserEvent", "-Wl,--wrap=clRetainEvent", "-Wl,--wrap=clReleaseEvent");
+         when "async_live" =>
+            for Default_Switches ("Ada") use ("-pthread");
          when "live" => null;
       end case;
    end Linker;

@@ -18,7 +18,7 @@ regression test for later generated declarations.
 | OPENCL-010 | Typed kernel arguments, without execution | [Qualification](qualification/opencl-010.md) of scalar representations, buffer references, replacement/cleanup and local-memory accounting |
 | OPENCL-011 | Synchronous managed NDRange path | [Qualification](qualification/opencl-011.md) of launch preflight, queue-wide completion and verified CPU computation |
 | OPENCL-012 | Managed event ownership and explicit dependencies | [Qualification](qualification/opencl-012.md) of marker/barrier dispatch, event lifetime, command status, wait and profiling |
-| OPENCL-013 (next) | Asynchronous managed NDRange | Use owned completion events and explicit dependency lists; qualify command and argument-buffer lifetimes |
+| OPENCL-013 | Asynchronous managed NDRange | [Qualification](qualification/opencl-013.md) of owned completion events, explicit dependencies, in-flight native resources and sequential argument snapshots |
 | Later | Nonblocking host transfers, extended programs and arguments, images, samplers | Qualify host-memory lifetimes separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
 | Later | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |
@@ -63,3 +63,8 @@ user events, callbacks, automatic producer submission, event pooling,
 cancellation, timeout mechanisms, asynchronous NDRange or nonblocking host
 transfers. Device timer comparisons across devices and GPU performance are
 not qualified.
+
+OPENCL-013 retains blocking host transfers and does not introduce user-event
+ownership, cancellation, callbacks, workers, pooling, automatic submission,
+or host-memory tracking. OPENCL-014 is the next step: nonblocking host reads
+and writes with explicit host-storage lifetime and event failure handling.

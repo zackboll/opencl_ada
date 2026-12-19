@@ -1,0 +1,11 @@
+name = "opencl_async_execution"
+description = "Standalone managed OpenCL asynchronous computation with CPU verification"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_async_execution"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

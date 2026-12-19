@@ -8,8 +8,8 @@
         "unsupported": 8
       },
       "constants": {
-        "deferred": 150,
-        "generated": 119,
+        "deferred": 149,
+        "generated": 120,
         "registered": 314,
         "unsupported": 45
       },
@@ -10149,7 +10149,7 @@
         "status": "deferred"
       },
       "CL_COMMAND_NDRANGE_KERNEL": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_ND_Range_Kernel",
         "expression": "0x11F0",
         "form": "value",
         "group": "cl_device_info",
@@ -10161,8 +10161,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_QUEUE_SCHEDULING_WORK_GROUP_ARBITRATION_ALGORITHM_IMG": {
         "ada": null,
@@ -32956,8 +32956,8 @@
       "unsupported": 54
     },
     "constants": {
-      "deferred": 1134,
-      "generated": 131,
+      "deferred": 1133,
+      "generated": 132,
       "registered": 1334,
       "unsupported": 69
     },

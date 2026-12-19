@@ -255,9 +255,13 @@ The generated `Enqueue_ND_Range_Kernel` directly imports
 read-only native `size_t` pointers, `UInt` event count, read-only event-list
 pointer, writable event-output pointer, and signed `Int` status. Optional
 pointers map to native null. The managed path passes first-element pointers
-to contiguous aliased C arrays, never array descriptors; it creates no events.
+to contiguous aliased C arrays, never array descriptors. Synchronous `Run`
+passes zero and two null event pointers. Asynchronous `OpenCL.Events.Execution`
+uses the very same import, with a separate writable event slot and the
+ordered contiguous dependency array (null for zero dependencies).
 The C oracle checks the exact Khronos prototype, pointer alignment and
 ordering, full-width counts, distinct high bits in `size_t` elements, null
-and non-null optional pointers, and writable event output. The local-memory
+and non-null optional pointers, writable event output separate from dependency
+storage, exact native statuses, and `CL_COMMAND_NDRANGE_KERNEL`. The local-memory
 capacity selector returns `cl_ulong`, not `size_t`. The system loader symbol
 is checked separately from linker interposition.
