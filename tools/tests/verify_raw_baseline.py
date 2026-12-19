@@ -14,7 +14,8 @@ BASELINES = {"OPENCL-004": "35f4535ccaca9357a2f4dc6c1a4258c3443661d3",
              "OPENCL-007": "1965bfdbc282fa8db3ea92a5976c5850a5620248",
              "OPENCL-008": "10b0a88a9ebdd431675948860a9f2c18c482474c",
              "OPENCL-009": "211190703baf44070370d2db4944ca5cd0bfd44d",
-             "OPENCL-010-R1": "ee193e8bf29e4e71b1b672be468ad244e9a43a8f"}
+             "OPENCL-010-R1": "ee193e8bf29e4e71b1b672be468ad244e9a43a8f",
+             "OPENCL-011": "5d750c94220ec0b324f753de4e7593528c754fe2"}
 
 
 def git(*args):
@@ -25,6 +26,11 @@ def verify(label, base):
     raw = "src/opencl-raw.ads"
     before = git("show", f"{base}:{raw}").splitlines()
     after = (ROOT / raw).read_text().splitlines()
+    # The assertion that no managed event API exists is obsolete. Permit this
+    # one exact documentation correction, not a change to any declaration.
+    before = ["   --  Opaque event identity. Copying this value does not retain it."
+              if line == "   --  Opaque event identity; no managed event API is provided."
+              else line for line in before]
     deltas = SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
     for tag, i, j, _, _ in deltas:
         if tag not in {"insert", "equal"}:

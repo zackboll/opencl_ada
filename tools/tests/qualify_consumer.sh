@@ -50,6 +50,12 @@ qualify_example() (
     elif [ "$2" = opencl_vector_add ]; then
         printf '%s\n' "$output" | grep -Fxq 'Verified all 256 vector results'
         printf '%s\n' "$output" | grep -Fxq 'All computation owners explicitly closed'
+    elif [ "$2" = opencl_managed_events ]; then
+        printf '%s\n' "$output" | grep -Fxq 'Consumer execution: COMPLETE (OpenCL 0)'
+        for stage in QUEUED SUBMITTED START ENDED; do
+            printf '%s\n' "$output" | grep -Eq "^  Profiling $stage: [0-9]+ device ns$"
+        done
+        printf '%s\n' "$output" | grep -Fxq 'Producer event closed explicitly; consumer event left to finalization'
     fi
     printf 'PASS: independent Ada-only Alire consumer %s\n' "$2"
 )
@@ -63,6 +69,7 @@ qualify_example "$root/examples/programs" opencl_managed_program
 qualify_example "$root/examples/kernels" opencl_managed_kernel
 qualify_example "$root/examples/arguments" opencl_managed_arguments
 qualify_example "$root/examples/vector_add" opencl_vector_add
+qualify_example "$root/examples/managed_events" opencl_managed_events
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -71,7 +78,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

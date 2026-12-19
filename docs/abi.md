@@ -119,14 +119,39 @@ the event result is different from passing a pointer to `Null_Event`.
 The C write source is `const void *`; the read destination is `void *`.
 Both use `System.Address` in Ada. The Raw caller is responsible for supplying
 valid storage, respecting constness and retaining that storage until native
-completion. The presence of the Raw flags and event arguments does not
-constitute a managed nonblocking or event lifecycle API.
+completion. The Raw flags and event arguments do not provide managed
+nonblocking transfers; the separate event API manages marker and barrier events.
 
 The pinned-header oracle checks both opaque layouts and null values, flag
 signedness/width, selectors and both event-pointer cases. It forwards offsets,
 allocation and transfer lengths above 32 bits but does not allocate that
 much storage. Managed `Byte_Array` component size, alignment and stride are
 checked against C `unsigned char` on each native qualification target.
+
+## Event commands and metadata
+
+| Minimum OpenCL | Raw imports |
+| --- | --- |
+| 1.0 | `clRetainEvent`, `clReleaseEvent`, `clGetEventInfo`, `clWaitForEvents`, `clGetEventProfilingInfo` |
+| 1.2 | `clEnqueueMarkerWithWaitList`, `clEnqueueBarrierWithWaitList` |
+
+`CL_EVENT_CONTEXT`, `CL_COMMAND_USER`, and the wait error
+`CL_EXEC_STATUS_ERROR_FOR_EVENTS_IN_WAIT_LIST` date to 1.1; the Raw binding
+does not select user-event creation, mutation or callbacks. Events and the
+existing queue dependencies require the above symbols together with the
+queue package's existing creation imports (including the core 2.0 symbol).
+These are direct imports, not dynamically resolved optional calls.
+
+`cl_event` is an opaque, aligned handle. Wait and enqueue counts use unsigned
+32-bit `cl_uint`; the list pointer is thin `access constant Event`, and the
+enqueue output is separate writable `access Event`. Queries take a `Size_T`
+capacity and optional writable `access Size_T` byte count. Selectors and
+command identifiers use their distinct unsigned typedefs; execution status
+is signed `cl_int`, application reference counts are `cl_uint`, and profiling
+values are unsigned `cl_ulong`. The pinned-header oracle verifies signatures,
+layouts, high-bit values, arrays, nullable pointers and output writes; a
+separate check inspects loader exports. Native test hosts are Linux x86-64 and
+AArch64; no Windows or 32-bit qualification is claimed.
 
 ## Program and compiler information
 

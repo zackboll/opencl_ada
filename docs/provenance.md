@@ -107,3 +107,13 @@ copying or adapting a prior Ada OpenCL binding. The pinned Runtime Layer's
 and [Finish](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L14638)
 sections define enqueue acceptance, deferred destruction and queue-wide
 completion. No upstream files, attributions or license changed.
+
+OPENCL-012 selects seven event commands, three event-related typedefs and 17
+constants from the same registry. The C ABI oracle is independently defined
+against the separately pinned headers. The handwritten owner, tests and C
+fixture were written for this repository. The pinned Runtime Layer sections on
+[event objects](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L12542),
+[markers and barriers](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L13317),
+and [profiling and flush](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L14429)
+inform the managed contract. No upstream files, attributions, pins or license
+changed.

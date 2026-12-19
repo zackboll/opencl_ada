@@ -1,0 +1,11 @@
+name = "opencl_managed_events"
+description = "Standalone managed OpenCL events and cross-queue dependencies"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_managed_events"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

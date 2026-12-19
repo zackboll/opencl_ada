@@ -648,6 +648,28 @@ class PinnedRegistryTests(unittest.TestCase):
                          ["work_dim", "global_work_offset", "global_work_size", "local_work_size",
                           "num_events_in_wait_list", "event_wait_list", "event"])
 
+    def test_event_signatures(self):
+        for name, formals, lowered, version in (
+            ("RetainEvent", ["event"], ["Event"], "1_0"),
+            ("ReleaseEvent", ["event"], ["Event"], "1_0"),
+            ("WaitForEvents", ["num_events", "event_list"], ["UInt", "access constant Event"], "1_0"),
+            *((name, ["event", "param_name", "param_value_size", "param_value", "param_value_size_ret"],
+               ["Event", selector, "Size_T", "System.Address", "access Size_T"], "1_0")
+              for name, selector in (("GetEventInfo", "Event_Info"), ("GetEventProfilingInfo", "Profiling_Info"))),
+            *(("Enqueue" + kind + "WithWaitList", ["command_queue", "num_events_in_wait_list", "event_wait_list", "event"],
+               ["Command_Queue", "UInt", "access constant Event", "access Event"], "1_2")
+              for kind in ("Marker", "Barrier")),
+        ):
+            with self.subTest(name=name):
+                cmd = self.api.commands["cl" + name]
+                self.assertIn(cmd.name, policy.COMMANDS)
+                self.assertEqual([p.name for p in cmd.parameters], formals)
+                self.assertIn(("suffix", "CL_API_SUFFIX__VERSION_" + version), cmd.annotations)
+                result, args = commands.lower(self.api, cmd)
+                self.assertEqual(result.render(policy.TYPES), "Int")
+                self.assertEqual([a.render(policy.TYPES) for a in args], lowered)
+        self.assertNotIn("CL_PROFILING_COMMAND_COMPLETE", policy.CONSTANTS)
+
     def test_kernel_argument_float_whitelist(self):
         ada, _, _ = emit.raw(self.api, self.pins)
         self.assertIn("type Float is new Interfaces.C.C_float;", ada)

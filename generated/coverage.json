@@ -2,21 +2,21 @@
   "core_versions": [
     {
       "commands": {
-        "deferred": 24,
-        "generated": 34,
+        "deferred": 19,
+        "generated": 39,
         "registered": 66,
         "unsupported": 8
       },
       "constants": {
-        "deferred": 165,
-        "generated": 104,
+        "deferred": 150,
+        "generated": 119,
         "registered": 314,
         "unsupported": 45
       },
       "feature": "CL_VERSION_1_0",
       "types": {
-        "deferred": 14,
-        "generated": 37,
+        "deferred": 11,
+        "generated": 40,
         "registered": 55,
         "unsupported": 4
       },
@@ -30,8 +30,8 @@
         "unsupported": 0
       },
       "constants": {
-        "deferred": 23,
-        "generated": 4,
+        "deferred": 22,
+        "generated": 5,
         "registered": 32,
         "unsupported": 5
       },
@@ -46,14 +46,14 @@
     },
     {
       "commands": {
-        "deferred": 12,
-        "generated": 0,
+        "deferred": 10,
+        "generated": 2,
         "registered": 15,
         "unsupported": 3
       },
       "constants": {
-        "deferred": 81,
-        "generated": 5,
+        "deferred": 80,
+        "generated": 6,
         "registered": 91,
         "unsupported": 5
       },
@@ -2813,7 +2813,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_2"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Enqueue_Barrier_With_Wait_List",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_command_queue",
@@ -2829,8 +2829,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clEnqueueCommandBufferKHR": {
         "abi_annotations": {},
@@ -3140,7 +3140,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_2"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Enqueue_Marker_With_Wait_List",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_command_queue",
@@ -3156,8 +3156,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clEnqueueMemAdviseINTEL": {
         "abi_annotations": {},
@@ -4616,7 +4616,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Get_Event_Info",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_event",
@@ -4633,14 +4633,14 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clGetEventProfilingInfo": {
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Get_Event_Profiling_Info",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_event",
@@ -4657,8 +4657,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clGetExtensionFunctionAddress": {
         "abi_annotations": {
@@ -5946,7 +5946,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Release_Event",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_event",
@@ -5960,8 +5960,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clReleaseKernel": {
         "abi_annotations": {
@@ -6219,7 +6219,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Retain_Event",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_event",
@@ -6233,8 +6233,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clRetainKernel": {
         "abi_annotations": {
@@ -7015,7 +7015,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Wait_For_Events",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_event",
@@ -7030,8 +7030,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       }
     },
     "constants": {
@@ -9461,7 +9461,7 @@
         "status": "deferred"
       },
       "CL_COMMAND_BARRIER": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Barrier",
         "expression": "0x1205",
         "form": "value",
         "group": "cl_device_info",
@@ -9473,8 +9473,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_BUFFER_CAPABILITY_DEVICE_SIDE_ENQUEUE_KHR": {
         "ada": null,
@@ -10021,7 +10021,7 @@
         "status": "deferred"
       },
       "CL_COMMAND_MARKER": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Marker",
         "expression": "0x11FE",
         "form": "value",
         "group": "cl_device_info",
@@ -10033,8 +10033,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_MEMADVISE_INTEL": {
         "ada": null,
@@ -10916,7 +10916,7 @@
         "status": "deferred"
       },
       "CL_COMPLETE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Complete",
         "expression": "0x0",
         "form": "value",
         "group": "clCommandExecutionStatus",
@@ -10928,8 +10928,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_CONTEXT_ADAPTER_D3D9EX_KHR": {
         "ada": null,
@@ -17029,7 +17029,7 @@
         "status": "deferred"
       },
       "CL_EVENT_COMMAND_EXECUTION_STATUS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Event_Command_Execution_Status",
         "expression": "0x11D3",
         "form": "value",
         "group": "cl_device_info",
@@ -17041,11 +17041,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_EVENT_COMMAND_QUEUE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Event_Command_Queue",
         "expression": "0x11D0",
         "form": "value",
         "group": "cl_device_info",
@@ -17057,8 +17057,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_EVENT_COMMAND_TERMINATION_REASON_ARM": {
         "ada": null,
@@ -17077,7 +17077,7 @@
         "status": "deferred"
       },
       "CL_EVENT_COMMAND_TYPE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Event_Command_Type",
         "expression": "0x11D1",
         "form": "value",
         "group": "cl_device_info",
@@ -17089,11 +17089,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_EVENT_CONTEXT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Event_Context",
         "expression": "0x11D4",
         "form": "value",
         "group": "cl_device_info",
@@ -17105,11 +17105,11 @@
             "owner": "CL_VERSION_1_1"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_EVENT_REFERENCE_COUNT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Event_Reference_Count",
         "expression": "0x11D2",
         "form": "value",
         "group": "cl_device_info",
@@ -17121,8 +17121,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_EXEC_KERNEL": {
         "ada": null,
@@ -19205,7 +19205,7 @@
         "status": "deferred"
       },
       "CL_INVALID_EVENT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Event",
         "expression": "-58",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -19217,8 +19217,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_EVENT_WAIT_LIST": {
         "ada": "OpenCL.Raw.Invalid_Event_Wait_List",
@@ -24831,7 +24831,7 @@
         "status": "deferred"
       },
       "CL_PROFILING_COMMAND_END": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Profiling_Command_End",
         "expression": "0x1283",
         "form": "value",
         "group": "cl_device_info",
@@ -24843,11 +24843,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PROFILING_COMMAND_QUEUED": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Profiling_Command_Queued",
         "expression": "0x1280",
         "form": "value",
         "group": "cl_device_info",
@@ -24859,11 +24859,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PROFILING_COMMAND_START": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Profiling_Command_Start",
         "expression": "0x1282",
         "form": "value",
         "group": "cl_device_info",
@@ -24875,11 +24875,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PROFILING_COMMAND_SUBMIT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Profiling_Command_Submit",
         "expression": "0x1281",
         "form": "value",
         "group": "cl_device_info",
@@ -24891,11 +24891,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PROFILING_INFO_NOT_AVAILABLE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Profiling_Info_Not_Available",
         "expression": "-7",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -24907,8 +24907,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PROGRAM_BINARIES": {
         "ada": null,
@@ -25327,7 +25327,7 @@
         "status": "unsupported"
       },
       "CL_QUEUED": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Queued",
         "expression": "0x3",
         "form": "value",
         "group": "clCommandExecutionStatus",
@@ -25339,8 +25339,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_QUEUE_CAPABILITY_BARRIER_INTEL": {
         "ada": null,
@@ -26216,7 +26216,7 @@
         "status": "deferred"
       },
       "CL_RUNNING": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Running",
         "expression": "0x1",
         "form": "value",
         "group": "clCommandExecutionStatus",
@@ -26228,8 +26228,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_Rx": {
         "ada": null,
@@ -26904,7 +26904,7 @@
         "status": "deferred"
       },
       "CL_SUBMITTED": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Submitted",
         "expression": "0x2",
         "form": "value",
         "group": "clCommandExecutionStatus",
@@ -26916,8 +26916,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_SUCCESS": {
         "ada": "OpenCL.Raw.Success",
@@ -29775,7 +29775,7 @@
         "status": "generated"
       },
       "cl_command_type": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Type",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -29789,8 +29789,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_context": {
         "ada": "OpenCL.Raw.Context",
@@ -30622,7 +30622,7 @@
         "status": "generated"
       },
       "cl_event_info": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Event_Info",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -30636,8 +30636,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_external_memory_handle_type_khr": {
         "ada": null,
@@ -31890,7 +31890,7 @@
         "status": "generated"
       },
       "cl_profiling_info": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Profiling_Info",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -31904,8 +31904,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_program": {
         "ada": "OpenCL.Raw.Program",
@@ -32950,20 +32950,20 @@
   "target": "GNAT/Linux C ABI with OpenCL ICD; qualification recorded separately",
   "totals": {
     "commands": {
-      "deferred": 163,
-      "generated": 35,
+      "deferred": 156,
+      "generated": 42,
       "registered": 252,
       "unsupported": 54
     },
     "constants": {
-      "deferred": 1151,
-      "generated": 114,
+      "deferred": 1134,
+      "generated": 131,
       "registered": 1334,
       "unsupported": 69
     },
     "types": {
-      "deferred": 133,
-      "generated": 41,
+      "deferred": 130,
+      "generated": 44,
       "registered": 249,
       "unsupported": 75
     }

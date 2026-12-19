@@ -47,3 +47,15 @@ for entity in Local_Memory_Size Address_Bits Double_Precision Supports_Out_Of_Or
     grep -Eiq ">$entity<" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes execution and device capabilities'
+page=$(grep -ilF '<h1>OpenCL.Events</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Event Identity Borrow Close Is_Open Dependencies No_Dependencies Default_Max_Events Limits \
+              Associated_Context Associated_Queue Command_Type Execution_Status Reference_Count \
+              Execution_Observation Wait Enqueue_Marker Enqueue_Barrier Profiling Timestamp; do
+    grep -Eiq ">$entity<" "$page"
+done
+page=$(grep -ilF '<h1>OpenCL.Events.Borrowing</h1>' "$out"/*.html)
+for entity in Borrow View; do
+    grep -Eiq ">$entity<" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes managed events and the borrowing bridge'
