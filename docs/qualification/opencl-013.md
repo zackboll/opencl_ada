@@ -167,8 +167,15 @@ Use the PoCL ICD and execute the checks in the
 20 bounded reruns of `./tests/execution/bin/execution_mock --async`, the
 prior test repetitions, old and new mutation campaigns, GNATdoc, empty ICD,
 and all eleven consumers both from checkout and from the Ada-only stage.
-The local baseline's first repetition command used the wrong plural directory
-for `execution`; the corrected sequence reran all 20. The initial live build
-needed an initialized aliased readback array to match the unconstrained
-formal. Mutation anchor and operator-visibility corrections let the intended
-runtime controls reach their existing or newly named assertions.
+
+First-attempt tooling failures were retained in the local logs. The baseline
+repetition command used the wrong plural directory for `execution`; the
+corrected sequence reran all 20. The stock local Ubuntu container did not
+include Python 3.10; the baseline and delivery minimum-version gates run in
+the hosted Python job. The initial live build needed an initialized aliased
+readback array to match the unconstrained formal. The old ABI mutations
+needed unchanged dispatch selection in the oracle, an explicit synchronous
+anchor for the omitted pointer, and a narrowing conversion in the shared
+call site. The async shared-storage mutations needed explicit conversion of
+the modular count for comparison, so they build and reach the native
+distinct-storage assertion instead of failing at compile time.

@@ -93,8 +93,8 @@ PRODUCTION = (
              "         function Call (Output : access CL.Event) return CL.Int is\n"
              "            Code : constant CL.Int := ND_Ranges.Enqueue\n"
              "              (Queue, Item, Global_Size, Global_Offset, Local_Size, Count, First,\n"
-             "               (if Count > 1 then Shared'Access else Output));\n"
-             "         begin\n            if Count > 1 then Output.all := Shared; end if;\n"
+             "               (if CL.UInt'Pos (Count) > 1 then Shared'Access else Output));\n"
+             "         begin\n            if CL.UInt'Pos (Count) > 1 then Output.all := Shared; end if;\n"
              "            return Code;\n         end Call;"),)),
 )
 
