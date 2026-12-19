@@ -636,6 +636,11 @@ class PinnedRegistryTests(unittest.TestCase):
         self.assertEqual((cmd.parameters[3].type.base, cmd.parameters[3].type.pointers), ("void", 1))
         self.assertTrue(args[3].const)
 
+    def test_buffer_transfer_event_types(self):
+        for direction in ("Read", "Write"):
+            self.assertEqual(policy.CONSTANTS[f"CL_COMMAND_{direction.upper()}_BUFFER"],
+                             (f"Command_{direction}_Buffer", "cl_command_type"))
+
     def test_ndrange_signature(self):
         cmd = self.api.commands["clEnqueueNDRangeKernel"]
         self.assertIn(cmd.name, policy.COMMANDS)

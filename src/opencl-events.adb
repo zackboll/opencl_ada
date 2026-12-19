@@ -77,11 +77,12 @@ package body OpenCL.Events is
       type Value is (<>);
       with package Output is new R.Scalars (Value);
       Selector : CL.Event_Info;
+      Initial : Value := Value'First;
    function Read_Info (Item : Identity; Budget : D.Limits) return Output.Result;
 
    function Read_Info (Item : Identity; Budget : D.Limits) return Output.Result is
       function Valid (Data : Value) return Boolean is (Data'Valid);
-      function Read is new Queries.Read_Fixed (Value, Value'First, Valid, Output);
+      function Read is new Queries.Read_Fixed (Value, Initial, Valid, Output);
       function Query (Capacity : CL.Size_T; Data : System.Address; Written : access CL.Size_T) return CL.Int is
         (CL.Get_Event_Info (Item.ID, Selector, Capacity, Data, Written));
    begin
@@ -115,7 +116,9 @@ package body OpenCL.Events is
 
    function Read_Type is new Read_Info (CL.Command_Type, Command_Types, CL.Event_Command_Type);
    function Read_Count is new Read_Info (CL.UInt, Counts, CL.Event_Reference_Count);
-   function Read_Status is new Read_Info (CL.Int, Native_Statuses, CL.Event_Command_Execution_Status);
+   --  An unwritten value must not masquerade as a terminal negative status.
+   function Read_Status is new Read_Info
+     (CL.Int, Native_Statuses, CL.Event_Command_Execution_Status, Initial => CL.Int'Last);
 
    function Command_Type (Item : Identity; Budget : D.Limits := D.Default_Limits)
                            return Command_Types.Result renames Read_Type;
@@ -189,13 +192,6 @@ package body OpenCL.Events is
          Dispatch (0, null, Result);
          return;
       end if;
-      begin
-         Native.Data := new Native_List (1 .. Count);
-      exception
-         when Storage_Error =>
-            Result := (R.Resource_Limit, No_Status);
-            return;
-      end;
       for Item of Items loop
          declare
             Context : constant Context_Identities.Result := Associated_Context (Item, Budget.Information);
@@ -209,9 +205,18 @@ package body OpenCL.Events is
                Result := (R.Invalid_Argument, No_Status);
                return;
             end if;
-            Index := Index + 1;
-            Native.Data (Index) := Item.ID;
          end;
+      end loop;
+      begin
+         Native.Data := new Native_List (1 .. Count);
+      exception
+         when Storage_Error =>
+            Result := (R.Resource_Limit, No_Status);
+            return;
+      end;
+      for Item of Items loop
+         Index := Index + 1;
+         Native.Data (Index) := Item.ID;
       end loop;
       Dispatch (CL.UInt (Count), Native.Data (1)'Access, Result);
    end With_List;

@@ -131,3 +131,14 @@ and the Platform Layer's [context release rules](https://github.com/KhronosGroup
 establish deferred destruction independently of PoCL observations. The live
 fixture obeys the pinned [user-event release restriction](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L12495).
 No upstream file, attribution, pin, or license changed.
+
+OPENCL-014 selects only the registry command types for buffer reads and
+writes from those same inputs. The pinned Runtime Layer defines
+[host pointer reuse](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L1063),
+[terminal status and successful waits](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L12552),
+[why status polling is not host synchronization](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L12942),
+[submission and implicit flush](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L14613)
+and [queue synchronization](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L14647).
+The deferred destruction and user-event rules above also apply to transfers.
+The staging policy, native model and fault injections are project code, not
+Khronos guarantees about malformed implementations.

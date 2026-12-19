@@ -1,0 +1,11 @@
+name = "opencl_async_transfers"
+description = "Managed nonblocking OpenCL transfers around a kernel, CPU-verified"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_async_transfers"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

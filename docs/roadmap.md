@@ -19,7 +19,9 @@ regression test for later generated declarations.
 | OPENCL-011 | Synchronous managed NDRange path | [Qualification](qualification/opencl-011.md) of launch preflight, queue-wide completion and verified CPU computation |
 | OPENCL-012 | Managed event ownership and explicit dependencies | [Qualification](qualification/opencl-012.md) of marker/barrier dispatch, event lifetime, command status, wait and profiling |
 | OPENCL-013 | Asynchronous managed NDRange | [Qualification](qualification/opencl-013.md) of owned completion events, explicit dependencies, in-flight native resources and sequential argument snapshots |
-| Later | Nonblocking host transfers, extended programs and arguments, images, samplers | Qualify host-memory lifetimes separately |
+| OPENCL-014 | Nonblocking host transfers | [Qualification](qualification/opencl-014.md) of staging ownership, deferred access, queue recovery and read isolation |
+| OPENCL-015 | Initial release qualification and Alire crate preparation | Audit the complete managed workflow, public API, supported platforms and packaged examples |
+| Later | Extended programs and arguments, images, samplers | Qualify each feature separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
 | Later | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |
 
@@ -66,5 +68,6 @@ not qualified.
 
 OPENCL-013 retains blocking host transfers and does not introduce user-event
 ownership, cancellation, callbacks, workers, pooling, automatic submission,
-or host-memory tracking. OPENCL-014 is the next step: nonblocking host reads
-and writes with explicit host-storage lifetime and event failure handling.
+or host-memory tracking. OPENCL-014 adds copied staging, not caller pinning,
+mapping or zero-copy. OPENCL-015 follows independent review and merge; no
+release or publication is part of transfer qualification.

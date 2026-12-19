@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with OpenCL.Buffer_Ranges;
 with OpenCL.Queries;
 with System;
 
@@ -15,9 +16,7 @@ package body OpenCL.Buffers is
    pragma Compile_Time_Error (Integer'Size >= D.Byte_Count'Size, "array length exceeds the Ada byte count");
 
    Unwritten : constant CL.Int := CL.Int'First;
-   --  Both types are modular. Round-tripping detects truncation before use.
-   function Fits_Native (Bytes : D.Byte_Count) return Boolean is
-     (Bytes = D.Byte_Count (CL.Size_T'Mod (Bytes)));
+   function Fits_Native (Bytes : D.Byte_Count) return Boolean renames Buffer_Ranges.Fits_Native;
 
    function Is_Open (Owner : Buffer) return Boolean is (Owner.ID /= CL.Null_Mem);
    function Borrow (Owner : Buffer) return CL.Mem is (Owner.ID);
@@ -127,43 +126,18 @@ package body OpenCL.Buffers is
       Offset, Length : D.Byte_Count; Data : System.Address;
       Max_Transfer_Bytes : D.Native_Size; Budget : D.Limits) return R.Outcome
    is
+      --  Validation is shared with the nonblocking managed transfer owner.
+      Check : constant Buffer_Ranges.Validation_Report :=
+        Buffer_Ranges.Validate (Queue, Owner, Offset, Length, Max_Transfer_Bytes, Budget);
    begin
-      if not Q.Is_Open (Queue) or else not Is_Open (Owner) or else Length = 0 then
-         return (Kind => R.Invalid_Argument, Status => <>);
-      elsif not Fits_Native (Offset) or else not Fits_Native (Length)
-        or else Length > D.Byte_Count (Max_Transfer_Bytes)
-      then
-         return (Kind => R.Resource_Limit, Status => <>);
+      if Check.Validation.Kind /= R.Success then
+         return Check.Validation;
       end if;
 
       declare
-         Start : constant CL.Size_T := CL.Size_T (Offset);
-         Count : constant CL.Size_T := CL.Size_T (Length);
-         Extent : constant Sizes.Result := Size (Owner, Budget);
+         Start : constant CL.Size_T := Check.Offset;
+         Count : constant CL.Size_T := Check.Count;
       begin
-         if Extent.Kind /= R.Success then
-            return (Kind => Extent.Kind, Status => Extent.Status);
-         elsif Start > Extent.Value or else Count > Extent.Value - Start then
-            return (Kind => R.Invalid_Argument, Status => <>);
-         end if;
-
-         declare
-            Queue_Context : constant Q.Context_Identities.Result := Q.Associated_Context (Queue, Budget);
-         begin
-            if Queue_Context.Kind /= R.Success then
-               return (Kind => Queue_Context.Kind, Status => Queue_Context.Status);
-            end if;
-            declare
-               Memory_Context : constant Context_Identities.Result := Associated_Context (Owner, Budget);
-            begin
-               if Memory_Context.Kind /= R.Success then
-                  return (Kind => Memory_Context.Kind, Status => Memory_Context.Status);
-               elsif Queue_Context.Value /= Memory_Context.Value then
-                  return (Kind => R.Invalid_Argument, Status => <>);
-               end if;
-            end;
-         end;
-
          return Report
            (case Direction is
                when To_Device   => CL.Enqueue_Write_Buffer
