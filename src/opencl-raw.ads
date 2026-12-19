@@ -63,7 +63,7 @@ package OpenCL.Raw is
    --  Native memory object kind.
 
    type Event is private;
-   --  Opaque event identity; no managed event API is provided.
+   --  Opaque event identity. Copying this value does not retain it.
    type Program is private;
    --  Opaque program identity. Copying this value does not retain it.
 
@@ -85,6 +85,12 @@ package OpenCL.Raw is
    type Double is new Interfaces.C.double;
    type Program_Binary_Type is new Interfaces.Unsigned_32;
    type Device_FP_Config is new Interfaces.Unsigned_64;
+   type Event_Info is new Interfaces.Unsigned_32;
+   --  Selector for the type and layout of event information.
+   type Command_Type is new Interfaces.Unsigned_32;
+   --  Full-width unsigned command identifier.
+   type Profiling_Info is new Interfaces.Unsigned_32;
+   --  Selector for a device timestamp returned as cl_ulong.
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -233,6 +239,23 @@ package OpenCL.Raw is
    Device_Queue_Properties : constant Device_Info := 16#102A#;
    Program_Binary_Type_Info : constant Program_Build_Info := 16#1184#;
    Program_Binary_Type_Executable : constant Program_Binary_Type := 16#4#;
+   Event_Command_Queue : constant Event_Info := 16#11D0#;
+   Event_Command_Type : constant Event_Info := 16#11D1#;
+   Event_Reference_Count : constant Event_Info := 16#11D2#;
+   Event_Command_Execution_Status : constant Event_Info := 16#11D3#;
+   Event_Context : constant Event_Info := 16#11D4#;
+   Command_Marker : constant Command_Type := 16#11FE#;
+   Command_Barrier : constant Command_Type := 16#1205#;
+   Queued : constant Int := 16#3#;
+   Submitted : constant Int := 16#2#;
+   Running : constant Int := 16#1#;
+   Complete : constant Int := 16#0#;
+   Invalid_Event : constant Int := -58;
+   Profiling_Info_Not_Available : constant Int := -7;
+   Profiling_Command_Queued : constant Profiling_Info := 16#1280#;
+   Profiling_Command_Submit : constant Profiling_Info := 16#1281#;
+   Profiling_Command_Start : constant Profiling_Info := 16#1282#;
+   Profiling_Command_End : constant Profiling_Info := 16#1283#;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -647,6 +670,98 @@ package OpenCL.Raw is
    --  supplied, address Work_Dim contiguous native size_t values.
    --  Offsets, local sizes, wait list and event output may be null
    --  under the native contract. No Ada array descriptors are passed.
+
+   function Retain_Event
+     (Item : Event) return Int
+     with Import, Convention => C, External_Name => "clRetainEvent";
+   --  Acquire one additional event reference on success (core 1.0).
+   --  @param Item A live event.
+   --  @return The native OpenCL status.
+
+   function Release_Event
+     (Item : Event) return Int
+     with Import, Convention => C, External_Name => "clReleaseEvent";
+   --  Release one event reference; not cancellation (core 1.0).
+   --  @param Item An event with an owned reference.
+   --  @return The native OpenCL status.
+
+   function Get_Event_Info
+     (Item                 : Event;
+      Param_Name           : Event_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetEventInfo";
+   --  Event metadata query (core 1.0).
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+   --  @param Item A live event.
+   --  @param Param_Name Selector determining the native value layout.
+   --  @param Param_Value_Size Capacity in bytes (zero for a size query).
+   --  @param Param_Value Writable aligned storage or System.Null_Address.
+   --  @param Param_Value_Size_Ret Optional writable byte count.
+   --  @return The native OpenCL status.
+
+   function Wait_For_Events
+     (Num_Events : UInt;
+      Event_List : access constant Event) return Int
+     with Import, Convention => C, External_Name => "clWaitForEvents";
+   --  Host wait for a nonempty contiguous list of same-context events (core 1.0).
+   --  @param Num_Events Number of elements in Event_List.
+   --  @param Event_List Access to the first of Num_Events live event identities.
+   --  @return The native OpenCL status.
+
+   function Get_Event_Profiling_Info
+     (Item                 : Event;
+      Param_Name           : Profiling_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetEventProfilingInfo";
+   --  Event profiling query (core 1.0).
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+   --  @param Item A live event.
+   --  @param Param_Name Selector determining the native value layout.
+   --  @param Param_Value_Size Capacity in bytes (zero for a size query).
+   --  @param Param_Value Writable aligned storage or System.Null_Address.
+   --  @param Param_Value_Size_Ret Optional writable byte count.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Marker_With_Wait_List
+     (Item                    : Command_Queue;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueMarkerWithWaitList";
+   --  Enqueue a marker (core 1.2). A nonempty list points to its first
+   --  contiguous event; pass zero and null for an empty list.
+   --  Optional writable Event_Ret must not alias the wait list.
+   --  @param Item A live native queue.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable storage for the resulting owned event.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Barrier_With_Wait_List
+     (Item                    : Command_Queue;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueBarrierWithWaitList";
+   --  Enqueue a barrier (core 1.2), which also orders subsequent commands.
+   --  Wait-list and output pointers follow the marker contract.
+   --  @param Item A live native queue.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable storage for the resulting owned event.
+   --  @return The native OpenCL status.
 
 private
    type Platform_ID is new System.Address;

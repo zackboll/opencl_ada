@@ -17,8 +17,9 @@ regression test for later generated declarations.
 | OPENCL-009 | Managed named kernel ownership and typed metadata | [Qualification](qualification/opencl-009.md) of kernel/program/context attachments and explicit-device work-group queries |
 | OPENCL-010 | Typed kernel arguments, without execution | [Qualification](qualification/opencl-010.md) of scalar representations, buffer references, replacement/cleanup and local-memory accounting |
 | OPENCL-011 | Synchronous managed NDRange path | [Qualification](qualification/opencl-011.md) of launch preflight, queue-wide completion and verified CPU computation |
-| OPENCL-012 (recommended) | Managed event ownership and explicit dependencies | Qualify native retain/release, per-command observation and event lifetime before adding asynchronous operations or altering buffer-transfer lifetimes |
-| Later | Extended programs and arguments, events, images, samplers | Qualify dependency chains, profiling and nonblocking operations separately |
+| OPENCL-012 | Managed event ownership and explicit dependencies | [Qualification](qualification/opencl-012.md) of marker/barrier dispatch, event lifetime, command status, wait and profiling |
+| OPENCL-013 (next) | Asynchronous managed NDRange | Use owned completion events and explicit dependency lists; qualify command and argument-buffer lifetimes |
+| Later | Nonblocking host transfers, extended programs and arguments, images, samplers | Qualify host-memory lifetimes separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
 | Later | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |
 
@@ -56,3 +57,9 @@ OPENCL-011 defers managed event objects and wait lists, per-command event
 execution status, profiling, asynchronous kernel execution, nonblocking
 transfers, explicit nonuniform work-groups, automatic launch-size tuning,
 multi-device scheduling, images, samplers and SVM.
+
+OPENCL-012 leaves synchronous `Run` unchanged. It does not implement managed
+user events, callbacks, automatic producer submission, event pooling,
+cancellation, timeout mechanisms, asynchronous NDRange or nonblocking host
+transfers. Device timer comparisons across devices and GPU performance are
+not qualified.

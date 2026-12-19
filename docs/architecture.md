@@ -42,7 +42,7 @@ Use `Status.Present` before reading `Status.Code`:
 
 | Kind | Meaning and status |
 | --- | --- |
-| `Success` | Validated value or completed operation; `Build` also reports the native success code |
+| `Success` | Validated value or successful operation; `Build` and event enqueue/wait also report the native success code |
 | `No_Platforms` | Zero platform count (no status) or `CL_PLATFORM_NOT_FOUND_KHR` (preserved) |
 | `No_Matching_Devices` | Zero device count (no status) or `CL_DEVICE_NOT_FOUND` (preserved) |
 | `Runtime_Failure` | Other non-success runtime statuses are preserved exactly, including invalid selectors or stale identities rejected by OpenCL |
@@ -95,8 +95,8 @@ checked layout and alignment and are reclaimed on every return or exception.
 The private `OpenCL.Queries` package owns the fixed-size, string and contiguous
 array protocols. Bind a handle and selector in a local Ada function that calls
 Raw, then pass it to the helper. Contexts extend the array helper to definite
-opaque handles initialized to null. Future event
-queries can use the same helpers without introducing new C adapters. Raw handles
+opaque handles initialized to null. Event queries reuse the fixed-size helper
+without introducing new C adapters. Raw handles
 and storage addresses are implementation details of this layer.
 
 There is no discovery cache or shared error state. The binding does not add
@@ -487,3 +487,68 @@ private to the invocation and live through enqueue only. Managed buffer
 references remain in the kernel's argument state. Native commands hold the
 resources they need; native release is not cancellation. Keep a managed
 buffer owner for host readback; a borrowed argument identity cannot create one.
+
+## Managed events
+
+`OpenCL.Events.Event` is a limited owner of one native reference, initially
+closed. `Borrow` returns a copyable, non-retaining identity. The optional
+`OpenCL.Events.Borrowing` bridge exposes a `Raw.Event` or wraps an already-live
+Raw handle as a borrowed identity. It does not adopt or release references.
+An event's context and queue identities are also borrowed, not managed owners.
+An absent queue is a valid observation (for example for a native user event);
+a null event context is a malformed response.
+
+Only a successful native enqueue with a non-null output transfers ownership.
+An open destination is rejected without dispatch. A successful enqueue with a
+null output and a failure with a non-null output are `Inconsistent_Response`,
+preserving the native status. The latter output is never released: no valid
+ownership transfer took place. Do not assume a malformed success means no
+command was accepted, or automatically resubmit. A normal native enqueue
+failure leaves the destination closed. `Close` is idempotent and retains the
+original reference and error on failed release so it can be retried. Scope exit
+makes one best-effort release, with no wait, flush, finish, or cancellation.
+There is no Ada parent pointer or implicit queue or context retain. Native
+attachments can keep an event and associated identities usable after the
+original managed queue and context owners are gone.
+
+Lists accept any `Integer` lower bound and preserve order and repeated
+identities. All elements must be live and non-null and share one context; they
+need not share a queue. Enqueue also checks the context against the target
+queue. The default length limit is 64, configurable up to 65,536 (512 KiB of
+handle slots on qualified hosts). Count is checked before conversion,
+processing or allocation; allocation failure is `Resource_Limit`. Native
+storage is contiguous, private to the call, and freed even on failure. Both
+dependency arrays and event output pointers stay valid only through the native
+call. The binding does not retain event references to marshal the list. The
+caller must synchronize against concurrent mutation, owner close/finalization,
+or Raw release and keep the handles live through every native use.
+
+| Operation | Empty list | Nonempty list | Later commands in that queue |
+| --- | --- | --- | --- |
+| Marker | Waits for all previously enqueued commands on that queue | Waits for the specified events | No extra ordering on an out-of-order queue |
+| Barrier | Waits for all previously enqueued commands on that queue | Waits for the specified events | Cannot execute before the barrier completes, including on an out-of-order queue |
+
+In-order queues already serialize commands; explicit waits can add cross-queue
+dependencies on either queue mode. Enqueue hands off exactly one native command
+after validation and does not call `Flush`, `Finish`, or host-side wait. For
+cross-queue progress the caller must arrange submission of each producer queue,
+e.g. call `Command_Queues.Flush` explicitly. The native `clWaitForEvents` can
+implicitly flush queues of the events being waited on; this is not a substitute
+for submitting other producer queues in a dependency chain.
+
+`Wait` accepts an owner, identity, or nonempty same-context list, preserves the
+original native status (including success), and neither retries nor releases.
+It can block indefinitely. It is not a timeout, cancellation, or queue-wide
+`Finish`. An event's negative execution status is a command failure observed
+by a successful metadata query; it need not equal a failing `Wait` status.
+Unknown positive execution statuses and all negative values retain their
+original signed code. Reference counts are observations, never lifetime proofs.
+An event release is not command cancellation. `OpenCL.Execution.Run` remains
+the existing synchronous queue-wide completion interface.
+
+`Profiling` returns queued, submitted, start, or end as full unsigned 64-bit
+nanoseconds in the device timer domain. It does not wait, estimate, or use a
+host clock. Zero is a valid value. Availability typically requires successful
+completion and a profiling-enabled queue; a user event has no profiling data.
+Native errors including `CL_PROFILING_INFO_NOT_AVAILABLE` are preserved. Do not
+compare timestamps across devices or assume that an event always has data.

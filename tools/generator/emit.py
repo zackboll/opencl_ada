@@ -106,7 +106,10 @@ TYPE_COMMENTS = {
     "cl_properties": "Unsigned cl_ulong-based property word in the pinned headers.",
     "cl_queue_properties": "Unsigned element of a command queue property list.",
     "cl_mem": "Opaque memory identity. Copying this value does not retain it.",
-    "cl_event": "Opaque event identity; no managed event API is provided.",
+    "cl_event": "Opaque event identity. Copying this value does not retain it.",
+    "cl_event_info": "Selector for the type and layout of event information.",
+    "cl_command_type": "Full-width unsigned command identifier.",
+    "cl_profiling_info": "Selector for a device timestamp returned as cl_ulong.",
     "cl_mem_flags": "Full-width unsigned memory flag bitfield.",
     "cl_mem_info": "Selector for the type and layout of memory information.",
     "cl_mem_object_type": "Native memory object kind.",
@@ -145,7 +148,35 @@ PROGRAM_DOCS = {
                                "supplied, address Work_Dim contiguous native size_t values.",
                                "Offsets, local sizes, wait list and event output may be null",
                                "under the native contract. No Ada array descriptors are passed."],
+    "clRetainEvent": ["Acquire one additional event reference on success (core 1.0).",
+                      "@param Item A live event.", "@return The native OpenCL status."],
+    "clReleaseEvent": ["Release one event reference; not cancellation (core 1.0).",
+                       "@param Item An event with an owned reference.", "@return The native OpenCL status."],
+    "clWaitForEvents": ["Host wait for a nonempty contiguous list of same-context events (core 1.0).",
+                        "@param Num_Events Number of elements in Event_List.",
+                        "@param Event_List Access to the first of Num_Events live event identities.",
+                        "@return The native OpenCL status."],
+    "clEnqueueMarkerWithWaitList": ["Enqueue a marker (core 1.2). A nonempty list points to its first",
+                                    "contiguous event; pass zero and null for an empty list.",
+                                    "Optional writable Event_Ret must not alias the wait list."],
+    "clEnqueueBarrierWithWaitList": ["Enqueue a barrier (core 1.2), which also orders subsequent commands.",
+                                     "Wait-list and output pointers follow the marker contract."],
 }
+
+for _command, _description in (("clGetEventInfo", "Event metadata query (core 1.0)."),
+                               ("clGetEventProfilingInfo", "Event profiling query (core 1.0).")):
+    PROGRAM_DOCS[_command] = [_description, *INFO_COMMENT, "@param Item A live event.",
+                              "@param Param_Name Selector determining the native value layout.",
+                              "@param Param_Value_Size Capacity in bytes (zero for a size query).",
+                              "@param Param_Value Writable aligned storage or System.Null_Address.",
+                              "@param Param_Value_Size_Ret Optional writable byte count.",
+                              "@return The native OpenCL status."]
+for _command in ("clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList"):
+    PROGRAM_DOCS[_command] += ["@param Item A live native queue.",
+                               "@param Num_Events_In_Wait_List Length of the native wait list.",
+                               "@param Event_Wait_List Null or access to the first contiguous event handle.",
+                               "@param Event_Ret Optional writable storage for the resulting owned event.",
+                               "@return The native OpenCL status."]
 
 
 def raw(registry, pins):

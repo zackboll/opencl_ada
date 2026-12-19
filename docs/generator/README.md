@@ -224,3 +224,16 @@ qualification decisions. The existing const-scalar-pointer and writable
 event-pointer lowering is reused; there are no synthetic additions. The
 independent pinned-header oracle checks native calls and constants, while
 coverage remains a declaration inventory, not a runtime support statement.
+
+### OPENCL-012: event selection
+
+Select the seven event reference, metadata, wait, profiling, marker and
+barrier imports directly from the registry. `cl_event_info`, `cl_command_type`
+and `cl_profiling_info` are distinct `cl_uint` typedefs. Keep signed `cl_int`
+execution status separate from unsigned counts and `cl_ulong` timestamps.
+The existing pointer lowering preserves const-contiguous event input and
+writable event output; native query lengths stay `size_t`. The four initial
+profiling selectors are selected; `CL_PROFILING_COMMAND_COMPLETE` is deferred.
+No new synthesized helper or upstream input is needed. Validate the seven
+parameter lists and version annotations in the generator suite, cross-check
+with the pinned C oracle and probe the real loader separately.

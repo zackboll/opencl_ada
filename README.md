@@ -7,8 +7,10 @@ development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
 host transfers, source programs with synchronous compilation and bounded
 diagnostics, and named kernels with typed metadata, argument bindings and
-bounded synchronous NDRange execution. It uses the system OpenCL loader.
-There are no managed events, asynchronous launches or nonblocking transfers.
+bounded synchronous NDRange execution. Managed events support explicit
+marker and barrier dependencies, command completion and profiling. The library
+uses the system OpenCL loader. Kernel launches and host transfers are still
+synchronous; there are no managed user events or callbacks.
 
 ## Build and run
 
@@ -115,7 +117,8 @@ explicitly. A consumer linking `OpenCL.Command_Queues` needs an OpenCL loader
 exporting **both** creation symbols, even if it only calls `Legacy`. The
 selected runtime/device must implement the chosen path and requested host
 options (out-of-order execution and/or profiling); there is no silent fallback
-or capability downgrade. Profiling event data is not supported yet.
+or capability downgrade. Use `OpenCL.Events.Profiling` to query timestamps
+on a completed event from a profiling-enabled queue.
 
 The [managed buffer example](examples/buffers/src/opencl_managed_buffer.adb)
 allocates a buffer, writes and reads byte arrays, checks every byte after a
@@ -189,6 +192,30 @@ establish prior dependencies for an out-of-order queue. See the
 [execution contract](docs/architecture.md#managed-synchronous-execution)
 for geometry, lifetime, resource limits and the conservative local-memory policy.
 
+### Synchronize commands with managed events
+
+The [managed event example](examples/managed_events/src/opencl_managed_events.adb)
+uses two queues in one context. It enqueues a producer marker, explicitly
+flushes the producer queue, and enqueues a consumer barrier with
+`[OpenCL.Events.Borrow (Produced)]` as its dependency list. After the second
+enqueue succeeds, the producer event owner can close: native OpenCL keeps the
+dependency alive as needed. `Wait (Consumed, Result)` waits for that command,
+not the entire queue. It does not release the event. The example observes the
+native execution status, retrieves profiling data when available, then leaves
+the consumer event to finalize after closing the original queues and context.
+
+```sh
+cd examples/managed_events
+OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run
+```
+
+Check the enqueue result before using an event, and check query `Kind` before
+reading `Value`. A successful status query can observe `Failed` with the exact
+negative command status. An unsuccessful wait is not cancellation. For an
+out-of-order queue, a marker does not on its own order later commands; a
+barrier does. See the [event contract](docs/architecture.md#managed-events)
+for lifetime, bounds, and the producer submission responsibility.
+
 ## Development
 
 `OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
@@ -212,7 +239,8 @@ not a claim of complete support for any OpenCL version. See the
 [program qualification record](docs/qualification/opencl-008.md),
 [kernel qualification record](docs/qualification/opencl-009.md),
 [argument qualification record](docs/qualification/opencl-010.md),
-[execution qualification record](docs/qualification/opencl-011.md) and
+[execution qualification record](docs/qualification/opencl-011.md),
+[event qualification record](docs/qualification/opencl-012.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

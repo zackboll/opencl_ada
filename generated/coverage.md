@@ -8,9 +8,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 34 | 24 | 8 | 37/55 | 104/314 |
-| 1.1 | 8 | 0 | 8 | 0 | 0/1 | 4/32 |
-| 1.2 | 15 | 0 | 12 | 3 | 1/9 | 5/91 |
+| 1.0 | 66 | 39 | 19 | 8 | 40/55 | 119/314 |
+| 1.1 | 8 | 0 | 8 | 0 | 0/1 | 5/32 |
+| 1.2 | 15 | 2 | 10 | 3 | 1/9 | 6/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 35 | 163 | 54 |
-| Types | 249 | 41 | 133 | 75 |
-| Constants | 1334 | 114 | 1151 | 69 |
+| Commands | 252 | 42 | 156 | 54 |
+| Types | 249 | 44 | 130 | 75 |
+| Constants | 1334 | 131 | 1134 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -38,6 +38,8 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clCreateContextFromType` → `OpenCL.Raw.Create_Context_From_Type` (CL_VERSION_1_0)
 - `clCreateKernel` → `OpenCL.Raw.Create_Kernel` (CL_VERSION_1_0)
 - `clCreateProgramWithSource` → `OpenCL.Raw.Create_Program_With_Source` (CL_VERSION_1_0)
+- `clEnqueueBarrierWithWaitList` → `OpenCL.Raw.Enqueue_Barrier_With_Wait_List` (CL_VERSION_1_2)
+- `clEnqueueMarkerWithWaitList` → `OpenCL.Raw.Enqueue_Marker_With_Wait_List` (CL_VERSION_1_2)
 - `clEnqueueNDRangeKernel` → `OpenCL.Raw.Enqueue_ND_Range_Kernel` (CL_VERSION_1_0)
 - `clEnqueueReadBuffer` → `OpenCL.Raw.Enqueue_Read_Buffer` (CL_VERSION_1_0)
 - `clEnqueueWriteBuffer` → `OpenCL.Raw.Enqueue_Write_Buffer` (CL_VERSION_1_0)
@@ -47,6 +49,8 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetContextInfo` → `OpenCL.Raw.Get_Context_Info` (CL_VERSION_1_0)
 - `clGetDeviceIDs` → `OpenCL.Raw.Get_Device_IDs` (CL_VERSION_1_0)
 - `clGetDeviceInfo` → `OpenCL.Raw.Get_Device_Info` (CL_VERSION_1_0)
+- `clGetEventInfo` → `OpenCL.Raw.Get_Event_Info` (CL_VERSION_1_0)
+- `clGetEventProfilingInfo` → `OpenCL.Raw.Get_Event_Profiling_Info` (CL_VERSION_1_0)
 - `clGetKernelInfo` → `OpenCL.Raw.Get_Kernel_Info` (CL_VERSION_1_0)
 - `clGetKernelWorkGroupInfo` → `OpenCL.Raw.Get_Kernel_Work_Group_Info` (CL_VERSION_1_0)
 - `clGetMemObjectInfo` → `OpenCL.Raw.Get_Mem_Object_Info` (CL_VERSION_1_0)
@@ -56,12 +60,15 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetProgramInfo` → `OpenCL.Raw.Get_Program_Info` (CL_VERSION_1_0)
 - `clReleaseCommandQueue` → `OpenCL.Raw.Release_Command_Queue` (CL_VERSION_1_0)
 - `clReleaseContext` → `OpenCL.Raw.Release_Context` (CL_VERSION_1_0)
+- `clReleaseEvent` → `OpenCL.Raw.Release_Event` (CL_VERSION_1_0)
 - `clReleaseKernel` → `OpenCL.Raw.Release_Kernel` (CL_VERSION_1_0)
 - `clReleaseMemObject` → `OpenCL.Raw.Release_Mem_Object` (CL_VERSION_1_0)
 - `clReleaseProgram` → `OpenCL.Raw.Release_Program` (CL_VERSION_1_0)
 - `clRetainCommandQueue` → `OpenCL.Raw.Retain_Command_Queue` (CL_VERSION_1_0)
 - `clRetainContext` → `OpenCL.Raw.Retain_Context` (CL_VERSION_1_0)
+- `clRetainEvent` → `OpenCL.Raw.Retain_Event` (CL_VERSION_1_0)
 - `clRetainKernel` → `OpenCL.Raw.Retain_Kernel` (CL_VERSION_1_0)
 - `clRetainMemObject` → `OpenCL.Raw.Retain_Mem_Object` (CL_VERSION_1_0)
 - `clRetainProgram` → `OpenCL.Raw.Retain_Program` (CL_VERSION_1_0)
 - `clSetKernelArg` → `OpenCL.Raw.Set_Kernel_Arg` (CL_VERSION_1_0)
+- `clWaitForEvents` → `OpenCL.Raw.Wait_For_Events` (CL_VERSION_1_0)

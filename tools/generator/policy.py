@@ -22,7 +22,12 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clCreateKernel": "Create_Kernel", "clRetainKernel": "Retain_Kernel",
             "clReleaseKernel": "Release_Kernel", "clGetKernelInfo": "Get_Kernel_Info",
             "clGetKernelWorkGroupInfo": "Get_Kernel_Work_Group_Info", "clSetKernelArg": "Set_Kernel_Arg",
-            "clEnqueueNDRangeKernel": "Enqueue_ND_Range_Kernel"}
+            "clEnqueueNDRangeKernel": "Enqueue_ND_Range_Kernel",
+            "clRetainEvent": "Retain_Event", "clReleaseEvent": "Release_Event",
+            "clGetEventInfo": "Get_Event_Info", "clWaitForEvents": "Wait_For_Events",
+            "clGetEventProfilingInfo": "Get_Event_Profiling_Info",
+            "clEnqueueMarkerWithWaitList": "Enqueue_Marker_With_Wait_List",
+            "clEnqueueBarrierWithWaitList": "Enqueue_Barrier_With_Wait_List"}
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
@@ -38,7 +43,8 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_program_build_info": "Program_Build_Info", "cl_build_status": "Build_Status",
          "cl_kernel": "Kernel", "cl_kernel_info": "Kernel_Info",
          "cl_kernel_work_group_info": "Kernel_Work_Group_Info", "cl_float": "Float", "cl_double": "Double",
-         "cl_program_binary_type": "Program_Binary_Type", "cl_device_fp_config": "Device_FP_Config"}
+         "cl_program_binary_type": "Program_Binary_Type", "cl_device_fp_config": "Device_FP_Config",
+         "cl_event_info": "Event_Info", "cl_command_type": "Command_Type", "cl_profiling_info": "Profiling_Info"}
 # Only these exact scalar typedefs (not their aliases or pointer forms) are qualified.
 FLOAT_TYPEDEFS = {"cl_float": ("float", 4, "Interfaces.C.C_float"),
                   "cl_double": ("double", 8, "Interfaces.C.double")}
@@ -69,10 +75,14 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                **{(name, "memobj"): "Item" for name in
                   ("clRetainMemObject", "clReleaseMemObject", "clGetMemObjectInfo")},
                **{(name, "event"): "Event_Ret" for name in
-                   ("clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel")},
+                   ("clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel",
+                    "clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList")},
+               **{(name, "event"): "Item" for name in
+                   ("clRetainEvent", "clReleaseEvent", "clGetEventInfo", "clGetEventProfilingInfo")},
                **{(name, "command_queue"): "Item" for name in
                   ("clRetainCommandQueue", "clReleaseCommandQueue", "clGetCommandQueueInfo", "clFlush", "clFinish",
-                    "clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel")}}
+                    "clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel",
+                    "clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList")}}
 CALLBACKS = {("clCreateContext", "pfn_notify"): "Context_Notify",
              ("clCreateContextFromType", "pfn_notify"): "Context_Notify",
              ("clBuildProgram", "pfn_notify"): "Program_Notify"}
@@ -200,6 +210,23 @@ CONSTANTS = {
     "CL_DEVICE_QUEUE_PROPERTIES": ("Device_Queue_Properties", "cl_device_info"),
     "CL_PROGRAM_BINARY_TYPE": ("Program_Binary_Type_Info", "cl_program_build_info"),
     "CL_PROGRAM_BINARY_TYPE_EXECUTABLE": ("Program_Binary_Type_Executable", "cl_program_binary_type"),
+    "CL_EVENT_COMMAND_QUEUE": ("Event_Command_Queue", "cl_event_info"),
+    "CL_EVENT_COMMAND_TYPE": ("Event_Command_Type", "cl_event_info"),
+    "CL_EVENT_REFERENCE_COUNT": ("Event_Reference_Count", "cl_event_info"),
+    "CL_EVENT_COMMAND_EXECUTION_STATUS": ("Event_Command_Execution_Status", "cl_event_info"),
+    "CL_EVENT_CONTEXT": ("Event_Context", "cl_event_info"),
+    "CL_COMMAND_MARKER": ("Command_Marker", "cl_command_type"),
+    "CL_COMMAND_BARRIER": ("Command_Barrier", "cl_command_type"),
+    "CL_QUEUED": ("Queued", "cl_int"),
+    "CL_SUBMITTED": ("Submitted", "cl_int"),
+    "CL_RUNNING": ("Running", "cl_int"),
+    "CL_COMPLETE": ("Complete", "cl_int"),
+    "CL_INVALID_EVENT": ("Invalid_Event", "cl_int"),
+    "CL_PROFILING_INFO_NOT_AVAILABLE": ("Profiling_Info_Not_Available", "cl_int"),
+    "CL_PROFILING_COMMAND_QUEUED": ("Profiling_Command_Queued", "cl_profiling_info"),
+    "CL_PROFILING_COMMAND_SUBMIT": ("Profiling_Command_Submit", "cl_profiling_info"),
+    "CL_PROFILING_COMMAND_START": ("Profiling_Command_Start", "cl_profiling_info"),
+    "CL_PROFILING_COMMAND_END": ("Profiling_Command_End", "cl_profiling_info"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).
