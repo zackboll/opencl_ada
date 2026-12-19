@@ -73,7 +73,7 @@ for entity in Transfer Direction Transfer_State Limits Default_Limits Default_Ma
               Enqueue_Write Enqueue_Read Is_Open State Status Borrow Poll Wait Synchronize Copy_Result Close; do
     grep -Eiq ">$entity<" "$page"
 done
-for phrase in 'not zero-copy' 'MAY BLOCK INDEFINITELY' 'abandoned' 'Queue_Finished' 'Cleanup_Debt' 'Needs_Sync' 'host synchronization point'; do
+for phrase in 'not zero-copy' 'MAY BLOCK INDEFINITELY' 'abandoned' 'Queue_Finished' 'Cleanup_Debt' 'Needs_Sync' 'Failed_Needs_Sync' 'host synchronization point'; do
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed nonblocking transfers and lifetime contract'

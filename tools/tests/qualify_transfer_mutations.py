@@ -25,7 +25,7 @@ WRITE_CALL = ("                 (Q.Borrow (Queue), Buffers.Borrow (Memory), CL.F
               "               when From_Device")
 ACQUIRE = "         Acquire (Owner.Completion, Call'Access, Outcome);"
 ACCEPT = "            Result.State := Accepted;\n            Owner.Current := Pending;"
-CLOSE_FREE = ("            --  A terminal state was established: OpenCL no longer accesses staging.\n"
+CLOSE_FREE = ("            --  Host synchronization established, or only release debt remains.\n"
               "            Free (Owner.Staging);")
 
 
@@ -45,7 +45,21 @@ PRODUCTION = (
     ("read result exposed while pending", "ASSERTION: premature Copy_Result: classification", (
         edit(OWNER, "or else Owner.Current /= Completed or else", "or else Owner.Current = Empty or else"),)),
     ("poll mistaken for host synchronization", "ASSERTION: poll alone cannot publish bytes: classification", (
-        edit(OWNER, "         Owner.Current := Needs_Sync;", "         Owner.Current := Completed;"),)),
+        edit(OWNER, "when Complete => Needs_Sync,", "when Complete => Completed,"),)),
+    ("negative poll authorizes reclamation", "staging reclaimed without host synchronization", (
+        edit(OWNER, "      Owner.Current := Observe (Owner, Result.Detail, Budget);",
+             "      Owner.Current := Observe (Owner, Result.Detail, Budget);\n"
+             "      if Owner.Current = Failed_Needs_Sync then Owner.Current := Failed; end if;"),)),
+    ("unrelated wait failure with negative execution authorizes reclamation",
+     "staging reclaimed without host synchronization", (
+        edit(OWNER, "            Owner.Current := Failed_Needs_Sync;", "            Owner.Current := Failed;"),)),
+    ("finalizer treats negative termination as synchronized", "staging reclaimed without host synchronization", (
+        edit(OWNER, "      if Owner.Current in Pending | Unknown | Needs_Sync | Failed_Needs_Sync then",
+             "      if Owner.Current = Failed_Needs_Sync then Owner.Current := Failed; end if;\n"
+             "      if Owner.Current in Pending | Unknown | Needs_Sync | Failed_Needs_Sync then"),)),
+    ("unsynchronized failed read exposed", "ASSERTION: negative poll: no result: classification", (
+        edit(OWNER, "or else Owner.Current /= Completed or else",
+             "or else Owner.Current not in Completed | Failed_Needs_Sync or else"),)),
     ("failed read result exposed", "ASSERTION: failed read not exposed: classification", (
         edit(OWNER, "or else Owner.Current /= Completed or else",
              "or else Owner.Current not in Completed | Failed or else"),)),
@@ -75,7 +89,9 @@ PRODUCTION = (
         edit(EVENTS, "      if (ID = CL.Null_Event) = (Code = CL.Success) then",
              "      if ID = CL.Null_Event and then Code = CL.Success then"),)),
     ("arbitrary Wait failure treated as completion", "premature staging reclamation", (
-        edit(OWNER, "         if Observed = Failed then", "         if True then"),)),
+        edit(OWNER, "         if Observed = Failed_Needs_Sync and then\n"
+             "           Result.Detail.Wait.Status.Code = CL.Exec_Status_Error_For_Events_In_Wait_List\n"
+             "         then", "         if True then"),)),
     ("storage reclaimed after failed queue synchronization", "premature staging reclamation", (
         edit(OWNER, "         --  Native access may continue; keep every resource and the state.\n",
              "         Owner.Current := Queue_Finished;\n"),)),

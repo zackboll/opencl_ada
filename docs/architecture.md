@@ -292,7 +292,7 @@ Limits cover payload bytes per owner, not allocator overhead or aggregate use.
 | Resource | Acquisition and use | End of ownership |
 | --- | --- | --- |
 | Caller array | Copy write bytes before dispatch; no borrowed pointer. Read destination used only by `Copy_Result`. | Reuse or discard immediately after the call. |
-| Private staging | One heap allocation per request reaching retain; one extra host copy per write or retrieval. | Free on safe rejection or terminal `Close`, never on inconclusive observation. |
+| Private staging | One heap allocation per request reaching retain; one extra host copy per write or retrieval. | Free on safe rejection or synchronized `Close`, never on status observation alone. |
 | Recovery queue | One successful `clRetainCommandQueue` before dispatch; no Ada owner pointer. | Roll back on clean failure, otherwise release at `Close`. |
 | Completion event | Only native success plus non-null output supplies one reference. | Borrow for dependencies, status or profiling until `Close`; never release a borrow. |
 | Buffer, context, dependencies | Native attachments protect accepted work. No extra binding retains. | Original owners may close after acceptance subject to user-event rules. The contiguous list itself lasts through dispatch only. |
@@ -311,10 +311,11 @@ enqueue, malformed outputs and rollback. Keep the result of each operation;
 | Empty | Failed enqueue, null event: free and roll back queue | Empty or Cleanup_Debt |
 | Empty | Success with event | Pending |
 | Empty | Success without event or failure with unexpected event (never adopted or released) | Untracked |
-| Pending, Unknown | Poll: positive known / unknown or query error / complete / negative | Pending / Unknown / Needs_Sync / Failed |
-| Pending, Unknown, Needs_Sync | Wait: success / error with exact negative / other error | Completed / Failed / Unknown |
-| Pending, Unknown, Needs_Sync, Untracked | Synchronize: failed Finish | unchanged |
-| Same | Successful Finish then complete / negative / absent or inconclusive event evidence | Completed / Failed / Queue_Finished |
+| Pending, Unknown | Poll: positive known / unknown or query error / complete / negative | Pending / Unknown / Needs_Sync / Failed_Needs_Sync |
+| Pending, Unknown, Needs_Sync | Wait: success / -14 with negative execution / other error with negative execution / inconclusive error | Completed / Failed / Failed_Needs_Sync / Unknown |
+| Failed_Needs_Sync | Wait: -14 / unrelated error / contradictory success | Failed / Failed_Needs_Sync / Failed with Inconsistent_Response |
+| Pending, Unknown, Needs_Sync, Failed_Needs_Sync, Untracked | Synchronize: failed Finish | unchanged |
+| Same | Successful Finish with complete / negative (including prior evidence) / absent or inconclusive event evidence | Completed / Failed / Queue_Finished |
 | Completed, Failed, Queue_Finished, Cleanup_Debt | Close | Empty or Cleanup_Debt |
 
 `Empty` also means closed; another `Close` succeeds. Other closes refuse
@@ -322,9 +323,14 @@ without native calls. No open owner can be overwritten. `Close` frees safe
 staging once and retries only references whose releases failed. Reports keep
 wait, query, signed command status, finish and both releases distinct.
 
-A successful poll **is not host synchronization**, even for `CL_COMPLETE`.
-`Needs_Sync` requires `Wait` or `Synchronize`. Negative execution is terminal
-but never readable. Finish without command evidence permits discard only.
+`CL_COMPLETE` means command success; a negative value means abnormal
+termination. Neither status query **synchronizes with the host**. Both
+`Needs_Sync` and `Failed_Needs_Sync` require `Wait` or `Synchronize` before
+reclamation. A single-event wait returning `CL_EXEC_STATUS_ERROR_FOR_EVENTS_IN_WAIT_LIST`
+(-14) with confirmed negative execution synchronizes without command success.
+An unrelated wait failure does not, even if the command's own code is -14.
+A known negative code survives recovery without another query. Successful
+`Finish` authorizes reclamation, but without command evidence permits discard only.
 Only `Completed` reads support repeatable `Copy_Result` until close. The
 `in out` destination must have exactly the requested length; any lower bound
 works. Rejection leaves all bytes unchanged.

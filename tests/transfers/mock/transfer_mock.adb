@@ -95,6 +95,8 @@ procedure Transfer_Mock is
    Freed : constant CL.UInt := 3;
    Held : constant CL.UInt := 4;
    Live : constant CL.UInt := 5;
+   Unsynchronized : constant CL.UInt := 6;
+   Event_Info : constant CL.UInt := 7;
 
    type Counters is array (CL.UInt range 0 .. 12) of CL.UInt;
    function Snapshot return Counters is ([for I in Counters'Range => Calls (I)]);
@@ -662,10 +664,17 @@ procedure Transfer_Mock is
       pragma Assert (Run (Ev (Owner)) = 1, "dependent command terminates");
       Waits (1, -3175);
       T.Wait (Owner, Done);
-      pragma Assert (Done.State = T.Failed and then Done.Detail.Execution.Code < 0, "terminal failure");
       Check (Done.Detail.Wait, R.Runtime_Failure, "wait code preserved", (True, -3175));
+      Refused ("unrelated wait error");
+      pragma Assert (Done.State = T.Failed_Needs_Sync and then
+                     Done.Detail.Execution.Code = CL.Exec_Status_Error_For_Events_In_Wait_List,
+                     "execution error is not the wait return code");
+      Check (Done.Result, R.Runtime_Failure, "unsynchronized wait", (True, -3175));
+      Waits (1);
+      T.Wait (Owner, Done);
+      pragma Assert (Done.State = T.Failed and then Heap (Unsynchronized) = 0, "retry synchronized");
       Close (Owner, "failed write");
-      Scenario ("native wait failure with a negative terminal status establishes failure");
+      Scenario ("native wait error with negative status needs a synchronizing retry");
 
       --  A failed wait contradicted by CL_COMPLETE is never success.
       Start (1);
@@ -714,11 +723,16 @@ procedure Transfer_Mock is
       Signal (Gate, -77);
       pragma Assert (Run (Ev (Owner)) = 1, "read terminates abnormally");
       T.Poll (Owner, Done);
-      pragma Assert (Done.State = T.Failed and then Done.Detail.Execution.Code < 0, "negative poll");
+      Refused ("negative poll");
+      pragma Assert (Done.State = T.Failed_Needs_Sync and then
+                     Done.Detail.Execution.Code = CL.Exec_Status_Error_For_Events_In_Wait_List, "negative poll");
+      Finishes (1);
+      T.Synchronize (Owner, Done);
+      pragma Assert (Done.State = T.Failed and then Heap (Unsynchronized) = 0, "negative poll recovery");
       T.Copy_Result (Owner, Destination, Reply);
       pragma Assert (Destination = Sentinel and then Reply.Kind = R.Invalid_Argument, "negative poll hides data");
       Close (Owner, "negative poll");
-      Scenario ("terminal negative poll allows cleanup without exposing read data");
+      Scenario ("negative poll requires synchronization before cleanup and never exposes read data");
    exception
       when Error : others =>
          Failed (Error);
@@ -1087,6 +1101,145 @@ procedure Transfer_Mock is
          raise;
    end Concurrency;
 
+   --  Exercise both directions with a command error distinct from any wait
+   --  or Finish error. Measure deltas because earlier abandonments stay live.
+   procedure Negative_Transfers (Kind : T.Direction) is
+      type Path is (Negative_Poll, Wait_Error, Negative_Wait, Unconfirmed_Wait,
+                    Finalize_Recover, Finalize_Abandon);
+      Parent : C.Context;
+      Queue : Q.Command_Queue;
+      Memory : B.Buffer;
+      Sentinel : constant B.Byte_Array (1 .. 4) := [others => 16#35#];
+      Code : constant CL.Int := -3190;
+      Wait_Error_Code : constant CL.Int := -3191;
+      Finish_Error : constant CL.Int := -3192;
+
+      procedure Exercise (Mode : Path) is
+         Label : constant String := Kind'Image & ": " & Mode'Image;
+         Before : constant Counters := Snapshot;
+         Staged : constant CL.UInt := Heap (Registered);
+         Reclaimed : constant CL.UInt := Heap (Freed);
+         Outstanding : constant CL.UInt := Heap (Unsynchronized);
+         Native : constant CL.Command_Queue := Q.Borrow (Queue);
+         Refs : constant CL.UInt := Queue_Refs (Native);
+         Item : CL.Event;
+         Released : constant CL.UInt := (if Mode = Finalize_Abandon then 0 else 1);
+
+         procedure Run_Path is
+            Owner : T.Transfer;
+            Sub : T.Submission_Result;
+            Done : T.Completion_Result;
+
+            procedure Hidden is
+               Destination : B.Byte_Array := Sentinel;
+               Reply : R.Outcome;
+            begin
+               T.Copy_Result (Owner, Destination, Reply);
+               Check (Reply, R.Invalid_Argument, Label & ": no publication");
+               pragma Assert (Destination = Sentinel, Label & ": sentinel preserved");
+            end Hidden;
+
+            procedure Refuse_Close is
+               Calls_Before : constant Counters := Snapshot;
+               Clean : T.Cleanup_Result;
+            begin
+               T.Close (Owner, Clean);
+               Check (Clean.Result, R.Invalid_Argument, Label & ": refused Close");
+               pragma Assert (Snapshot = Calls_Before and then Ev (Owner) = Item and then
+                              Event_Refs (Item) = 1 and then Queue_Refs (Native) = Refs + 1 and then
+                              Heap (Freed) = Reclaimed and then Heap (Live) = Staged - Reclaimed + 1,
+                              Label & ": refused Close touches nothing");
+               Hidden;
+            end Refuse_Close;
+         begin
+            Expect (T.Direction'Pos (Kind), 0, 0, Native, B.Borrow (Memory), 0, 4, 0, CL.Null_Event, CL.Null_Event);
+            if Kind = T.To_Device then
+               T.Enqueue_Write (Queue, Memory, 0, Sentinel, E.No_Dependencies, Owner, Sub);
+            else
+               T.Enqueue_Read (Queue, Memory, 0, 4, E.No_Dependencies, Owner, Sub);
+            end if;
+            Accepted (Sub, Owner, Label);
+            Item := Ev (Owner);
+            Signal (Item, Code);
+            pragma Assert (Heap (Registered) = Staged + 1 and then Heap (Held) = 0 and then
+                           Heap (Unsynchronized) = Outstanding + 1 and then In_Flight (Item) = 0,
+                           Label & ": terminal without host synchronization");
+            if Mode in Wait_Error | Negative_Wait | Unconfirmed_Wait then
+               Waits (1, (if Mode = Wait_Error then Wait_Error_Code else 0));
+               if Mode = Unconfirmed_Wait then
+                  Queries (-3193, 0);
+               end if;
+               T.Wait (Owner, Done);
+               Queries (0, 0);
+               Check (Done.Detail.Wait, R.Runtime_Failure, Label & ": wait",
+                      (True, (if Mode = Wait_Error then Wait_Error_Code else CL.Exec_Status_Error_For_Events_In_Wait_List)));
+            else
+               T.Poll (Owner, Done);
+            end if;
+            pragma Assert (Done.Detail.Queried and then Diff (Before, Event_Info) = 1, Label & ": one query");
+            if Mode = Unconfirmed_Wait then
+               Check (Done.Detail.Query, R.Runtime_Failure, Label & ": query", (True, -3193));
+               pragma Assert (Done.State = T.Unknown and then not Done.Detail.Observed, Label & ": no confirmation");
+               Refuse_Close;
+               Finishes (1);
+               T.Synchronize (Owner, Done);
+            elsif Mode /= Negative_Wait then
+               Check (Done.Detail.Query, R.Success, Label & ": query", Success_Status);
+               pragma Assert (Done.State = T.Failed_Needs_Sync and then Done.Detail.Execution.Code = Code and then
+                              Heap (Unsynchronized) = Outstanding + 1, Label & ": negative but unsynchronized");
+               Refuse_Close;
+               if Mode in Finalize_Recover | Finalize_Abandon then
+                  Waits (1, Wait_Error_Code);
+                  Finishes (1, (if Mode = Finalize_Abandon then Finish_Error else 0));
+                  return;
+               end if;
+               Finishes (1, Finish_Error);
+               T.Synchronize (Owner, Done);
+               Check (Done.Detail.Finish, R.Runtime_Failure, Label & ": failed Finish", (True, Finish_Error));
+               pragma Assert (Done.State = T.Failed_Needs_Sync and then T.Status (Owner).Last.Execution.Code = Code
+                              and then Heap (Unsynchronized) = Outstanding + 1, Label & ": failure retained");
+               Refuse_Close;
+               Finishes (1);
+               T.Synchronize (Owner, Done);
+            end if;
+            Check (Done.Result, R.Success, Label & ": synchronized");
+            if Mode /= Negative_Wait then
+               Check (Done.Detail.Finish, R.Success, Label & ": recovery", Success_Status);
+            end if;
+            pragma Assert (Done.State = T.Failed and then Done.Detail.Observed and then
+                           Done.Detail.Execution.Code = Code and then Heap (Unsynchronized) = Outstanding,
+                           Label & ": synchronized failure");
+            Hidden;
+            Close (Owner, Label);
+            Close (Owner, Label);
+         exception
+            when Error : others =>
+               Failed (Error);
+               raise;
+         end Run_Path;
+      begin
+         Run_Path;
+         pragma Assert (Diff (Before, Wait_Op) = (if Mode = Negative_Poll then 0 else 1) and then
+                        Diff (Before, Finish_Op) = (case Mode is
+                           when Negative_Poll | Wait_Error => 2,
+                           when Negative_Wait => 0,
+                           when others => 1) and then
+                        Diff (Before, Event_Info) = (if Mode = Unconfirmed_Wait then 2 else 1),
+                        Label & ": exact synchronization calls");
+         pragma Assert (Heap (Freed) = Reclaimed + Released and then Heap (Held) = 0 and then
+                        Heap (Unsynchronized) = Outstanding + 1 - Released and then
+                        Diff (Before, Release_E) = 1 and then Event_Refs (Item) = 0 and then
+                        Diff (Before, Retain_Q) = 1 and then Diff (Before, Release_Q) = Released and then
+                        Queue_Refs (Native) = Refs + 1 - Released, Label & ": exact reclamation and references");
+         Scenario (Label);
+      end Exercise;
+   begin
+      New_Context (Parent); New_Queue (Queue, Parent); New_Buffer (Memory, Parent);
+      for Mode in Path loop
+         Exercise (Mode);
+      end loop;
+   end Negative_Transfers;
+
 begin
    Mark (1);
    Write_Snapshot;
@@ -1100,8 +1253,13 @@ begin
    Lifetime;
    Graph;
    Concurrency;
-   Drained (2, 2);
-   pragma Assert (Heap (Registered) = Heap (Freed) + 2, "only two exceptional abandonments");
+   for Kind in T.Direction loop
+      Negative_Transfers (Kind);
+   end loop;
+   Drained (4, 4);
+   pragma Assert (Heap (Registered) = Heap (Freed) + 4 and then Heap (Unsynchronized) = 4,
+                  "only four exceptional abandonments");
+   pragma Assert (Processed = 56, "transfer scenario count");
    Ada.Text_IO.Put_Line ("Staging at dispatch:" & Heap (Registered)'Image & "; freed:" & Heap (Freed)'Image &
                          "; abandoned:" & Heap (Live)'Image & "; still in flight:" & Heap (Held)'Image);
    Ada.Text_IO.Put_Line ("Native attempts: write" & Calls (Write_Op)'Image & ", read" & Calls (Read_Op)'Image &

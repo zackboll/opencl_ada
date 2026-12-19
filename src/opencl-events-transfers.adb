@@ -209,8 +209,7 @@ package body OpenCL.Events.Transfers is
       Enqueue (From_Device, Queue, Source, Offset, Length, None, After, Owner, Result, Budget);
    end Enqueue_Read;
 
-   --  Query the exact execution status once and classify it. Only exact
-   --  CL_COMPLETE or a negative status is terminal.
+   --  A status query never authorizes host access, even on termination.
    function Observe (Owner : Transfer; Detail : in out Observation; Budget : D.Limits) return Transfer_State is
       Reply : constant Execution_Statuses.Result := Execution_Status (Borrow (Owner.Completion), Budget);
    begin
@@ -222,14 +221,20 @@ package body OpenCL.Events.Transfers is
       Detail.Observed := True;
       Detail.Execution := Reply.Value;
       return (case Reply.Value.State is
-                 when Complete => Completed,
-                 when Execution_State'(Failed) => Transfers.Failed,
+                 when Complete => Needs_Sync,
+                 when Execution_State'(Failed) => Failed_Needs_Sync,
                  when Queued | Submitted | Running => Pending,
                  when Unrecognized => Unknown);
    end Observe;
 
    procedure Record_Result (Owner : in out Transfer; Result : in out Completion_Result) is
    begin
+      --  A known negative status is final. Recovery needs no second query
+      --  and cannot overwrite the failure, even on a contradictory wait.
+      if Owner.Current in Failed_Needs_Sync | Failed and then not Result.Detail.Observed then
+         Result.Detail.Observed := True;
+         Result.Detail.Execution := Owner.Last.Execution;
+      end if;
       Owner.Last := Result.Detail;
       Result.State := Owner.Current;
    end Record_Result;
@@ -242,11 +247,6 @@ package body OpenCL.Events.Transfers is
          return;
       end if;
       Owner.Current := Observe (Owner, Result.Detail, Budget);
-      --  clGetEventInfo does not global-synchronize-with the host, even
-      --  when it reports CL_COMPLETE. Do not read or recycle the payload.
-      if Owner.Current = Completed then
-         Owner.Current := Needs_Sync;
-      end if;
       Result.Result :=
         (if not Result.Detail.Observed then Result.Detail.Query
          elsif Owner.Current = Unknown then (R.Inconsistent_Response, (True, Result.Detail.Execution.Code))
@@ -261,24 +261,34 @@ package body OpenCL.Events.Transfers is
       Observed : Transfer_State;
    begin
       Result := (State => Owner.Current, others => <>);
-      if Owner.Current not in Pending | Unknown | Needs_Sync then
+      if Owner.Current not in Pending | Unknown | Needs_Sync | Failed_Needs_Sync then
          return;
       end if;
       List := Owner.Completion.ID;
       Result.Detail.Waited := True;
       Result.Detail.Wait := Native (CL.Wait_For_Events (1, List'Access));
       if Result.Detail.Wait.Kind = R.Success then
-         --  clWaitForEvents succeeds only when the status is CL_COMPLETE.
-         Owner.Current := Completed;
-         Result.Result := (R.Success, No_Status);
+         if Owner.Current = Failed_Needs_Sync then
+            Owner.Current := Failed;
+            Result.Result := (R.Inconsistent_Response, Result.Detail.Wait.Status);
+         else
+            Owner.Current := Completed;
+            Result.Result := (R.Success, No_Status);
+         end if;
       else
-         --  A failed wait proves nothing by itself. Only an exact negative
-         --  status establishes termination; CL_COMPLETE contradicts it.
-         Observed := Observe (Owner, Result.Detail, Budget);
-         if Observed = Failed then
+         Observed := (if Owner.Current = Failed_Needs_Sync then Failed_Needs_Sync
+                      else Observe (Owner, Result.Detail, Budget));
+         --  For this single event, -14 is the specified synchronizing wait
+         --  outcome for negative execution. Other errors prove no ordering.
+         if Observed = Failed_Needs_Sync and then
+           Result.Detail.Wait.Status.Code = CL.Exec_Status_Error_For_Events_In_Wait_List
+         then
             Owner.Current := Failed;
             Result.Result := (R.Success, No_Status);
-         elsif Observed = Completed then
+         elsif Observed = Failed_Needs_Sync then
+            Owner.Current := Failed_Needs_Sync;
+            Result.Result := Result.Detail.Wait;
+         elsif Observed = Needs_Sync then
             Owner.Current := Unknown;
             Result.Result := (R.Inconsistent_Response, Result.Detail.Wait.Status);
          else
@@ -295,7 +305,7 @@ package body OpenCL.Events.Transfers is
       Observed : Transfer_State;
    begin
       Result := (State => Owner.Current, others => <>);
-      if Owner.Current not in Pending | Unknown | Needs_Sync | Untracked then
+      if Owner.Current not in Pending | Unknown | Needs_Sync | Failed_Needs_Sync | Untracked then
          return;
       end if;
       Result.Detail.Finished := True;
@@ -307,13 +317,18 @@ package body OpenCL.Events.Transfers is
          return;
       end if;
       Result.Result := (R.Success, No_Status);
-      if Owner.Completion.ID = CL.Null_Event then
+      if Owner.Current = Failed_Needs_Sync then
+         Owner.Current := Failed;
+      elsif Owner.Completion.ID = CL.Null_Event then
          --  No command-specific status exists; never fabricate success.
          Owner.Current := Queue_Finished;
       else
          Observed := Observe (Owner, Result.Detail, Budget);
-         Owner.Current := (if Observed in Completed | Failed then Observed else Queue_Finished);
-         if Result.Detail.Observed and then Observed not in Completed | Failed then
+         Owner.Current := (case Observed is
+                              when Needs_Sync => Completed,
+                              when Failed_Needs_Sync => Failed,
+                              when others => Queue_Finished);
+         if Result.Detail.Observed and then Owner.Current = Queue_Finished then
             --  clFinish ended native access, yet the event is not terminal.
             Result.Result := (R.Inconsistent_Response, (True, Result.Detail.Execution.Code));
          end if;
@@ -340,11 +355,11 @@ package body OpenCL.Events.Transfers is
       case Owner.Current is
          when Empty =>
             null;
-         when Pending | Unknown | Needs_Sync | Untracked =>
+         when Pending | Unknown | Needs_Sync | Failed_Needs_Sync | Untracked =>
             --  Native access may continue. Destroy nothing.
             Result.Result := (R.Invalid_Argument, No_Status);
          when Completed | Failed | Queue_Finished | Cleanup_Debt =>
-            --  A terminal state was established: OpenCL no longer accesses staging.
+            --  Host synchronization established, or only release debt remains.
             Free (Owner.Staging);
             Release_References (Owner, Result);
       end case;
@@ -354,10 +369,10 @@ package body OpenCL.Events.Transfers is
       Completion : Completion_Result;
       Cleanup : Cleanup_Result;
    begin
-      if Owner.Current in Pending | Unknown | Needs_Sync then
+      if Owner.Current in Pending | Unknown | Needs_Sync | Failed_Needs_Sync then
          Wait (Owner, Completion);
       end if;
-      if Owner.Current in Pending | Unknown | Untracked then
+      if Owner.Current in Pending | Unknown | Failed_Needs_Sync | Untracked then
          Synchronize (Owner, Completion);
       end if;
       if Owner.Current in Completed | Failed | Queue_Finished | Cleanup_Debt then

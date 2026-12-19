@@ -21,7 +21,13 @@
 /* ---- Ada heap instrumentation ------------------------------------------ */
 void *__real___gnat_malloc(size_t);
 void __real___gnat_free(void *);
-struct block { const unsigned char *base; size_t size; unsigned live, held, staging; };
+struct block {
+    const unsigned char *base;
+    size_t size;
+    unsigned live, held, staging;
+    /* Execution drops held, but only a host synchronization clears this. */
+    cl_event needs_sync;
+};
 static struct block blocks[8192];
 static const void *freed_staging[64];
 static unsigned freed_next;
@@ -62,6 +68,7 @@ void __wrap___gnat_free(void *p)
     } else {
         CHECK(!blocks[i].held,
               "premature staging reclamation while a native command may access it");
+        CHECK(!blocks[i].needs_sync, "staging reclaimed without host synchronization");
         if (blocks[i].staging) {
             ++staging_freed;
             freed_staging[freed_next++ % (sizeof freed_staging / sizeof freed_staging[0])] = p;
@@ -88,13 +95,14 @@ void fixture_mark(size_t minimum) { pthread_mutex_lock(&heap); threshold = minim
 void fixture_fail_alloc(size_t minimum) { fail_at = minimum; }
 unsigned fixture_heap(unsigned i)
 {
-    unsigned held = 0, live = 0;
+    unsigned held = 0, live = 0, unsynchronized = 0;
     pthread_mutex_lock(&heap);
     for (unsigned j = 0; j < sizeof blocks / sizeof blocks[0]; ++j) {
         held += blocks[j].live && blocks[j].held;
         live += blocks[j].live && blocks[j].staging;
+        unsynchronized += blocks[j].live && blocks[j].needs_sync;
     }
-    const unsigned values[] = {large_allocs, large_frees, staging_registered, staging_freed, held, live};
+    const unsigned values[] = {large_allocs, large_frees, staging_registered, staging_freed, held, live, unsynchronized};
     pthread_mutex_unlock(&heap);
     CHECK(i < sizeof values / sizeof values[0], "heap counter index");
     return values[i];
@@ -360,6 +368,21 @@ cl_int __wrap_clGetCommandQueueInfo(cl_command_queue q, cl_command_queue_info na
     return CL_SUCCESS;
 }
 cl_int __wrap_clFlush(cl_command_queue q) { (void)q; count(FLUSH); CHECK(0, "unexpected implicit Flush"); return 0; }
+/* Includes commands that already terminated before the host call, even
+ * without an application event reference. Fixture event slots are stable. */
+static void synchronize_host(cl_event event, cl_command_queue queue)
+{
+    pthread_mutex_lock(&heap);
+    for (unsigned i = 0; i < sizeof blocks / sizeof blocks[0]; ++i) {
+        cl_event e = blocks[i].needs_sync;
+        if (e && (event ? e == event : e->queue == queue)) {
+            CHECK(terminal(e) && e->executed, "synchronization before command termination");
+            blocks[i].needs_sync = NULL;
+        }
+    }
+    pthread_mutex_unlock(&heap);
+}
+
 cl_int __wrap_clFinish(cl_command_queue q)
 {
     count(FINISH);
@@ -372,6 +395,7 @@ cl_int __wrap_clFinish(cl_command_queue q)
     for (unsigned i = 0; i < ne; ++i)
         if (events[i].command && events[i].queue == q)
             CHECK(progress(&events[i]), "Finish would block indefinitely");
+    synchronize_host(NULL, q);
     return CL_SUCCESS;
 }
 cl_mem __wrap_clCreateBuffer(cl_context c, cl_mem_flags flags, size_t size, void *host, cl_int *status)
@@ -452,6 +476,7 @@ cl_int __wrap_clWaitForEvents(cl_uint n, const cl_event *list)
     CHECK(n == 1 && list && list[0] && list[0]->context && list[0]->app, "wait list identity");
     if (wait_code) { cl_int c = wait_code; wait_code = 0; return c; }
     CHECK(progress(list[0]), "wait would block indefinitely");
+    synchronize_host(list[0], NULL);
     return list[0]->state == CL_COMPLETE ? CL_SUCCESS : CL_EXEC_STATUS_ERROR_FOR_EVENTS_IN_WAIT_LIST;
 }
 
@@ -542,7 +567,10 @@ static cl_int transfer(unsigned direction, cl_command_queue q, cl_mem m, cl_bool
         e->dependencies[i] = list[i]; ++list[i]->dependency_refs;
     }
     unlock();
-    pthread_mutex_lock(&heap); ++b->held; pthread_mutex_unlock(&heap);
+    pthread_mutex_lock(&heap);
+    ++b->held;
+    b->needs_sync = e;
+    pthread_mutex_unlock(&heap);
     switch (expected.mode) {
     case 2: *out = NULL; return CL_SUCCESS;    /* accepted, no event */
     case 3: *out = e; return -3162;            /* failure with unexpected, unowned event */

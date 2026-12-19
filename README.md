@@ -255,8 +255,10 @@ ordinary byte array before returning. `Enqueue_Read` targets private storage.
 This costs an extra copy, with a default **1 MiB per transfer** staging budget.
 Acceptance is not completion. Use `Borrow` for dependencies, `Wait` to
 synchronize, and `Copy_Result` only for a `Completed` read. A `Poll` reporting
-`Needs_Sync` is not enough. For `Untracked` work, use `Synchronize`, not a
-second enqueue. Queue recovery alone cannot validate missing read results.
+`Needs_Sync` or `Failed_Needs_Sync` does not authorize cleanup. Use `Wait`
+or `Synchronize` before `Close`; failed reads never expose data. For
+`Untracked` work, use `Synchronize`, not a second enqueue. Queue recovery
+alone cannot validate missing read results.
 
 **Finalization may block indefinitely.** `Close` refuses pending or unknown
 work; retry outstanding release failures explicitly. If finalization cannot
