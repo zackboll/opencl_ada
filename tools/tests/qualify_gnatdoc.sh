@@ -59,3 +59,10 @@ for entity in Borrow View; do
     grep -Eiq ">$entity<" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed events and the borrowing bridge'
+page=$(grep -ilF '<h1>OpenCL.Events.Execution</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Enqueue Submission_State Preflight_Phase Submission_Result Accepted_Without_Event Failure_With_Event \
+              Metadata_Failed Acquisition Dependency_Budget Launch_Budget; do
+    grep -Fqi "$entity" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes asynchronous NDRange execution'

@@ -7,10 +7,10 @@ development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
 host transfers, source programs with synchronous compilation and bounded
 diagnostics, and named kernels with typed metadata, argument bindings and
-bounded synchronous NDRange execution. Managed events support explicit
-marker and barrier dependencies, command completion and profiling. The library
-uses the system OpenCL loader. Kernel launches and host transfers are still
-synchronous; there are no managed user events or callbacks.
+bounded synchronous or asynchronous NDRange execution. Managed events support
+explicit kernel, marker and barrier dependencies, per-command completion and
+profiling. The library uses the system OpenCL loader. Managed host transfers
+are blocking; there are no managed user events or callbacks.
 
 ## Build and run
 
@@ -216,6 +216,27 @@ out-of-order queue, a marker does not on its own order later commands; a
 barrier does. See the [event contract](docs/architecture.md#managed-events)
 for lifetime, bounds, and the producer submission responsibility.
 
+### Enqueue an asynchronous kernel graph
+
+The [asynchronous computation example](examples/async_execution/src/opencl_async_execution.adb)
+launches two different kernels on same-context queues, explicitly flushes
+the producer, and supplies its event as the consumer dependency. It closes
+the producer event after the consumer is accepted, waits for the consumer,
+reports command status and profiling, and checks all 256 results and four
+sentinels using an independent CPU calculation.
+
+```sh
+cd examples/async_execution
+OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run
+```
+
+`OpenCL.Events.Execution.Enqueue` uses the same launch validation as `Run`,
+but does not wait or finish the queue. `Accepted` means a command was queued
+and the destination owns its event, not that the result is ready. If the
+runtime accepts the command without returning an event, keep the same queue
+and explicitly synchronize it before conflicting operations; do not re-enqueue
+the command. See the [asynchronous contract](docs/architecture.md#managed-asynchronous-execution).
+
 ## Development
 
 `OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
@@ -240,7 +261,8 @@ not a claim of complete support for any OpenCL version. See the
 [kernel qualification record](docs/qualification/opencl-009.md),
 [argument qualification record](docs/qualification/opencl-010.md),
 [execution qualification record](docs/qualification/opencl-011.md),
-[event qualification record](docs/qualification/opencl-012.md) and
+[event qualification record](docs/qualification/opencl-012.md),
+[asynchronous execution qualification record](docs/qualification/opencl-013.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

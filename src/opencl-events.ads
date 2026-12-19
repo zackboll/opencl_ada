@@ -40,7 +40,7 @@ package OpenCL.Events is
    --  as given; they are not removed or reordered. Bounds need not start at 1.
 
    No_Dependencies : constant Dependencies (1 .. 0);
-   --  Empty wait list for marker or barrier enqueue, not for Wait.
+   --  Empty wait list for enqueue operations, not for Wait.
 
    subtype Event_Limit is Natural range 0 .. 65_536;
    --  Hard ceiling on per-call list processing and scratch space. The native
@@ -216,4 +216,14 @@ private
    --  @param Owner Closed event destination.
    --  @param Enqueue Internal native enqueue callback.
    --  @param Result Native or validation outcome.
+
+   function List_Preflight (Items : Dependencies; Budget : Limits) return Results.Outcome;
+   --  @exclude
+
+   procedure With_List
+     (Items : Dependencies; Parent : Raw.Context; Budget : Limits;
+      Dispatch : not null access procedure
+        (Count : Raw.UInt; First : access constant Raw.Event; Result : out Results.Outcome);
+      Result : out Results.Outcome);
+   --  @exclude
 end OpenCL.Events;

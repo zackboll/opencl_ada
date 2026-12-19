@@ -546,6 +546,55 @@ original signed code. Reference counts are observations, never lifetime proofs.
 An event release is not command cancellation. `OpenCL.Execution.Run` remains
 the existing synchronous queue-wide completion interface.
 
+## Managed asynchronous execution
+
+[`OpenCL.Events.Execution`](../src/opencl-events-execution.ads) enqueues one
+NDRange with ordered borrowed dependencies and a separate writable event
+output. It runs the same bounded NDRange preflight as `OpenCL.Execution.Run`
+and uses the marker/barrier list and ownership transactions. Array bounds
+need not start at one; repeated identities are forwarded. Scratch geometry,
+dependency storage and the completion output slot are invocation-local.
+An empty list does not create extra ordering on out-of-order queues.
+
+| State | Meaning and next step |
+| --- | --- |
+| `Validation_Rejected` | No dispatch. Inspect the phase, launch rejection step if applicable, and binding outcome. |
+| `Metadata_Failed` | No dispatch. The validation outcome has the original native query error. |
+| `Enqueue_Failed` | Native enqueue rejected the command. The original enqueue status is in `Acquisition.Status`. |
+| `Accepted` | Enqueue succeeded and the destination owns one reference. Wait and inspect the command event before consuming results. |
+| `Accepted_Without_Event` | Native success, no owned event. Keep the queue; explicitly synchronize the same queue, e.g. `Finish`, before conflicting use. Do not resubmit; successful queue synchronization does not recover per-command diagnostics. |
+| `Failure_With_Event` | Native failure with a non-null output. The value is unowned and is not released or exposed. Inspect the exact native error. |
+
+There is no automatic Flush, Wait, Finish, retry, polling or cancellation.
+Explicitly Flush producer queues for cross-queue progress as required by
+OpenCL. `Events.Wait` is event-specific; `Finish` waits for earlier work on
+the queue, including unrelated commands. Neither reports profiling data or
+releases the event. Check wait and execution status independently, including
+the exact negative command status. Profiling remains optional, uses device
+timestamps, and should not be compared across different devices.
+
+OpenCL defers deletion of a kernel or buffer needed by an enqueued command,
+of a program until attached kernels are deleted, of a context while objects
+are attached, and of a queue while work requires it. An event needed by a
+pending command or a dependency is not destroyed merely by releasing the
+application reference. Queue release itself implicitly flushes under OpenCL;
+the asynchronous binding does not call `Flush`. These are lifetime guarantees,
+not promises of observable native reference-count increments. The binding
+adds no retain per command or Ada reference to parent owners. If using a
+borrowed native user event, first set the status of waited-on user events
+before releasing any non-event OpenCL objects (including replacement cleanup),
+as required by `clSetUserEventStatus`.
+
+After accepted enqueue, a later sequential setter cannot change the earlier
+command's captured arguments: this applies to scalar data, buffer identities
+and dynamic local bytes. Managed slot references are a separate resource from
+the native command's attachments. Retain-before-assignment, commit-before-old
+release, candidate rollback, uncertainty and retryable cleanup are unchanged;
+failed replacement cannot roll back accepted work. Callers must synchronize
+against simultaneous enqueue and argument mutation of the same kernel and
+against releases or conflicting buffer access. The binding does not pin host
+memory and does not offer asynchronous host transfers.
+
 `Profiling` returns queued, submitted, start, or end as full unsigned 64-bit
 nanoseconds in the device timer domain. It does not wait, estimate, or use a
 host clock. Zero is a valid value. Availability typically requires successful

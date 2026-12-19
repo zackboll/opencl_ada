@@ -237,3 +237,10 @@ profiling selectors are selected; `CL_PROFILING_COMMAND_COMPLETE` is deferred.
 No new synthesized helper or upstream input is needed. Validate the seven
 parameter lists and version annotations in the generator suite, cross-check
 with the pinned C oracle and probe the real loader separately.
+
+### OPENCL-013: NDRange event identification
+
+Select `CL_COMMAND_NDRANGE_KERNEL` as `OpenCL.Raw.Command_ND_Range_Kernel`,
+of the existing `Command_Type`. No command, typedef, synthesized declaration,
+lowering or pin is added or changed. The previous `clEnqueueNDRangeKernel`
+signature already supports explicit native wait lists and owned event output.

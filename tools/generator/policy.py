@@ -215,6 +215,7 @@ CONSTANTS = {
     "CL_EVENT_REFERENCE_COUNT": ("Event_Reference_Count", "cl_event_info"),
     "CL_EVENT_COMMAND_EXECUTION_STATUS": ("Event_Command_Execution_Status", "cl_event_info"),
     "CL_EVENT_CONTEXT": ("Event_Context", "cl_event_info"),
+    "CL_COMMAND_NDRANGE_KERNEL": ("Command_ND_Range_Kernel", "cl_command_type"),
     "CL_COMMAND_MARKER": ("Command_Marker", "cl_command_type"),
     "CL_COMMAND_BARRIER": ("Command_Barrier", "cl_command_type"),
     "CL_QUEUED": ("Queued", "cl_int"),

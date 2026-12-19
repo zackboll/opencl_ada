@@ -56,6 +56,13 @@ qualify_example() (
             printf '%s\n' "$output" | grep -Eq "^  Profiling $stage: [0-9]+ device ns$"
         done
         printf '%s\n' "$output" | grep -Fxq 'Producer event closed explicitly; consumer event left to finalization'
+    elif [ "$2" = opencl_async_execution ]; then
+        printf '%s\n' "$output" | grep -Fxq 'Consumer execution: COMPLETE (OpenCL 0)'
+        printf '%s\n' "$output" | grep -Fxq 'Verified all 256 asynchronous results and four sentinels'
+        printf '%s\n' "$output" | grep -Fxq 'Producer event and queue closed explicitly; consumer event left to finalization'
+        for stage in QUEUED SUBMITTED START ENDED; do
+            printf '%s\n' "$output" | grep -Eq "^  Profiling $stage: [0-9]+ device ns$"
+        done
     fi
     printf 'PASS: independent Ada-only Alire consumer %s\n' "$2"
 )
@@ -70,6 +77,7 @@ qualify_example "$root/examples/kernels" opencl_managed_kernel
 qualify_example "$root/examples/arguments" opencl_managed_arguments
 qualify_example "$root/examples/vector_add" opencl_vector_add
 qualify_example "$root/examples/managed_events" opencl_managed_events
+qualify_example "$root/examples/async_execution" opencl_async_execution
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -78,7 +86,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

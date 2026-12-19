@@ -244,6 +244,7 @@ package OpenCL.Raw is
    Event_Reference_Count : constant Event_Info := 16#11D2#;
    Event_Command_Execution_Status : constant Event_Info := 16#11D3#;
    Event_Context : constant Event_Info := 16#11D4#;
+   Command_ND_Range_Kernel : constant Command_Type := 16#11F0#;
    Command_Marker : constant Command_Type := 16#11FE#;
    Command_Barrier : constant Command_Type := 16#1205#;
    Queued : constant Int := 16#3#;

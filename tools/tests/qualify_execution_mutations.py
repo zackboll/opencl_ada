@@ -12,11 +12,12 @@ from qualify_context_mutations import mutate
 
 RAW = "src/opencl-raw.ads"
 BODY = "src/opencl-execution.adb"
+SHARED = "src/opencl-nd_ranges.adb"
 DRIVER = "tests/execution/abi/execution_abi.adb"
 WIDTH = "16#FEDCBA03#"
 GEOMETRY = "CL.Size_T (At_Position (Global_Offset, I))"
-CALL = "CL.Enqueue_ND_Range_Kernel"
-ENQUEUE = "         Code : constant CL.Int := " + CALL
+CALL = "ND_Ranges.Enqueue (Queue, Item, Global_Size, Global_Offset, Local_Size, 0, null, null)"
+ENQUEUE = "         Code : constant CL.Int := " + CALL + ";"
 FINISH = "CL.Finish (Q.Borrow (Queue))"
 
 
@@ -28,7 +29,7 @@ ABI = (
     ("narrow work_dim", [edit(RAW, "Work_Dim                : UInt;",
                               "Work_Dim                : UChar;"),
                          edit(DRIVER, WIDTH, f"CL.UChar'Mod ({WIDTH})"),
-                         edit(BODY, "K.Borrow (Item), CL.UInt (Dim)", "K.Borrow (Item), CL.UChar (Dim)")],
+                         edit(SHARED, "K.Borrow (Item), CL.UInt (Dim)", "K.Borrow (Item), CL.UChar (Dim)")],
      "optional null pointers"),
     ("narrow event count", [edit(RAW, "      Num_Events_In_Wait_List : UInt;\n      Event_Wait_List         : access constant Event;\n"
                                  "      Event_Ret               : access Event) return Int\n"
@@ -36,14 +37,18 @@ ABI = (
                                  "      Num_Events_In_Wait_List : UShort;\n      Event_Wait_List         : access constant Event;\n"
                                  "      Event_Ret               : access Event) return Int\n"
                                  '     with Import, Convention => C, External_Name => "clEnqueueNDRangeKernel";'),
-                            edit(DRIVER, "16#89ABC002#", "CL.UShort'Mod (16#89ABC002#)")], "full event count width"),
+                            edit(DRIVER, "16#89ABC002#", "CL.UShort'Mod (16#89ABC002#)"),
+                            edit(SHARED, "), Count, First, Output);", "), CL.UShort'Mod (Count), First, Output);")],
+     "full event count width"),
     ("dimension stride", [edit(DRIVER, "Global : constant Sizes := [16#1300000007#, 16#210000000F#, 16#FF00000005#];",
                                "Global : constant array (1 .. 6) of aliased CL.Size_T :=\n"
                                "     [16#1300000007#, 0, 16#210000000F#, 0, 16#FF00000005#, 0];")],
      "size_t dimension layout and order"),
     ("dimension order", [edit(DRIVER, "16#210000000F#, 16#FF00000005#", "16#FF00000005#, 16#210000000F#")],
      "size_t dimension layout and order"),
-    ("non-null omitted pointer", [edit(DRIVER, "Kernel, 3, null, Global", "Kernel, 3, Offset (1)'Access, Global")],
+    ("non-null omitted pointer", [edit(DRIVER,
+        "Kernel, 3, null, Global (1)'Access, null, 0, null, null);",
+        "Kernel, 3, Offset (1)'Access, Global (1)'Access, null, 0, null, null);")],
      "optional null pointers"),
     ("external symbol", [edit(RAW, '"clEnqueueNDRangeKernel"', '"clEnqueueNDRangeKernelWrong"')],
      "undefined reference.*clEnqueueNDRangeKernelWrong"),
@@ -53,6 +58,10 @@ ABI = (
 
 
 def body(old, new):
+    return [edit(SHARED, old, new)]
+
+
+def sync(old, new):
     return [edit(BODY, old, new)]
 
 
@@ -76,8 +85,8 @@ MOCK = (
      "native geometry values and ordering"),
     ("local size", body("CL.Size_T (At_Position (Local_Size, I))", "CL.Size_T (At_Position (Local_Size, I) + 1)"),
      "native geometry values and ordering"),
-    ("dimension bounds", [edit(BODY, "Global_Size'Length not in 1 .. 3", "Global_Size'Length = 0"),
-                          edit(BODY, "Dim := Global_Size'Length;", "Dim := Natural'Min (Global_Size'Length, 3);")],
+    ("dimension bounds", [edit(SHARED, "Global_Size'Length not in 1 .. 3", "Global_Size'Length = 0"),
+                          edit(SHARED, "Dim := Global_Size'Length;", "Dim := Natural'Min (Global_Size'Length, 3);")],
      "unexpected native phase a"),
     ("global product overflow", body("elsif Global_Count > Host_Max / Extent then", "elsif False then"),
      "unexpected native phase a"),
@@ -91,22 +100,18 @@ MOCK = (
                                     "if Dynamic > Capacity.Value then"), "unexpected native phase e"),
     ("ignored dynamic capacity", body("if Native > Capacity.Value or else Dynamic > Capacity.Value - Native then",
                                      "if Native > Capacity.Value then"), "unexpected native phase e"),
-    ("event arguments", body("Local_Native (1)'Access else null), 0, null, null)",
-                             "Local_Native (1)'Access else null), 1, null, null)"), "zero and null event arguments"),
-    ("missing Finish", body(FINISH, "CL.Success"), "missing phase in native sequence"),
-    ("Finish after failed enqueue", body("            Report.State := Enqueue_Failed;",
+    ("event arguments", sync(CALL, CALL.replace(", 0, null, null", ", 1, null, null")), "zero and null event arguments"),
+    ("missing Finish", sync(FINISH, "CL.Success"), "missing phase in native sequence"),
+    ("Finish after failed enqueue", sync("            Report.State := Enqueue_Failed;",
                                          "            Report.Finish_Status := (True, " + FINISH + ");\n"
                                          "            Report.State := Enqueue_Failed;"), "unexpected native phase f"),
-    ("duplicate enqueue", body(ENQUEUE + "\n", "         First : constant CL.Int := " + CALL + "\n"
-                               "           (Q.Borrow (Queue), K.Borrow (Item), CL.UInt (Dim),\n"
-                               "            (if Explicit_Offset then Offset_Native (1)'Access else null), Global_Native (1)'Access,\n"
-                               "            (if Explicit_Local then Local_Native (1)'Access else null), 0, null, null);\n"
-                               + ENQUEUE + "\n"), "unexpected native phase e"),
-    ("enqueue failure reported as success", body("Report.State := Enqueue_Failed;", "Report.State := Completed;"),
+    ("duplicate enqueue", sync(ENQUEUE, "         First : constant CL.Int := " + CALL + ";\n" + ENQUEUE),
+     "unexpected native phase e"),
+    ("enqueue failure reported as success", sync("Report.State := Enqueue_Failed;", "Report.State := Completed;"),
      "exact completion classification: ENQUEUE_FAILED"),
-    ("unknown completion reported as success", body("then Completed else Completion_Unknown", "then Completed else Completed"),
+    ("unknown completion reported as success", sync("then Completed else Completion_Unknown", "then Completed else Completed"),
      "exact completion classification: COMPLETION_UNKNOWN"),
-    ("native status substitution", body("Report.Enqueue_Status := (True, Code);", "Report.Enqueue_Status := (True, CL.Success);"),
+    ("native status substitution", sync("Report.Enqueue_Status := (True, Code);", "Report.Enqueue_Status := (True, CL.Success);"),
      "exact independent phase statuses"),
 )
 
