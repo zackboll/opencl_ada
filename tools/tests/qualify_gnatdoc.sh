@@ -17,8 +17,9 @@ else
 fi
 cd "$root"
 # GNATdoc 26 prints its version on stderr and exits 1 for --version.
+# The Alire binary release also appends an eight-digit build date.
 version=$(alr -n exec -- "${GNATDOC:-gnatdoc}" --version 2>&1 || :)
-printf '%s\n' "$version" | grep -Fxq 'GNATdoc 26.0.0' || {
+printf '%s\n' "$version" | grep -Exq 'GNATdoc 26\.0\.0( \([0-9]{8}\))?' || {
     printf 'Unexpected GNATdoc: %s\n' "$version" >&2
     exit 1
 }
