@@ -30,6 +30,13 @@ ABI_CASES = (
                  "                 (Q.Borrow (Queue), Owner.ID, CL.True_Value, Start, Count",
                  "when To_Device   => CL.Enqueue_Write_Buffer\n"
                  "                 (Q.Borrow (Queue), Owner.ID, CL.True_Value, CL.UInt'Mod (Start), Count"),)),
+        # Keep both callers buildable with the deliberately narrowed Raw
+        # formal. The independent blocking ABI oracle must reject truncation.
+        ("src/opencl-events-transfers.adb", ((
+            "when To_Device => CL.Enqueue_Write_Buffer\n"
+            "                 (Q.Borrow (Queue), Buffers.Borrow (Memory), CL.False_Value, Check.Offset,",
+            "when To_Device => CL.Enqueue_Write_Buffer\n"
+            "                 (Q.Borrow (Queue), Buffers.Borrow (Memory), CL.False_Value, CL.UInt'Mod (Check.Offset),"),)),
         (DRIVER, (("Offset => Large + 17, Size => Large + 31",
                    "Offset => CL.UInt'Mod (Large + 17), Size => Large + 31"),)),
     ], "transfer offset/length ABI", False),
