@@ -11,8 +11,10 @@ and package pages share the site's navigation and stylesheet.
 ## Local build and qualification
 
 Use Linux with Git, `tar`, Python 3.13.5 (the CI pin), Alire 2.1.1, GNAT
-with Ada 2022 support, and GPRbuild. Run from the repository root with a
-clean, committed checkout. The output directories must not exist.
+with Ada 2022 support, and GPRbuild. Run from the repository root with no
+uncommitted changes to tracked files. Untracked files are not exported, so
+tools can leave logs or caches in the working directory without affecting the
+publication. The output directories must not exist.
 
 ```sh
 doc_tools=$(mktemp -d)

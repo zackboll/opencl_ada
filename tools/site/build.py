@@ -203,8 +203,9 @@ def render_api(raw, directory, source, info):
 
 def build(output):
     info = source_metadata()
-    if subprocess.check_output(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=all"], text=True):
-        raise ValueError("commit changes before building: the site represents exactly HEAD")
+    changed = subprocess.check_output(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no"], text=True)
+    if changed:
+        raise ValueError(f"commit tracked changes before building: the site represents exactly HEAD\n{changed.rstrip()}")
     if os.environ.get("GITHUB_ACTIONS") == "true" and info["revision"] != os.environ["GITHUB_SHA"]:
         raise ValueError("checked-out HEAD does not match GitHub's event revision")
     if output.exists():
