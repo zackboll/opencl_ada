@@ -5,12 +5,12 @@
 An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
 development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
-host transfers, source programs with synchronous compilation and bounded
+and nonblocking host transfers, source programs with synchronous compilation and bounded
 diagnostics, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
 explicit kernel, marker and barrier dependencies, per-command completion and
-profiling. The library uses the system OpenCL loader. Managed host transfers
-are blocking; there are no managed user events or callbacks.
+profiling. The library uses the system OpenCL loader. There are no managed
+user events or callbacks.
 
 ## Build and run
 
@@ -237,6 +237,34 @@ runtime accepts the command without returning an event, keep the same queue
 and explicitly synchronize it before conflicting operations; do not re-enqueue
 the command. See the [asynchronous contract](docs/architecture.md#managed-asynchronous-execution).
 
+### Transfer bytes without blocking the submitting task
+
+The [managed transfer example](examples/async_transfers/src/opencl_async_transfers.adb)
+submits two writes, flushes their producer queue, runs a kernel depending on
+both, then reads its output after the kernel event. It waits on the read,
+copies its result, checks all 256 bytes against a CPU calculation, prints
+available profiling timestamps and explicitly closes the owners.
+
+```sh
+cd examples/async_transfers
+alr run
+```
+
+`OpenCL.Events.Transfers.Transfer` is limited. `Enqueue_Write` snapshots an
+ordinary byte array before returning. `Enqueue_Read` targets private storage.
+This costs an extra copy, with a default **1 MiB per transfer** staging budget.
+Acceptance is not completion. Use `Borrow` for dependencies, `Wait` to
+synchronize, and `Copy_Result` only for a `Completed` read. A `Poll` reporting
+`Needs_Sync` or `Failed_Needs_Sync` does not authorize cleanup. Use `Wait`
+or `Synchronize` before `Close`; failed reads never expose data. For
+`Untracked` work, use `Synchronize`, not a second enqueue. Queue recovery
+alone cannot validate missing read results.
+
+**Finalization may block indefinitely.** `Close` refuses pending or unknown
+work; retry outstanding release failures explicitly. If finalization cannot
+prove native access has ended, it leaks staging and the queue reference
+rather than risking use-after-free. See the [state and lifetime contract](docs/architecture.md#managed-nonblocking-transfers).
+
 ## Development
 
 `OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
@@ -262,7 +290,8 @@ not a claim of complete support for any OpenCL version. See the
 [argument qualification record](docs/qualification/opencl-010.md),
 [execution qualification record](docs/qualification/opencl-011.md),
 [event qualification record](docs/qualification/opencl-012.md),
-[asynchronous execution qualification record](docs/qualification/opencl-013.md) and
+[asynchronous execution qualification record](docs/qualification/opencl-013.md),
+[nonblocking transfer qualification record](docs/qualification/opencl-014.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

@@ -244,3 +244,12 @@ Select `CL_COMMAND_NDRANGE_KERNEL` as `OpenCL.Raw.Command_ND_Range_Kernel`,
 of the existing `Command_Type`. No command, typedef, synthesized declaration,
 lowering or pin is added or changed. The previous `clEnqueueNDRangeKernel`
 signature already supports explicit native wait lists and owned event output.
+
+### OPENCL-014: transfer event identification
+
+Select `CL_COMMAND_READ_BUFFER` and `CL_COMMAND_WRITE_BUFFER` as constants
+of the existing `cl_command_type` mapping. This brings the inventory to
+42 commands, 44 registry types, 134 registry constants and 12 synthesized
+declarations. Both enqueue imports already support `CL_FALSE`, ordered
+wait lists and completion output. Staging and recovery belong to the
+handwritten child of `OpenCL.Events`, not generator policy or pointer lowering.

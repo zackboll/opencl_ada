@@ -8,8 +8,8 @@
         "unsupported": 8
       },
       "constants": {
-        "deferred": 149,
-        "generated": 120,
+        "deferred": 147,
+        "generated": 122,
         "registered": 314,
         "unsupported": 45
       },
@@ -10267,7 +10267,7 @@
         "status": "deferred"
       },
       "CL_COMMAND_READ_BUFFER": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Read_Buffer",
         "expression": "0x11F3",
         "form": "value",
         "group": "cl_device_info",
@@ -10279,8 +10279,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_READ_BUFFER_RECT": {
         "ada": null,
@@ -10820,7 +10820,7 @@
         "status": "deferred"
       },
       "CL_COMMAND_WRITE_BUFFER": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Write_Buffer",
         "expression": "0x11F4",
         "form": "value",
         "group": "cl_device_info",
@@ -10832,8 +10832,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_WRITE_BUFFER_RECT": {
         "ada": null,
@@ -32956,8 +32956,8 @@
       "unsupported": 54
     },
     "constants": {
-      "deferred": 1133,
-      "generated": 132,
+      "deferred": 1131,
+      "generated": 134,
       "registered": 1334,
       "unsupported": 69
     },

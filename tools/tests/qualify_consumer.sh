@@ -7,7 +7,7 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 qualify_example() (
     cd "$1"
     alr -n build
-    output=$("./bin/$2")
+    output=$(timeout -k 5 90 "./bin/$2")
     printf '%s\n' "$output"
     # Check that a device is shown, not just a platform or an empty ICD.
     printf '%s\n' "$output" | grep -q '^  [^ ]'
@@ -63,6 +63,11 @@ qualify_example() (
         for stage in QUEUED SUBMITTED START ENDED; do
             printf '%s\n' "$output" | grep -Eq "^  Profiling $stage: [0-9]+ device ns$"
         done
+    elif [ "$2" = opencl_async_transfers ]; then
+        printf '%s\n' "$output" | grep -Fxq '  Graph submitted: 2 nonblocking writes -> kernel -> nonblocking read'
+        printf '%s\n' "$output" | grep -Fxq '  All 256 results match the independent CPU calculation'
+        printf '%s\n' "$output" | grep -Fxq 'Asynchronous transfers completed and every resource closed explicitly'
+        printf '%s\n' "$output" | grep -Eq '^  read profile \(ns\): QUEUED= ?[0-9]+ SUBMITTED= ?[0-9]+ START= ?[0-9]+ ENDED= ?[0-9]+$'
     fi
     printf 'PASS: independent Ada-only Alire consumer %s\n' "$2"
 )
@@ -78,6 +83,7 @@ qualify_example "$root/examples/arguments" opencl_managed_arguments
 qualify_example "$root/examples/vector_add" opencl_vector_add
 qualify_example "$root/examples/managed_events" opencl_managed_events
 qualify_example "$root/examples/async_execution" opencl_async_execution
+qualify_example "$root/examples/async_transfers" opencl_async_transfers
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -86,7 +92,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"
