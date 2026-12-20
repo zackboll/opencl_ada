@@ -20,6 +20,8 @@ regression test for later generated declarations.
 | OPENCL-012 | Managed event ownership and explicit dependencies | [Qualification](qualification/opencl-012.md) of marker/barrier dispatch, event lifetime, command status, wait and profiling |
 | OPENCL-013 | Asynchronous managed NDRange | [Qualification](qualification/opencl-013.md) of owned completion events, explicit dependencies, in-flight native resources and sequential argument snapshots |
 | OPENCL-014 | Nonblocking host transfers | [Qualification](qualification/opencl-014.md) of staging ownership, deferred access, queue recovery and read isolation |
+| OPENCL-COMPAT-001 | Portable OpenCL 1.2 baseline and optional queue entry point | [Qualification](qualification/opencl-compat-001.md) of direct imports, legacy and modern loaders, and native ownership |
+| OPENCL-COMPAT-002 | Structured version and capability discovery | Separate API and qualification; not part of optional entry-point resolution |
 | OPENCL-015 | Initial release qualification and Alire crate preparation | Audit the complete managed workflow, public API, supported platforms and packaged examples |
 | Later | Extended programs and arguments, images, samplers | Qualify each feature separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |

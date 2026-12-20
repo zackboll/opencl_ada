@@ -27,7 +27,7 @@ procedure OpenCL_Managed_Queue is
       return False;
    end OK;
 
-   procedure Demonstrate (Platform : D.Platform; Device : D.Device) is
+   procedure Demonstrate (Platform : D.Platform; Device : D.Device; Path : Q.Creation_Path) is
       Source : C.Context;
       Owner : Q.Command_Queue;
       Result : R.Outcome;
@@ -38,8 +38,8 @@ procedure OpenCL_Managed_Queue is
       C.Create (Source, Platform, [Device], Result);
       if not OK ("create context", Result) then return; end if;
 
-      Q.Create (Owner, Source, Device, (Profiling => True, others => <>), Q.With_Properties, Result);
-      if not OK ("create property-based host queue", Result) then return; end if;
+      Q.Create (Owner, Source, Device, (Profiling => True, others => <>), Path, Result);
+      if not OK ("create host queue via " & Path'Image, Result) then return; end if;
       declare
          Flags : constant Q.Masks.Result := Q.Properties (Owner);
          Count : constant Q.Counts.Result := Q.Reference_Count (Owner);
@@ -82,14 +82,30 @@ procedure OpenCL_Managed_Queue is
    end Demonstrate;
 
    Platforms : constant D.Platforms.Lists.Result := D.Platforms.Enumerate;
+   Path : Q.Creation_Path := Q.Legacy;
 begin
+   case Ada.Command_Line.Argument_Count is
+      when 0 => null;
+      when 1 =>
+         if Ada.Command_Line.Argument (1) = "--with-properties" then
+            Path := Q.With_Properties;
+         else
+            Put_Line (Standard_Error, "usage: opencl_managed_queue [--with-properties]");
+            Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
+            return;
+         end if;
+      when others =>
+         Put_Line (Standard_Error, "usage: opencl_managed_queue [--with-properties]");
+         Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
+         return;
+   end case;
    if not OK ("enumerate platforms", (Platforms.Kind, Platforms.Status)) then return; end if;
    for Platform of Platforms.Value loop
       declare
          Devices : constant D.Devices.Lists.Result := D.Devices.Enumerate (Platform);
       begin
          if Devices.Kind = R.Success and then Devices.Length > 0 then
-            Demonstrate (Platform, Devices.Value (1));
+            Demonstrate (Platform, Devices.Value (1), Path);
             return;
          elsif Devices.Kind /= R.No_Matching_Devices then
             if not OK ("enumerate devices", (Devices.Kind, Devices.Status)) then return; end if;

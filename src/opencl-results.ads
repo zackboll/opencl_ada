@@ -7,7 +7,8 @@ package OpenCL.Results is
 
    type Outcome_Kind is
      (Success, No_Platforms, No_Matching_Devices, Runtime_Failure,
-      Invalid_Argument, Resource_Limit, Inconsistent_Response, Retry_Exhausted);
+       Invalid_Argument, Resource_Limit, Inconsistent_Response, Retry_Exhausted,
+       Entry_Point_Unavailable);
    --  Classification of the result of a handwritten OpenCL operation.
    --  @enum Success A complete, validated value is available.
    --  @enum No_Platforms No visible OpenCL platform.
@@ -18,8 +19,10 @@ package OpenCL.Results is
    --                     or storage for the operation could not be obtained.
    --  @enum Inconsistent_Response A native response was malformed or contradictory.
    --  @enum Retry_Exhausted Confirmed count or size changes used all attempts.
+   --  @enum Entry_Point_Unavailable The requested optional loader entry point was
+   --                                not resolved. There is no OpenCL status.
 
-   subtype Failure_Kind is Outcome_Kind range No_Platforms .. Retry_Exhausted;
+   subtype Failure_Kind is Outcome_Kind range No_Platforms .. Entry_Point_Unavailable;
    --  Classifications which do not carry a value.
 
    subtype Status_Code is Raw.Int;
@@ -77,7 +80,8 @@ package OpenCL.Results is
             when Invalid_Argument      => (Kind => Invalid_Argument, Status => Status),
             when Resource_Limit         => (Kind => Resource_Limit, Status => Status),
             when Inconsistent_Response => (Kind => Inconsistent_Response, Status => Status),
-            when Retry_Exhausted       => (Kind => Retry_Exhausted, Status => Status));
+             when Retry_Exhausted       => (Kind => Retry_Exhausted, Status => Status),
+             when Entry_Point_Unavailable => (Kind => Entry_Point_Unavailable, Status => Status));
       --  @exclude
       --  @param Kind Binding-level classification other than Success.
       --  @param Status Original status if relevant, absent by default.
@@ -121,7 +125,8 @@ package OpenCL.Results is
             when Invalid_Argument      => (Kind => Invalid_Argument, Length => 0, Status => Status),
             when Resource_Limit         => (Kind => Resource_Limit, Length => 0, Status => Status),
             when Inconsistent_Response => (Kind => Inconsistent_Response, Length => 0, Status => Status),
-            when Retry_Exhausted       => (Kind => Retry_Exhausted, Length => 0, Status => Status));
+             when Retry_Exhausted       => (Kind => Retry_Exhausted, Length => 0, Status => Status),
+             when Entry_Point_Unavailable => (Kind => Entry_Point_Unavailable, Length => 0, Status => Status));
       --  @exclude
       --  @param Kind Binding-level classification other than Success.
       --  @param Status Original status if relevant, absent by default.

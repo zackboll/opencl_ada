@@ -16,9 +16,10 @@ package OpenCL.Command_Queues is
    --  release if open, suppressing failures and exceptions. It does not Finish.
 
    type Creation_Path is (Legacy, With_Properties);
-   --  No fallback is attempted. Linking this package requires both symbols.
+   --  No fallback is attempted. Only the legacy symbol is required at link time.
    --  @enum Legacy OpenCL 1.0 clCreateCommandQueue (deprecated in 2.0).
-   --  @enum With_Properties OpenCL 2.0 clCreateCommandQueueWithProperties.
+   --  @enum With_Properties Resolve core OpenCL 2.0 clCreateCommandQueueWithProperties
+   --                        in the linked Linux loader when requested.
 
    type Host_Properties is record
       Out_Of_Order : Boolean := False;
@@ -34,6 +35,8 @@ package OpenCL.Command_Queues is
       Path : Creation_Path; Result : out Results.Outcome;
       Budget : Discovery.Limits := Discovery.Default_Limits);
    --  OpenCL checks context/device compatibility and requested capabilities.
+   --  An unresolved modern entry point yields Entry_Point_Unavailable with no
+   --  native status and leaves Owner empty; this is not a device capability check.
    --  The native queue keeps its context alive without a separate Ada retain.
    --  @param Owner Must be empty; acquires one reference only on validated success.
    --  @param On_Context Explicit open context owner, needed only during this call.

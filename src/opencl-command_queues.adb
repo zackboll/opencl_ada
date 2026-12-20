@@ -1,5 +1,7 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with Ada.Unchecked_Conversion;
+with Interfaces.C;
 with OpenCL.Discovery.Borrowing;
 with OpenCL.Property_Lists;
 with OpenCL.Queries;
@@ -19,6 +21,49 @@ package body OpenCL.Command_Queues is
 
    --  As with context creation, this sentinel is not an OpenCL status.
    Unwritten : constant CL.Int := CL.Int'First;
+
+   type Modern_Create is access function
+     (Parent : CL.Context; Device : CL.Device_ID; Property_List : access constant CL.Queue_Properties;
+      Code : access CL.Int) return CL.Command_Queue
+     with Convention => C;
+
+   function Resolve_Modern return Modern_Create is
+      use type System.Address;
+      package C renames Interfaces.C;
+      use type C.int;
+
+      function Open (Name : C.char_array; Mode : C.int) return System.Address
+        with Import, Convention => C, External_Name => "dlopen";
+      function Symbol (Handle : System.Address; Name : C.char_array) return System.Address
+        with Import, Convention => C, External_Name => "dlsym";
+      function Close (Handle : System.Address) return C.int
+        with Import, Convention => C, External_Name => "dlclose";
+      pragma Linker_Options ("-ldl");
+
+      pragma Compile_Time_Error (System.Address'Size /= Modern_Create'Size,
+                                 "Incompatible Linux function pointer representation");
+      function To_Function is new Ada.Unchecked_Conversion (System.Address, Modern_Create);
+
+      --  Linux/glibc <dlfcn.h> flags. Acquire only the already linked loader;
+      --  never load a second OpenCL library or search the global scope.
+      RTLD_Lazy   : constant C.int := 1;
+      RTLD_Noload : constant C.int := 4;
+      Loader : constant System.Address := Open (C.To_C ("libOpenCL.so.1"), RTLD_Lazy + RTLD_Noload);
+   begin
+      if Loader = System.Null_Address then
+         return null;
+      end if;
+
+      declare
+         Address : constant System.Address := Symbol (Loader, C.To_C ("clCreateCommandQueueWithProperties"));
+         Released : constant C.int := Close (Loader);
+         pragma Unreferenced (Released);
+      begin
+         --  Drop just the temporary reference; the linked loader and its
+         --  dependencies remain resident. No address or mutable state is cached.
+         return (if Address = System.Null_Address then null else To_Function (Address));
+      end;
+   end Resolve_Modern;
 
    function Is_Open (Owner : Command_Queue) return Boolean is (Owner.ID /= CL.Null_Command_Queue);
    function Borrow (Owner : Command_Queue) return CL.Command_Queue is (Owner.ID);
@@ -54,9 +99,14 @@ package body OpenCL.Command_Queues is
                return;
             end if;
             declare
+               Create_Modern : constant Modern_Create := Resolve_Modern;
                Words : aliased constant Host_List := [CL.Queue_Properties_Key, CL.Queue_Properties (Flags), 0];
             begin
-               ID := CL.Create_Command_Queue_With_Properties (Parent, Device, Words (1)'Access, Code'Access);
+               if Create_Modern = null then
+                  Result := (Kind => R.Entry_Point_Unavailable, Status => <>);
+                  return;
+               end if;
+               ID := Create_Modern (Parent, Device, Words (1)'Access, Code'Access);
             end;
       end case;
 

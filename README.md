@@ -9,8 +9,9 @@ and nonblocking host transfers, source programs with synchronous compilation and
 diagnostics, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
 explicit kernel, marker and barrier dependencies, per-command completion and
-profiling. The library uses the system OpenCL loader. There are no managed
-user events or callbacks.
+profiling. The managed portable baseline uses core OpenCL 1.2 or earlier
+loader exports on qualified Linux targets. This is not a claim of complete
+OpenCL 1.2 API coverage. There are no managed user events or callbacks.
 
 ## Documentation
 
@@ -60,7 +61,8 @@ alr with opencl_ada --use=/absolute/path/to/opencl_ada
 
 The GPR project is `opencl_ada.gpr`. Add `with "opencl_ada";` to a consumer
 GPR file if needed. The Ada library uses the system linker option
-`-lOpenCL`. It includes no C shim. Only the ABI and mock tests compile C code.
+`-lOpenCL`. It includes no C shim; the managed queue's optional entry point
+uses the Linux dynamic linker (`-ldl`). Native test fixtures compile C code.
 
 Use [typed discovery](docs/architecture.md) unless you need direct C ABI
 access. Results distinguish an empty ICD from other failures and retain the
@@ -120,12 +122,15 @@ context alive. Closing or finalizing the queue releases one reference; it
 does not wait for completion with `Finish`.
 
 Choose `Legacy` (core 1.0, deprecated in 2.0) or `With_Properties` (core 2.0)
-explicitly. A consumer linking `OpenCL.Command_Queues` needs an OpenCL loader
-exporting **both** creation symbols, even if it only calls `Legacy`. The
-selected runtime/device must implement the chosen path and requested host
-options (out-of-order execution and/or profiling); there is no silent fallback
-or capability downgrade. Use `OpenCL.Events.Profiling` to query timestamps
-on a completed event from a profiling-enabled queue.
+explicitly. The example defaults to `Legacy`; pass `--with-properties` to the
+executable to select the modern path. `With_Properties` resolves its entry
+point in the linked Linux OpenCL loader on demand. If it is unavailable,
+creation returns `Entry_Point_Unavailable` without an OpenCL status. An
+export does not guarantee support on the selected runtime/device; native
+failures preserve the exact status and requested options are never dropped.
+There is no silent fallback. Direct calls to the generated Raw 2.0 import
+still require its export. Use `OpenCL.Events.Profiling` to query timestamps on
+a completed event from a profiling-enabled queue.
 
 The [managed buffer example](examples/buffers/src/opencl_managed_buffer.adb)
 allocates a buffer, writes and reads byte arrays, checks every byte after a
@@ -298,7 +303,8 @@ not a claim of complete support for any OpenCL version. See the
 [execution qualification record](docs/qualification/opencl-011.md),
 [event qualification record](docs/qualification/opencl-012.md),
 [asynchronous execution qualification record](docs/qualification/opencl-013.md),
-[nonblocking transfer qualification record](docs/qualification/opencl-014.md) and
+[nonblocking transfer qualification record](docs/qualification/opencl-014.md),
+[OpenCL 1.2 baseline qualification](docs/qualification/opencl-compat-001.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

@@ -3,6 +3,7 @@
 #define CL_TARGET_OPENCL_VERSION 300
 #define CL_USE_DEPRECATED_OPENCL_1_2_APIS
 #include <CL/cl.h>
+#include <dlfcn.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -193,6 +194,24 @@ cl_command_queue CL_API_CALL __wrap_clCreateCommandQueueWithProperties(cl_contex
           "queue property key/alignment");
     check(p[2] == 0, "queue property terminator");
     return create(e, c, d, p[1], code);
+}
+
+/* Keep the ordered managed scenarios independent of the system loader's
+ * exports. The separate shared-library qualification exercises real dlsym. */
+void *__real_dlopen(const char *name, int flags);
+
+void *__wrap_dlopen(const char *name, int flags)
+{
+    check(head < tail && script[head].op == MODERN, "lookup outside validated modern creation");
+    check(name && strcmp(name, "libOpenCL.so.1") == 0 && flags == (RTLD_NOLOAD | RTLD_LAZY),
+          "wrong loader or lookup flags");
+    return __real_dlopen(name, flags);
+}
+
+void *__wrap_dlsym(void *handle, const char *name)
+{
+    check(handle && strcmp(name, "clCreateCommandQueueWithProperties") == 0, "unexpected optional lookup");
+    return (void *)__wrap_clCreateCommandQueueWithProperties;
 }
 
 static struct event queue_call(unsigned op, cl_command_queue q, const char *reason)

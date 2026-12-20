@@ -21,8 +21,8 @@
   {
     "id": "queues", "title": "Create and submit a command queue", "milestone": 6,
     "contract": "managed-host-command-queues",
-    "description": "Create a profiling-enabled queue using With_Properties, print properties, and flush and finish. The example closes the original context owner and continues using the queue, whose native attachment keeps the context alive.",
-    "note": "With_Properties requires the OpenCL 2.0 creation entry point and runtime support for the requested options. The loader must export both creation symbols even if you choose Legacy; there is no implicit downgrade. Closing the queue does not Finish it."
+    "description": "Create a profiling-enabled queue, print properties, and flush and finish. The example closes the original context owner and continues using the queue, whose native attachment keeps the context alive.",
+    "note": "The example defaults to Legacy. Pass --with-properties to request the core OpenCL 2.0 entry point explicitly. A missing export is reported separately from runtime failure; there is no implicit downgrade. Closing the queue does not Finish it."
   },
   {
     "id": "buffers", "title": "Allocate and transfer buffers", "milestone": 7,

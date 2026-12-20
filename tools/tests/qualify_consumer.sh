@@ -22,9 +22,13 @@ qualify_example() (
         output=$("./bin/$2" --scope-exit)
         printf '%s\n' "$output" | grep -Fq 'Leaving scope with open owner (automatic cleanup)'
     elif [ "$2" = opencl_managed_queue ]; then
-        for line in '  Device: ' '  Queue property mask:' '  Queue reference count (observation):' \
-                    '  Queue still valid after originating context closed' 'Queue explicitly closed'; do
-            printf '%s\n' "$output" | grep -Fq "$line"
+        modern=$(timeout -k 5 90 "./bin/$2" --with-properties)
+        printf '%s\n' "$modern"
+        for both in "$output" "$modern"; do
+            for line in '  Device: ' '  Queue property mask:' '  Queue reference count (observation):' \
+                        '  Queue still valid after originating context closed' 'Queue explicitly closed'; do
+                printf '%s\n' "$both" | grep -Fq "$line"
+            done
         done
     elif [ "$2" = opencl_managed_buffer ]; then
         for line in '  Device: ' 'Full and partial blocking transfers verified byte for byte' \

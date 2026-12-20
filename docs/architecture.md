@@ -3,7 +3,8 @@
 [`OpenCL.Raw`](../src/opencl-raw.ads) remains a separately usable, generated
 ABI interface. Its [coverage](../generated/coverage.md) describes declarations,
 not high-level functionality or supported device features. The library links
-the system loader; it adds no C imports or production C adapters above Raw.
+the system loader and uses the Linux dynamic linker for the optional modern
+queue constructor. There are no production C adapters.
 
 ## Public packages and coverage
 
@@ -50,6 +51,7 @@ Use `Status.Present` before reading `Status.Code`:
 | `Resource_Limit` | A configured cap, representational bound or scratch/result storage failure; retain the original fill error if it triggered the growth check |
 | `Inconsistent_Response` | Malformed bytes/counts, null handles, invalid Booleans or stable dimension disagreement; retain the original fill error if it triggered the growth check |
 | `Retry_Exhausted` | Evidence of a count/size change on the final attempt; retain the last fill error if there was one |
+| `Entry_Point_Unavailable` | The requested optional loader export could not be resolved; no OpenCL status |
 
 Do not translate `CL_INVALID_VALUE` into `Invalid_Argument` or synthesize a
 C code for a local failure. Future packages should share these classifications
@@ -172,7 +174,12 @@ are preserved. The default options request in-order execution without
 profiling; either or both Boolean options can be enabled. The modern path
 uses a bounded stack list of three aligned unsigned native words, distinct
 from the context's signed pointer-sized words. The legacy path passes the
-native mask by value. There is no fallback between the two paths.
+native mask by value. After local validation and the storage-budget check,
+the modern path looks up the core symbol only through the already-linked
+`libOpenCL.so.1` handle. If it is unavailable, no constructor is called and
+the owner remains empty. Finding the export is not a device capability check:
+native failures still preserve their original status. There is no fallback
+between the paths, no version parsing, and no process-global Ada cache.
 
 The queue owner stores only its own handle. Successful, validated creation
 transfers one native queue reference; contradictory status/handle pairs and
