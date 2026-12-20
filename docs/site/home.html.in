@@ -1,0 +1,59 @@
+<section class="hero" aria-labelledby="title">
+  <p class="eyebrow">Ada 2022 <span>·</span> OpenCL host API</p>
+  <h1 id="title">opencl_ada</h1>
+  <p class="lede">Discover OpenCL devices, manage native resources, and run compute kernels from Ada.</p>
+  <p class="meta"><span>$version</span> <span><a href="$license">Apache-2.0</a></span> <span>Development checkout</span></p>
+  <div class="actions">
+    <a class="button primary" href="#getting-started">Get started</a>
+    <a class="button" href="api/">Browse API reference</a>
+  </div>
+</section>
+
+<section aria-labelledby="layers">
+  <h2 id="layers">Two layers, one system loader</h2>
+  <div class="grid">
+    <article class="card">
+      <h3>Managed Ada API</h3>
+      <p>Start here for typed discovery, limited owners, bounded metadata and transfers, kernel arguments, and synchronous or event-driven execution. Check the typed outcome before using a returned value; native statuses are preserved where relevant.</p>
+      <a href="examples/">Follow the working examples <span aria-hidden="true">→</span></a>
+    </article>
+    <article class="card">
+      <h3><code>OpenCL.Raw</code></h3>
+      <p>A generated thin C ABI binding. You control native lifetimes, pointers, synchronization and return codes. It links to the system OpenCL loader without a C shim.</p>
+      <a href="$raw_api">Read the Raw reference <span aria-hidden="true">→</span></a>
+    </article>
+  </div>
+</section>
+
+<section aria-labelledby="getting-started">
+  <h2 id="getting-started">Getting started</h2>
+  <p>Install <a href="https://alire.ada.dev/">Alire</a>, GNAT with Ada 2022 support, and GPRbuild. On Debian 13 or Ubuntu 24.04, install the OpenCL loader development package to link consumers and PoCL to run on a CPU without a GPU.</p>
+  <pre tabindex="0"><code>sudo apt-get update
+sudo apt-get install ocl-icd-opencl-dev pocl-opencl-icd
+git clone https://github.com/zackboll/opencl_ada.git
+cd opencl_ada
+alr build
+OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr test</code></pre>
+  <p>Run the <a href="examples/#typed_discovery">typed discovery example</a> first. For a complete computation, try <a href="examples/#vector_add">vector addition</a> or the <a href="examples/#async_transfers">nonblocking transfer graph</a>.</p>
+  <h3>Use it in another Alire project</h3>
+  <p>The crate is not published to the Alire index. From your consumer project, pin a local checkout:</p>
+  <pre tabindex="0"><code>alr with opencl_ada --use=/absolute/path/to/opencl_ada</code></pre>
+  <p>If needed, add <code>with "opencl_ada";</code> to your GPR file. Consumers build only the committed Ada sources; Python and the Khronos generator inputs are not required.</p>
+</section>
+
+<section aria-labelledby="qualification">
+  <h2 id="qualification">Supported and qualified platforms</h2>
+  <p>Native qualification covers Linux x86-64 and native Linux AArch64 with the system OpenCL loader and PoCL CPU devices. Windows, macOS, 32-bit hosts and vendor GPU drivers are not qualified. Check the specific runtime, queue properties, and device capabilities you intend to use.</p>
+  <p><a href="coverage/">Binding coverage</a> inventories declarations, not conformance or complete support for any OpenCL version. Managed support is narrower than the set of declared Raw symbols.</p>
+  <ul class="link-list">
+    <li><a href="$architecture">Architecture and lifetime contracts</a></li>
+    <li><a href="$abi">Raw ABI and availability notes</a></li>
+    <li><a href="$qualification">Latest native qualification record</a></li>
+  </ul>
+</section>
+
+<section aria-labelledby="development">
+  <h2 id="development">Development roadmap</h2>
+  <p>The current development baseline covers the managed workflow through nonblocking transfers. Initial release qualification and Alire preparation are a separate milestone. Images, samplers, and broader optional-feature and platform coverage remain future work.</p>
+  <p><a href="$roadmap">Read the implementation roadmap</a> · <a href="$repo">GitHub repository</a> · <a href="$issues">Report an issue</a></p>
+</section>

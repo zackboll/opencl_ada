@@ -3,9 +3,26 @@
 # GNATdoc is a development tool, not a crate dependency.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
-out=$(mktemp -d)
-trap 'rm -rf "$out"' EXIT
+if [ "$#" -eq 0 ]; then
+    out=$(mktemp -d)
+    trap 'rm -rf "$out"' EXIT
+elif [ "$#" -eq 1 ]; then
+    # Preserve the exact qualified output for the website build. Never reuse
+    # an existing directory: stale package pages could mask a regression.
+    mkdir -- "$1"
+    out=$(CDPATH='' cd -- "$1" && pwd)
+else
+    echo "usage: $0 [new-output-directory]" >&2
+    exit 2
+fi
 cd "$root"
+# GNATdoc 26 prints its version on stderr and exits 1 for --version.
+# The Alire binary release also appends an eight-digit build date.
+version=$(alr -n exec -- "${GNATDOC:-gnatdoc}" --version 2>&1 || :)
+printf '%s\n' "$version" | grep -Exq 'GNATdoc 26\.0\.0( \([0-9]{8}\))?' || {
+    printf 'Unexpected GNATdoc: %s\n' "$version" >&2
+    exit 1
+}
 alr -n exec -- "${GNATDOC:-gnatdoc}" -P "$root/opencl_ada.gpr" \
     --style=trailing --generate=public --backend=html --warnings --output-dir "$out"
 test -s "$out/index.html"
