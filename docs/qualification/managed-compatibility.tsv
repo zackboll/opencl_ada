@@ -1,0 +1,125 @@
+# Apache-2.0; see opencl-compat-003.md for schema, evidence, and scope.
+# Package suffix|Operations (declaration-order overloads)|Core|Commands|Selectors|Requirements|Evidence profile
+Discovery.Platforms|Enumerate|1.0|clGetPlatformIDs|-|-|discovery
+Discovery.Platforms|Name|1.0|clGetPlatformInfo|CL_PLATFORM_NAME|-|discovery
+Discovery.Platforms|Vendor|1.0|clGetPlatformInfo|CL_PLATFORM_VENDOR|-|discovery
+Discovery.Platforms|Version|1.0|clGetPlatformInfo|CL_PLATFORM_VERSION|-|discovery
+Discovery.Platforms|Profile|1.0|clGetPlatformInfo|CL_PLATFORM_PROFILE|-|discovery
+Discovery.Platforms|Extensions|1.0|clGetPlatformInfo|CL_PLATFORM_EXTENSIONS|-|discovery
+Discovery.Platforms|Runtime_Version|1.0|clGetPlatformInfo|CL_PLATFORM_VERSION CL_PLATFORM_EXTENSIONS CL_PLATFORM_NUMERIC_VERSION@3.0 CL_PLATFORM_NUMERIC_VERSION_KHR@cl_khr_extended_versioning|-|discovery
+Discovery.Platforms|Extension_Inventory|1.0|clGetPlatformInfo|CL_PLATFORM_VERSION CL_PLATFORM_EXTENSIONS CL_PLATFORM_EXTENSIONS_WITH_VERSION@3.0 CL_PLATFORM_EXTENSIONS_WITH_VERSION_KHR@cl_khr_extended_versioning|-|discovery
+Discovery.Devices|Enumerate|1.0|clGetDeviceIDs|-|custom-filter:1.2|discovery
+Discovery.Devices|Name|1.0|clGetDeviceInfo|CL_DEVICE_NAME|-|discovery
+Discovery.Devices|Vendor|1.0|clGetDeviceInfo|CL_DEVICE_VENDOR|-|discovery
+Discovery.Devices|Driver_Version|1.0|clGetDeviceInfo|CL_DRIVER_VERSION|-|discovery
+Discovery.Devices|Version|1.0|clGetDeviceInfo|CL_DEVICE_VERSION|-|discovery
+Discovery.Devices|Profile|1.0|clGetDeviceInfo|CL_DEVICE_PROFILE|-|discovery
+Discovery.Devices|Extensions|1.0|clGetDeviceInfo|CL_DEVICE_EXTENSIONS|-|discovery
+Discovery.Devices|Kind|1.0|clGetDeviceInfo|CL_DEVICE_TYPE|-|discovery
+Discovery.Devices|Vendor_ID|1.0|clGetDeviceInfo|CL_DEVICE_VENDOR_ID|-|discovery
+Discovery.Devices|Compute_Units|1.0|clGetDeviceInfo|CL_DEVICE_MAX_COMPUTE_UNITS|-|discovery
+Discovery.Devices|Max_Work_Item_Dimensions|1.0|clGetDeviceInfo|CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS|-|discovery
+Discovery.Devices|Max_Work_Group_Size|1.0|clGetDeviceInfo|CL_DEVICE_MAX_WORK_GROUP_SIZE|-|discovery
+Discovery.Devices|Max_Work_Item_Sizes|1.0|clGetDeviceInfo|CL_DEVICE_MAX_WORK_ITEM_SIZES CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS|-|discovery
+Discovery.Devices|Global_Memory_Size|1.0|clGetDeviceInfo|CL_DEVICE_GLOBAL_MEM_SIZE|-|discovery
+Discovery.Devices|Local_Memory_Size|1.0|clGetDeviceInfo|CL_DEVICE_LOCAL_MEM_SIZE|-|execution
+Discovery.Devices|Address_Bits|1.0|clGetDeviceInfo|CL_DEVICE_ADDRESS_BITS|-|execution
+Discovery.Devices|Double_Precision|1.2|clGetDeviceInfo|CL_DEVICE_DOUBLE_FP_CONFIG|earlier:cl_khr_fp64|arguments
+Discovery.Devices|Supports_Out_Of_Order|1.0|clGetDeviceInfo|CL_DEVICE_QUEUE_PROPERTIES|-|execution
+Discovery.Devices|Available|1.0|clGetDeviceInfo|CL_DEVICE_AVAILABLE|-|discovery
+Discovery.Devices|Runtime_Version|1.0|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_EXTENSIONS CL_DEVICE_NUMERIC_VERSION@3.0 CL_DEVICE_NUMERIC_VERSION_KHR@cl_khr_extended_versioning|-|discovery
+Discovery.Devices|Extension_Inventory|1.0|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_EXTENSIONS CL_DEVICE_EXTENSIONS_WITH_VERSION@3.0 CL_DEVICE_EXTENSIONS_WITH_VERSION_KHR@cl_khr_extended_versioning|-|discovery
+Discovery.Devices|Compiler_Available|1.0|clGetDeviceInfo|CL_DEVICE_COMPILER_AVAILABLE|-|discovery
+Discovery.Devices|OpenCL_C_Version|1.1|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_EXTENSIONS CL_DEVICE_OPENCL_C_VERSION CL_DEVICE_OPENCL_C_ALL_VERSIONS@3.0 CL_DEVICE_OPENCL_C_NUMERIC_VERSION_KHR@cl_khr_extended_versioning|-|discovery
+Discovery.Devices|OpenCL_C_Versions|3.0|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_OPENCL_C_VERSION CL_DEVICE_OPENCL_C_ALL_VERSIONS|-|modern-inventory
+Discovery.Devices|OpenCL_C_Features|3.0|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_OPENCL_C_FEATURES|-|modern-inventory
+Discovery.Borrowing|Borrow#1 Borrow#2 View|-|-|-|-|discovery
+Discovery.Versions|Compare#1 Compare#2 Decode Meets_Minimum#1 Meets_Minimum#2 Image Find|-|-|-|-|host-version
+Results.Scalars|Failed|-|-|-|-|host
+Results.Sequences|Failed|-|-|-|-|host
+Contexts|Create#1|1.0|clCreateContext|-|available-device|context
+Contexts|Create#2|1.0|clCreateContextFromType|-|available-device custom-filter:1.2|context
+Contexts|Close Finalize|1.0|clReleaseContext|-|-|context
+Contexts|Is_Open Borrow|-|-|-|-|context
+Contexts|Reference_Count|1.0|clGetContextInfo|CL_CONTEXT_REFERENCE_COUNT|-|context
+Contexts|Number_Of_Devices|1.1|clGetContextInfo|CL_CONTEXT_NUM_DEVICES|-|context
+Contexts|Associated_Devices|1.1|clGetContextInfo|CL_CONTEXT_NUM_DEVICES CL_CONTEXT_DEVICES|-|context
+Contexts|Platform_Property|1.0|clGetContextInfo|CL_CONTEXT_PROPERTIES|-|context
+Command_Queues|Create:Legacy|1.0|clCreateCommandQueue|-|available-device optional:profiling optional:out-of-order|queue
+Command_Queues|Create:With_Properties|2.0|clCreateCommandQueueWithProperties|-|available-device loader:resolved-core optional:profiling optional:out-of-order|modern-queue
+Command_Queues|Close Finalize|1.0|clReleaseCommandQueue|-|-|queue
+Command_Queues|Is_Open Borrow#1 Borrow#2|-|-|-|-|queue
+Command_Queues|Associated_Context|1.0|clGetCommandQueueInfo|CL_QUEUE_CONTEXT|-|queue
+Command_Queues|Associated_Device|1.0|clGetCommandQueueInfo|CL_QUEUE_DEVICE|-|queue
+Command_Queues|Reference_Count|1.0|clGetCommandQueueInfo|CL_QUEUE_REFERENCE_COUNT|-|queue
+Command_Queues|Properties|1.0|clGetCommandQueueInfo|CL_QUEUE_PROPERTIES|-|queue
+Command_Queues|Flush|1.0|clFlush|-|-|queue
+Command_Queues|Finish|1.0|clFinish|-|-|queue
+Buffers|Create|1.0|clCreateBuffer|-|allocation-limits|buffer
+Buffers|Close Finalize|1.0|clReleaseMemObject|-|-|buffer
+Buffers|Is_Open|-|-|-|-|buffer
+Buffers|Borrow|-|-|-|-|arguments
+Buffers|Size|1.0|clGetMemObjectInfo|CL_MEM_SIZE|-|buffer
+Buffers|Flags|1.0|clGetMemObjectInfo|CL_MEM_FLAGS|-|buffer
+Buffers|Object_Type|1.0|clGetMemObjectInfo|CL_MEM_TYPE|-|buffer
+Buffers|Reference_Count|1.0|clGetMemObjectInfo|CL_MEM_REFERENCE_COUNT|-|buffer
+Buffers|Associated_Context|1.0|clGetMemObjectInfo|CL_MEM_CONTEXT|-|buffer
+Buffers|Write|1.0|clEnqueueWriteBuffer $range|-|valid-buffer-range|buffer
+Buffers|Read|1.0|clEnqueueReadBuffer $range|-|valid-buffer-range|buffer
+Programs|Create_From_Source|1.0|clCreateProgramWithSource|-|-|program
+Programs|Close Finalize|1.0|clReleaseProgram|-|-|program
+Programs|Is_Open Borrow|-|-|-|-|program
+Programs|Associated_Context|1.0|clGetProgramInfo|CL_PROGRAM_CONTEXT|-|program
+Programs|Reference_Count|1.0|clGetProgramInfo|CL_PROGRAM_REFERENCE_COUNT|-|program
+Programs|Number_Of_Devices|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES|-|program
+Programs|Associated_Devices|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES|-|program
+Programs|Build|1.0|clBuildProgram clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES|online-compiler matching-OpenCL-C|program
+Programs|Build_Status|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_STATUS|-|program
+Programs|Build_Options|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_OPTIONS|-|program
+Programs|Build_Log|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_LOG|-|program
+Kernels|Create|1.0|clCreateKernel|-|built-executable|kernel
+Kernels|Close Finalize|1.0|clReleaseKernel clReleaseMemObject|-|-|arguments
+Kernels|Is_Open Borrow|-|-|-|-|kernel
+Kernels|Set_Argument#1 Set_Argument#2 Set_Argument#3 Set_Argument#4 Set_Argument#5 Set_Argument#6 Set_Argument#7 Set_Argument#8 Set_Argument#9|1.0|$argument|-|matching-kernel-parameter|execution
+Kernels|Set_Argument#10|1.0|$argument|-|matching-kernel-parameter fp64-executable|execution
+Kernels|Set_Argument#11|1.0|$argument clRetainMemObject clGetMemObjectInfo|CL_KERNEL_CONTEXT CL_MEM_CONTEXT|matching-kernel-parameter|arguments
+Kernels|Set_Local_Argument|1.0|$argument|-|matching-local-parameter local-memory-budget|execution
+Kernels|Argument_State|1.0|clGetKernelInfo|CL_KERNEL_NUM_ARGS|-|fault-only
+Kernels|Arguments_Ready|1.0|clGetKernelInfo|CL_KERNEL_NUM_ARGS|-|arguments
+Kernels|Number_Of_Assigned_Arguments Bound_Local_Memory_Bytes|-|-|-|-|arguments
+Kernels|Has_Pending_Cleanup|-|-|-|-|execution
+Kernels|Retry_Cleanup|1.0|clReleaseMemObject|-|-|fault-only
+Kernels|Function_Name|1.0|clGetKernelInfo|CL_KERNEL_FUNCTION_NAME|-|kernel
+Kernels|Number_Of_Arguments|1.0|clGetKernelInfo|CL_KERNEL_NUM_ARGS|-|kernel
+Kernels|Reference_Count|1.0|clGetKernelInfo|CL_KERNEL_REFERENCE_COUNT|-|kernel
+Kernels|Associated_Context|1.0|clGetKernelInfo|CL_KERNEL_CONTEXT|-|kernel
+Kernels|Associated_Program|1.0|clGetKernelInfo|CL_KERNEL_PROGRAM|-|kernel
+Kernels|Attributes|1.2|clGetKernelInfo|CL_KERNEL_ATTRIBUTES|-|kernel-attributes
+Kernels|Work_Group_Size|1.0|clGetKernelWorkGroupInfo|CL_KERNEL_WORK_GROUP_SIZE|-|kernel
+Kernels|Compile_Work_Group_Size|1.0|clGetKernelWorkGroupInfo|CL_KERNEL_COMPILE_WORK_GROUP_SIZE|-|kernel
+Kernels|Local_Memory_Size|1.0|clGetKernelWorkGroupInfo|CL_KERNEL_LOCAL_MEM_SIZE|-|kernel
+Kernels|Preferred_Work_Group_Size_Multiple|1.1|clGetKernelWorkGroupInfo|CL_KERNEL_PREFERRED_WORK_GROUP_SIZE_MULTIPLE|-|kernel
+Kernels|Private_Memory_Size|1.1|clGetKernelWorkGroupInfo|CL_KERNEL_PRIVATE_MEM_SIZE|-|kernel
+Execution|Run|1.2|$dispatch clFinish|-|built-executable supported-geometry local-memory-budget|execution
+Events|Is_Open Borrow|-|-|-|-|event
+Events|Close Finalize|1.0|clReleaseEvent|-|-|event
+Events|Associated_Context|1.1|clGetEventInfo|CL_EVENT_CONTEXT|-|event
+Events|Associated_Queue|1.0|clGetEventInfo|CL_EVENT_COMMAND_QUEUE|-|event
+Events|Command_Type|1.0|clGetEventInfo|CL_EVENT_COMMAND_TYPE|-|event
+Events|Execution_Status|1.0|clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-|event
+Events|Reference_Count|1.0|clGetEventInfo|CL_EVENT_REFERENCE_COUNT|-|event
+Events|Profiling|1.0|clGetEventProfilingInfo|CL_PROFILING_COMMAND_QUEUED CL_PROFILING_COMMAND_SUBMIT CL_PROFILING_COMMAND_START CL_PROFILING_COMMAND_END|profiling-enabled completed-command|profiling
+Events|Wait#1 Wait#2 Wait#3|1.1|clWaitForEvents $dependencies|-|same-context-events|event
+Events|Enqueue_Marker|1.2|clEnqueueMarkerWithWaitList $dependencies clGetCommandQueueInfo|CL_QUEUE_CONTEXT|-|event
+Events|Enqueue_Barrier|1.2|clEnqueueBarrierWithWaitList $dependencies clGetCommandQueueInfo|CL_QUEUE_CONTEXT|-|event
+Events.Borrowing|Borrow View|-|-|-|-|event-bridge
+Events.Execution|Enqueue|1.2|$dispatch $dependencies|-|built-executable supported-geometry local-memory-budget|async
+Events.Transfers|Enqueue_Write|1.1|clEnqueueWriteBuffer clRetainCommandQueue clReleaseCommandQueue $range $dependencies|-|valid-buffer-range staging-budget|transfer
+Events.Transfers|Enqueue_Read|1.1|clEnqueueReadBuffer clRetainCommandQueue clReleaseCommandQueue $range $dependencies|-|valid-buffer-range staging-budget|transfer
+Events.Transfers|Is_Open State Status|-|-|-|-|transfer-basic
+Events.Transfers|Borrow Copy_Result|-|-|-|-|transfer
+Events.Transfers|Poll|1.0|$observe|-|-|transfer-basic
+Events.Transfers|Wait|1.0|clWaitForEvents $observe|-|-|transfer
+Events.Transfers|Synchronize|1.0|clFinish $observe|-|-|transfer-basic
+Events.Transfers|Close|1.0|clReleaseEvent clReleaseCommandQueue|-|-|transfer
+Events.Transfers|Finalize|1.0|clWaitForEvents clFinish clReleaseEvent clReleaseCommandQueue $observe|-|-|transfer-detail

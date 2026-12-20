@@ -1,0 +1,22 @@
+# Profile|Oclgrind x86-64|PoCL x86-64|Evidence (Oclgrind / PoCL)|Reason for non-PASS
+discovery|PASS|PASS|discovery_live/discovery_live|-
+host-version|NOT_EXECUTED|NOT_EXECUTED|version_comparison_cases/version_comparison_cases|Deterministic host-only checks; no independent runtime effect is claimed.
+host|NOT_EXECUTED|NOT_EXECUTED|OpenCL.Results/OpenCL.Results|Host-only generic result helpers; no separate live assertion.
+modern-inventory|NOT_SUPPORTED|PASS|discovery_live/discovery_live|OpenCL 1.2 lacks the core 3.0 inventories; the unavailable result was checked separately.
+context|PASS|PASS|context_live/context_live|-
+queue|PASS|PASS|queue_live/queue_live|-
+modern-queue|NOT_SUPPORTED|PASS|queue_live/queue_live|Only the legacy constructor is in this 1.2 profile; an exported loader trampoline is not device support.
+buffer|PASS|PASS|buffer_live/buffer_live|-
+program|PASS|PASS|program_live/program_live|-
+kernel|PASS|PASS|kernel_live/kernel_live|Built-program operation paths only; negative cases have a separate disposition.
+kernel-attributes|FAIL|PASS|kernel_live/kernel_live|Attributed kernel returned inconsistent bytes on 21.10; empty attributes passed. See the runtime defect record.
+arguments|PASS|PASS|argument_live/argument_live|-
+execution|PASS|PASS|execution_live/execution_live|-
+event|PASS|PASS|event_live/event_live|-
+profiling|FAIL|PASS|event_live/event_live|Four enabled-queue stages match native C; disabled-queue query should fail but succeeds in this simulator.
+event-bridge|PASS|PASS|transfer_live/event_live|-
+async|PASS|PASS|opencl_async_execution/execution_async_live|Successful dependency graph only on the simulator.
+transfer|PASS|PASS|opencl_async_transfers/transfer_live|Successful graph only on the simulator.
+transfer-basic|PASS|PASS|transfer_live/transfer_live|Both passed user-event-gated snapshot, poll, read and failed dependency checks.
+transfer-detail|NOT_EXECUTED|NOT_EXECUTED|transfer_live/transfer_live|Not every operation in this group has a dedicated successful live assertion.
+fault-only|NOT_EXECUTED|NOT_EXECUTED|argument_mock/argument_mock|Explicit argument-state inspection and forced cleanup debt are covered deterministically, not promoted from that evidence.

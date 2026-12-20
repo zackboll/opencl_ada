@@ -4,8 +4,14 @@
 # generator, generated reports or C test shim through the local crate pin.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+case ${1-} in
+    '') queue_profile=both ;;
+    --legacy-only) queue_profile=legacy ;;
+    *) echo 'usage: qualify_consumer.sh [--legacy-only]' >&2; exit 2 ;;
+esac
 qualify_example() (
     cd "$1"
+    program_name=$2
     alr -n build
     output=$(timeout -k 5 90 "./bin/$2")
     printf '%s\n' "$output"
@@ -29,9 +35,13 @@ qualify_example() (
         output=$("./bin/$2" --scope-exit)
         printf '%s\n' "$output" | grep -Fq 'Leaving scope with open owner (automatic cleanup)'
     elif [ "$2" = opencl_managed_queue ]; then
-        modern=$(timeout -k 5 90 "./bin/$2" --with-properties)
-        printf '%s\n' "$modern"
-        for both in "$output" "$modern"; do
+        set -- "$output"
+        if [ "$queue_profile" = both ]; then
+            modern=$(timeout -k 5 90 ./bin/opencl_managed_queue --with-properties)
+            printf '%s\n' "$modern"
+            set -- "$@" "$modern"
+        fi
+        for both do
             for line in '  Device: ' '  Queue property mask:' '  Queue reference count (observation):' \
                         '  Queue still valid after originating context closed' 'Queue explicitly closed'; do
                 printf '%s\n' "$both" | grep -Fq "$line"
@@ -80,7 +90,7 @@ qualify_example() (
         printf '%s\n' "$output" | grep -Fxq 'Asynchronous transfers completed and every resource closed explicitly'
         printf '%s\n' "$output" | grep -Eq '^  read profile \(ns\): QUEUED= ?[0-9]+ SUBMITTED= ?[0-9]+ START= ?[0-9]+ ENDED= ?[0-9]+$'
     fi
-    printf 'PASS: independent Ada-only Alire consumer %s\n' "$2"
+    printf 'PASS: independent Ada-only Alire consumer %s\n' "$program_name"
 )
 
 qualify_example "$root/examples/discovery" opencl_discovery

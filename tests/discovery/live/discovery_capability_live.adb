@@ -216,6 +216,7 @@ package body Discovery_Capability_Live is
          begin
             Check (V.Find (Features, "__opencl_c_images") = V.Inventory_Unavailable and then
                      V.Find (Versions, "OpenCL C") = V.Inventory_Unavailable, "legacy inventories must stay unavailable");
+            Ada.Text_IO.Put_Line ("PASS: modern OpenCL C inventories explicitly unavailable on legacy device");
          end;
          if KHR then
             declare

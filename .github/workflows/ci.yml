@@ -27,6 +27,8 @@ jobs:
           python3 tools/generate_bindings.py --verify-inputs
           PYTHONPATH=tools python3 -m unittest discover -s tools/tests -v
           python3 tools/generate_bindings.py --check
+          python3 tools/tests/validate_managed_compatibility.py
+          python3 tools/tests/qualify_compatibility_inventory.py -v
   linux:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
@@ -122,6 +124,10 @@ jobs:
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
+      - name: Qualify the managed OpenCL 1.2 profile on an isolated native simulator
+        run: |
+          sudo apt-get install -y --no-install-recommends clinfo libedit2 libz3-4
+          sh tools/tests/qualify_opencl12.sh
       - name: Qualify public GNATdoc output
         run: |
           alr -n settings --global --set origins.archive.download_cmd \

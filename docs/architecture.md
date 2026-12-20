@@ -6,6 +6,17 @@ not high-level functionality or supported device features. The library links
 the system loader and uses the Linux dynamic linker for the optional modern
 queue constructor. There are no production C adapters.
 
+The [managed runtime inventory](qualification/opencl-compat-003.md) is separate
+from Raw declaration coverage. In particular, both NDRange paths query
+`CL_PROGRAM_BINARY_TYPE` during preflight, so the managed dispatch floor is
+1.2 even though its enqueue command is from 1.0. Managed event wait lists
+query `CL_EVENT_CONTEXT` (1.1); marker and barrier submission use the 1.2
+wait-list entry points. The linked surface has 37 direct OpenCL imports,
+including those 1.2 entry points. An old device behind a compatible loader is
+not the same as a loader that lacks them. A resolved modern queue symbol is
+not proof that a particular device supports the request; native errors are
+preserved and there is no implicit fallback.
+
 ## Public packages and coverage
 
 | Ada package | Handwritten coverage |

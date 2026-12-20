@@ -1,5 +1,7 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with Ada.Command_Line;
+with Ada.Environment_Variables;
 with Ada.Text_IO;
 with Interfaces.C;
 with OpenCL.Command_Queues;
@@ -18,6 +20,8 @@ procedure Event_Live is
    package CL renames OpenCL.Raw;
    package R renames OpenCL.Results;
    use Ada.Text_IO;
+   Baseline_Only : constant Boolean := Ada.Command_Line.Argument_Count = 1 and then
+     Ada.Command_Line.Argument (1) = "--baseline-only";
    use type CL.Command_Queue, CL.Command_Type, CL.Context, CL.Event, CL.Int, CL.UInt, CL.ULong, CL.Size_T,
             CL.Command_Queue_Properties, E.Execution_State, R.Outcome_Kind;
 
@@ -130,6 +134,10 @@ procedure Event_Live is
       E.Close (A, Result);
       OK (Result, "close producer event before consumer wait");
       Complete (B);
+      E.Wait (E.Borrow (B), Result);
+      OK (Result, "wait on borrowed identity");
+      E.Wait ([E.Borrow (B)], Result);
+      OK (Result, "wait on explicit dependency list");
       Inspect (B, Q.Borrow (Consumer), C.Borrow (Parent), CL.Command_Barrier);
       Profile (B);
       E.Enqueue_Marker (Producer, E.No_Dependencies, Non_Profiling, Result);
@@ -138,10 +146,23 @@ procedure Event_Live is
       declare
          Missing : constant E.Timestamps.Result := E.Profiling (E.Borrow (Non_Profiling), E.Start);
       begin
-         pragma Assert (Missing.Kind = R.Runtime_Failure and then Missing.Status.Present and then
-                          Missing.Status.Code = CL.Profiling_Info_Not_Available, "non-profiling queue unavailable");
+         if Baseline_Only then
+            declare
+               Stamp : aliased CL.ULong := 0;
+               Written : aliased CL.Size_T := 0;
+               Code : constant CL.Int := Raw_Profile (E.Borrowing.Borrow (E.Borrow (Non_Profiling)),
+                                                      E.Profiling_Stage'Pos (E.Start), Stamp'Access, Written'Access);
+            begin
+               pragma Assert (Code = CL.Success and then Written = 8 and then Missing.Kind = R.Success
+                              and then Missing.Value = Stamp, "compare the known simulator profiling discrepancy");
+               Put_Line ("FAIL: Oclgrind native and managed profiling both succeed on a non-profiling queue");
+            end;
+         else
+            pragma Assert (Missing.Kind = R.Runtime_Failure and then Missing.Status.Present and then
+                             Missing.Status.Code = CL.Profiling_Info_Not_Available, "non-profiling queue unavailable");
+         end if;
       end;
-      Put_Line ("PASS: native in-order cross-queue dependency, explicit producer flush and release; profiling unavailable on producer");
+      Put_Line ("PASS: native in-order cross-queue dependency, explicit producer flush and release");
    end In_Order;
 
    procedure Gate (Out_Of_Order, Failure : Boolean) is
@@ -289,7 +310,8 @@ begin
          Name : constant R.Strings.Result := D.Platforms.Name (Candidate);
          Devices : constant D.Devices.Lists.Result := D.Devices.Enumerate (Candidate, D.Devices.CPU);
       begin
-         if Name.Kind = R.Success and then Name.Value = "Portable Computing Language" and then
+         if Name.Kind = R.Success and then Name.Value = Ada.Environment_Variables.Value
+           ("OPENCL_QUALIFICATION_PLATFORM", "Portable Computing Language") and then
            Devices.Kind = R.Success and then Devices.Length > 0
          then
             Platform := Candidate;
@@ -303,6 +325,13 @@ begin
    Put_Line ("Event PoCL: " & D.Platforms.Version (Platform).Value & "; CPU " & D.Devices.Name (Device).Value &
                "; driver " & D.Devices.Driver_Version (Device).Value);
    In_Order;
+   if Baseline_Only then
+      Lifetime (True);
+      Lifetime (False);
+      Put_Line ("PASS: baseline event dependency, profiling and lifetime qualification");
+      return;
+   end if;
+   pragma Assert (Ada.Command_Line.Argument_Count = 0, "unexpected event test argument");
    Gate (False, False);
    Gate (False, True);
    declare

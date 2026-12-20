@@ -1,5 +1,7 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with Ada.Command_Line;
+with Ada.Environment_Variables;
 with Ada.Text_IO;
 with OpenCL.Buffers;
 with OpenCL.Command_Queues;
@@ -18,6 +20,9 @@ procedure Buffer_Live is
    package Q renames OpenCL.Command_Queues;
    package R renames OpenCL.Results;
    use type B.Byte_Array, CL.Context, CL.Int, CL.Mem_Flags, CL.Mem_Object_Type, CL.Size_T, D.Count, R.Outcome_Kind;
+
+   Legacy_Only : constant Boolean := Ada.Command_Line.Argument_Count = 1 and then
+     Ada.Command_Line.Argument (1) = "--legacy-only";
 
    procedure Check (Label : String; Result : R.Outcome) is
    begin
@@ -76,7 +81,8 @@ procedure Buffer_Live is
          C.Create (Parent, Platform, [Device], Result); Check ("context", Result);
          Parent_ID := C.Borrow (Parent);
          Q.Create (First_Queue, Parent, Device, (others => <>), Q.Legacy, Result); Check ("first queue", Result);
-         Q.Create (Replacement, Parent, Device, (others => <>), Q.With_Properties, Result);
+         Q.Create (Replacement, Parent, Device, (others => <>),
+                   (if Legacy_Only then Q.Legacy else Q.With_Properties), Result);
          Check ("second compatible queue", Result);
          B.Create (A, Parent, Source'Length, B.Read_Only, Result); Check ("first buffer", Result);
          B.Create (Z, Parent, Other'Length, B.Write_Only, Result); Check ("second buffer", Result);
@@ -117,6 +123,7 @@ procedure Buffer_Live is
 
    Platforms : constant D.Platforms.Lists.Result := D.Platforms.Enumerate;
 begin
+   pragma Assert (Ada.Command_Line.Argument_Count = 0 or else Legacy_Only, "unexpected buffer test argument");
    Check ("platform discovery", (Platforms.Kind, Platforms.Status));
    for Platform of Platforms.Value loop
       declare
@@ -125,7 +132,9 @@ begin
          Devices : constant D.Devices.Lists.Result := D.Devices.Enumerate (Platform, D.Devices.CPU);
       begin
          Check ("platform name", (Name.Kind, Name.Status));
-         if Name.Value = "Portable Computing Language" then
+         if Name.Value = Ada.Environment_Variables.Value
+           ("OPENCL_QUALIFICATION_PLATFORM", "Portable Computing Language")
+         then
             Check ("PoCL CPU discovery", (Devices.Kind, Devices.Status));
             Check ("PoCL version", (Version.Kind, Version.Status));
             declare

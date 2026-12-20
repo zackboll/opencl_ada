@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with Ada.Command_Line;
 with Ada.Finalization;
 with Ada.Text_IO; use Ada.Text_IO;
 with Interfaces.C;
@@ -212,6 +213,30 @@ procedure Transfer_Live is
          Finish_Close (Reader, "failed read");
       end;
       Put_Line ("PASS: PoCL failed dependency: exact statuses, no exposed data, safe staging cleanup");
+
+      --  A real successful recovery uses the retained queue after the original
+      --  queue owner has closed; host data remains inaccessible until then.
+      declare
+         Recovery_Queue : Q.Command_Queue;
+         Recovered : T.Transfer;
+         Destination : B.Byte_Array (Check'Range) := [others => 0];
+      begin
+         Q.Create (Recovery_Queue, Context, Device, (others => <>), Q.Legacy, Reply);
+         OK ("create recovery queue", Reply);
+         T.Enqueue_Read (Recovery_Queue, Memory, 0, N, E.No_Dependencies, Recovered, Sub);
+         Accepted (Recovered, Sub, "recovery read");
+         pragma Assert (T.Is_Open (Recovered) and then T.Status (Recovered).State = T.Pending);
+         Q.Close (Recovery_Queue, Reply); OK ("close original recovery queue", Reply);
+         T.Synchronize (Recovered, Done);
+         OK ("explicit transfer synchronization", Done.Result);
+         pragma Assert (Done.State = T.Completed and then Done.Detail.Finished
+                        and then Done.Detail.Finish.Status = (True, CL.Success));
+         T.Copy_Result (Recovered, Destination, Reply); OK ("recovered bytes", Reply);
+         pragma Assert (Destination = Check);
+         Finish_Close (Recovered, "recovered read");
+         pragma Assert (not T.Is_Open (Recovered));
+      end;
+      Put_Line ("PASS: transfer synchronization on retained queue and exact recovered bytes");
    end Basic;
 
    type Stamps is array (E.Profiling_Stage) of E.Timestamp;
@@ -388,6 +413,10 @@ begin
                OK ("out-of-order capability", (OOO.Kind, OOO.Status));
                pragma Assert (Has_Native (D.Borrowing.Borrow (Device)) /= 0, "native gate capability required");
                Basic (Platform, Device);
+               if Ada.Command_Line.Argument_Count = 1 and then Ada.Command_Line.Argument (1) = "--basic-only" then
+                  return;
+               end if;
+               pragma Assert (Ada.Command_Line.Argument_Count = 0, "unexpected transfer test argument");
                Graph (Platform, Device, False);
                if OOO.Value then
                   Graph (Platform, Device, True);
