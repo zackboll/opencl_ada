@@ -18,7 +18,8 @@ procedure Queue_Compat is
    use type CL.Command_Queue, CL.Context, CL.Int, D.Device, D.Count,
             Q.Property_Mask, R.Outcome_Kind;
 
-   Modern : constant Boolean := Ada.Command_Line.Argument (1) = "modern";
+   Mode : constant String := Ada.Command_Line.Argument (1);
+   Modern : constant Boolean := Mode = "modern";
    Platforms : constant D.Platforms.Lists.Result := D.Platforms.Enumerate;
    Options : constant Q.Host_Properties := (Out_Of_Order => True, Profiling => True);
    Flags : constant Q.Property_Mask := CL.Queue_Out_Of_Order_Exec_Mode_Enable or CL.Queue_Profiling_Enable;
@@ -89,21 +90,71 @@ procedure Queue_Compat is
       Q.Close (Owner, Result);
       Check_Success (Result, "close reused owner");
    end Reject_Modern;
+
+   procedure Recover (Platform : D.Platform; Device : D.Device) is
+      Source : C.Context;
+      Owner : Q.Command_Queue;
+      Result : R.Outcome;
+   begin
+      C.Create (Source, Platform, [Device], Result);
+      Check_Success (Result, "create recovery context");
+      for Attempt in 1 .. 2 loop
+         Q.Create (Owner, Source, Device, Options, Q.With_Properties, Result);
+         pragma Assert (Result.Kind = R.Entry_Point_Unavailable and then not Result.Status.Present and then
+                        not Q.Is_Open (Owner) and then Q.Borrow (Owner) = CL.Null_Command_Queue,
+                        "injected lookup failure must leave the owner empty" & Attempt'Image);
+      end loop;
+      Q.Create (Owner, Source, Device, Options, Q.With_Properties, Result);
+      Check_Success (Result, "recover modern entry point without a cached failure");
+      Q.Close (Owner, Result);
+      Check_Success (Result, "close recovered queue");
+   end Recover;
+
+   procedure Concurrent (Platform : D.Platform; Device : D.Device) is
+      task type Caller is
+         entry Join (Success : out Boolean);
+      end Caller;
+      task body Caller is
+         Passed : Boolean := False;
+      begin
+         begin
+            Exercise (Platform, Device, Q.With_Properties, Explicit_Close => True);
+            Passed := True;
+         exception
+            when others => null;
+         end;
+         accept Join (Success : out Boolean) do
+            Success := Passed;
+         end Join;
+      end Caller;
+      Left, Right : Caller;
+      Left_OK, Right_OK : Boolean;
+   begin
+      Left.Join (Left_OK);
+      Right.Join (Right_OK);
+      pragma Assert (Left_OK and Right_OK, "independent modern callers must both succeed");
+   end Concurrent;
 begin
-   pragma Assert (Ada.Command_Line.Argument (1) in "legacy" | "modern");
+   pragma Assert (Mode in "legacy" | "modern" | "recovery" | "concurrent");
    pragma Assert (Platforms.Kind = R.Success and then Platforms.Length = 1);
    declare
       Platform : constant D.Platform := Platforms.Value (1);
       Devices : constant D.Devices.Lists.Result := D.Devices.Enumerate (Platform);
    begin
       pragma Assert (Devices.Kind = R.Success and then Devices.Length = 1);
-      Exercise (Platform, Devices.Value (1), Q.Legacy, Explicit_Close => True);
-      Reject_Modern (Platform, Devices.Value (1));
-      if Modern then
-         Exercise (Platform, Devices.Value (1), Q.With_Properties, Explicit_Close => True);
-         Exercise (Platform, Devices.Value (1), Q.With_Properties, Explicit_Close => False);
+      if Mode = "recovery" then
+         Recover (Platform, Devices.Value (1));
+      elsif Mode = "concurrent" then
+         Concurrent (Platform, Devices.Value (1));
+      else
+         Exercise (Platform, Devices.Value (1), Q.Legacy, Explicit_Close => True);
+         Reject_Modern (Platform, Devices.Value (1));
+         if Modern then
+            Exercise (Platform, Devices.Value (1), Q.With_Properties, Explicit_Close => True);
+            Exercise (Platform, Devices.Value (1), Q.With_Properties, Explicit_Close => False);
+         end if;
+         Exercise (Platform, Devices.Value (1), Q.Legacy, Explicit_Close => False);
       end if;
-      Exercise (Platform, Devices.Value (1), Q.Legacy, Explicit_Close => False);
    end;
-   Ada.Text_IO.Put_Line ("PASS: " & Ada.Command_Line.Argument (1) & " loader ABI and ownership");
+   Ada.Text_IO.Put_Line ("PASS: " & Mode & " loader ABI and ownership");
 end Queue_Compat;

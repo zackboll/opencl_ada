@@ -2,15 +2,16 @@
 #define CL_USE_DEPRECATED_OPENCL_1_2_APIS
 #include <CL/cl.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static struct _cl_platform_id { int token; } platform;
 static struct _cl_device_id { int token; } device;
-static struct _cl_context { unsigned refs, attachments; } context;
-static struct _cl_command_queue { unsigned refs; cl_command_queue_properties flags; } queue;
-static unsigned contexts, legacy_calls, modern_calls, drops, flushes, finishes;
+static _Thread_local struct _cl_context { unsigned refs, attachments; } context;
+static _Thread_local struct _cl_command_queue { unsigned refs; cl_command_queue_properties flags; } queue;
+static atomic_uint contexts, context_drops, legacy_calls, modern_calls, drops, flushes, finishes, live_queues;
 
 static void check(int ok, const char *reason)
 {
@@ -22,14 +23,24 @@ static void check(int ok, const char *reason)
 static void __attribute__((destructor)) finish_fixture(void)
 {
 #if CL_TARGET_OPENCL_VERSION >= 200
-    check(contexts == 5 && modern_calls == 3 && drops == 5 && flushes == 4 && finishes == 4,
-          "modern dispatch/ownership counts");
+    const char *mode = getenv("OPENCL_TEST_RESOLVER");
+    if (mode && !strcmp(mode, "concurrent")) {
+        check(contexts == 2 && !legacy_calls && modern_calls == 2 && drops == 2 && flushes == 2 && finishes == 2,
+              "concurrent dispatch/ownership counts");
+    } else if (mode && !strcmp(mode, "recovery")) {
+        check(contexts == 1 && !legacy_calls && modern_calls == 1 && drops == 1 && !flushes && !finishes,
+              "lookup recovery dispatch/ownership counts");
+    } else {
+        check(contexts == 5 && modern_calls == 3 && drops == 5 && flushes == 4 && finishes == 4,
+              "modern dispatch/ownership counts");
+        check(legacy_calls == 3, "legacy dispatch count on modern loader");
+    }
 #else
-    check(contexts == 3 && modern_calls == 0 && drops == 3 && flushes == 2 && finishes == 2,
+    check(contexts == 3 && legacy_calls == 3 && modern_calls == 0 && drops == 3 && flushes == 2 && finishes == 2,
           "legacy dispatch/ownership counts");
 #endif
-    check(legacy_calls == 3 && !context.refs && !context.attachments && !queue.refs,
-          "legacy dispatch or leaked ownership");
+    check(contexts == context_drops && !live_queues && !context.refs && !context.attachments && !queue.refs,
+          "leaked ownership");
 }
 
 cl_int CL_API_CALL clGetPlatformIDs(cl_uint capacity, cl_platform_id *out, cl_uint *total)
@@ -68,6 +79,7 @@ cl_int CL_API_CALL clReleaseContext(cl_context c)
 {
     check(c == &context && c->refs == 1, "context release without ownership");
     --c->refs;
+    ++context_drops;
     return CL_SUCCESS;
 }
 
@@ -116,12 +128,14 @@ static cl_command_queue create_queue(cl_context c, cl_device_id d,
     queue.flags = flags;
     queue.refs = 1;
     ++context.attachments;
+    ++live_queues;
     return &queue;
 }
 
 cl_command_queue CL_API_CALL clCreateCommandQueue(cl_context c, cl_device_id d,
                                                  cl_command_queue_properties flags, cl_int *status)
 {
+    check(flags != 0, "unexpected legacy dispatch for a missing modern export");
     ++legacy_calls;
     return create_queue(c, d, flags, status);
 }
@@ -150,6 +164,7 @@ cl_int CL_API_CALL clReleaseCommandQueue(cl_command_queue q)
     ++drops;
     --q->refs;
     --context.attachments;
+    --live_queues;
     return CL_SUCCESS;
 }
 
