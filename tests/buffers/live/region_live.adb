@@ -356,4 +356,3 @@ package body Region_Live is
       Q.Close (Queue, Result); Check ("close rect queue", Result);
    end Raw_Regions;
 end Region_Live;
-
