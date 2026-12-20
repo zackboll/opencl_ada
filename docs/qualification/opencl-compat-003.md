@@ -214,3 +214,158 @@ the enhancer integration, or the deployment workflow.
   native documentation is not evidence of a qualified enhanced cutover.
 - [ ] Manual technical review and release decision; no tag, version bump,
   deployment, publication or Alire index action here.
+
+## R1 — Bind compatibility claims to audited operations
+
+This section supersedes the original matrix totals and the pending hosted-run
+entries above; the original observations and exceptions are retained. Review
+was on PR #18 HEAD `3d87c5395850afe4ba4ff4dcb3d20677eddff61f`, tree
+`7bc69a36b0cfbe32be34c1cf6693a65676de18a3`, against `main`
+`9a2252378fe924575ee72a29d6d472a46f591751`, tree
+`e905969e5a11509fb29d527c75f7d8b4d94d3ac0`. The retained hosted jobs checked
+out merge preview `e2ccdbf862ed09d5affb5cf0043f1e51ff6da912`, with the same
+tree as the reviewed HEAD. The 1.2 baseline workflows and production behavior
+were accepted; this correction is to the inventory and its evidence only.
+
+### Reproductions and mechanical contracts
+
+Each independent manual review finding was reproduced in an exact `git archive`
+of the reviewed HEAD. The same edits, against R1, now fail at the following
+diagnostics (the fixtures also assert the affected operation identity):
+
+| Finding | Reviewed validator | R1 validator |
+| --- | --- | --- |
+| A — change `Events.Transfers.Finalize` from `transfer-detail` to `transfer` | Accepted; local `NOT_EXECUTED` became `PASS` | `operation-specific evidence mismatch` for `Events.Transfers.Finalize` |
+| B — remove `profiling-enabled` and replace `profiling` with `event` | Accepted; simulator `FAIL` became `PASS` | `audited native dependency mismatch` for `Events.Profiling/requirements` |
+| C — replace `$dispatch` with just `clEnqueueNDRangeKernel` and lower `Execution.Run` to 1.0 | Accepted; 1.2 became 1.0 and executable/geometry queries disappeared from the output | `audited native dependency mismatch` for `Execution.Run/commands` |
+
+The [operation-to-witness catalog](managed-witnesses.tsv) is independently
+maintained from the claims, with exact expanded identities and a description
+of what the assertion observes. It binds each operation to an audit profile,
+not to any successful run bearing the same name. The
+[observation table](managed-observations.tsv) explicitly joins each profile
+to the environment and retained log/job identity, status, and a log marker
+or an explanation of why a live witness is absent. The validator checks the
+local evidence claims against those observations and emits each operation's
+scope, runtime-specific observation, reason/limitation, source commit, tree,
+and log in `--json`. Grouped rows are just shorthand for explicit identities.
+For example, `Events.Borrowing.Borrow` is witnessed by the native timestamp
+comparison, and `View` by a real native user-event dependency. Neither is
+assumed from successful event submission alone.
+
+The independent [native dependency contract](managed-native-contract.tsv)
+spells out commands, selectors, guards, prerequisites and minimum revision
+without `$` aliases. The validator compares sets *after* expanding claim
+aliases, in addition to checking declaration identities and registry versions.
+Both NDRange paths retain `CL_PROGRAM_BINARY_TYPE`; async also retains event
+context and dependency-list requirements. List-taking event operations and
+transfers now state their same-context and dependency-budget prerequisites
+explicitly. In contrast, `Events.Transfers.Wait` waits on its own tracked
+native event, not a caller-supplied list; it does not query `CL_EVENT_CONTEXT`.
+Range/context query chains for buffers and transfer submission remain
+mandatory, as does the resolved-core prerequisite for modern queue creation.
+
+These checks detect claim/contract drift, missing identities, inconsistent
+local observations and mismatched environment/job references. They do not
+infer an Ada call graph, run the old logs, decide if a marker is sufficient,
+or prove that a dependency contract is correct. A reviewer must inspect the
+source paths and witness scope and explicitly update the affected contract,
+claims and observations when justified. Matching edits to reviewed contracts
+are possible; no whole-file checksum substitutes for that review.
+
+The original positive and all 13 negative fixtures remain. R1 adds two
+positives (regrouping without a semantic change, and a jointly amended
+isolated dependency fixture) and 18 negatives: the three reproductions,
+unqualified reassignment and failure concealment (`operation-specific
+evidence mismatch`); command removal/substitution, selector substitution
+with a lower revision, alias erasure, lost loader and extension prerequisites,
+and lost async/transfer-range dependencies (`audited native dependency
+mismatch`); unrelated live evidence (`unrelated live observation`); the
+wrong architecture's job ID (`observation provenance mismatch`); altered
+failure status (`runtime evidence claim differs from audited observation`);
+and a missing operation identity (`operation-specific evidence identity
+inventory differs`). The suite is now **3 positive and 31 negative fixtures**,
+separate from the **89 generator tests** and **343 prior mutation/control cases**.
+
+### Witness audit and retained hosted results
+
+Four former local `PASS` operations are now `NOT_EXECUTED`: `Buffers.Is_Open`
+and `Events.Is_Open` have no direct live predicate checks;
+`Command_Queues.Is_Open` has an assertion only in the unsupported
+out-of-order branch, not reached by these gates; and `Kernels.Has_Pending_Cleanup`
+needs a direct cleanup-state observation, not just successful dispatch. No
+other local status was promoted or downgraded. Among the corrected witnesses:
+
+- Structured discovery uses `discovery_capability_live` as invoked by
+  `discovery_live`. Device borrowing and `View` use the exact raw IDs and
+  order from context inspection. Platform borrowing is exercised indirectly
+  by the verified context property. The FP64 query is checked by the
+  synchronous execution harness, which verifies results from a matching
+  executable, not merely an extension string.
+- Queue scope exit is exercised by live buffer cycles, and event scope exit
+  by the managed events consumer. These scope witnesses are not leak ledgers.
+  Kernel argument scope cleanup has a separate retained-reference observation.
+  An armed `Events.Transfers.Finalize` remains `NOT_EXECUTED`: the live
+  transfer cases close their armed owners explicitly; mock cleanup tests are
+  not independent ICD evidence.
+- Built kernel creation and successful/failed source build diagnostics are
+  qualified within their own tested paths. The simulator's unbuilt-kernel
+  `-46` instead of `-45` remains a separately recorded failure (confirmed by
+  both hosted simulator probes). The attributed Ada query is skipped by the
+  final simulator harness, but the exact attributed native case fails in the
+  C probe on each architecture. Empty attributes succeed.
+- The event harness checks four enabled profiling stages and the disabled
+  queue case. Both simulator jobs reproduced the disabled-queue failure;
+  positive timestamps do not override it. Both hosted PoCL jobs ran the
+  native-command-gated async and transfer graphs, including the out-of-order
+  branches. The hosted simulator jobs ran baseline event/basic transfer
+  harnesses and successful ordinary graph examples; they **did not execute**
+  the specialized simulator stress paths. Their previously observed local
+  watchdog failures remain recorded, not reclassified as unsupported.
+
+The retained [native CI run 50669703919](https://github.com/zackboll/opencl_ada/actions/runs/50669703919)
+passed on both architectures. The [Pages qualification run 50669703937](https://github.com/zackboll/opencl_ada/actions/runs/50669703937/job/156350738573)
+also passed against the reviewed merge preview (deployment skipped). The
+native jobs recorded Alire 2.1.1, GNAT/GCC 16.1.0, GPRbuild 26.0.0 and
+Ubuntu loader `2.3.2-1build1`. Both simulator jobs verified the pinned Debian
+`21.10-3` runtime and LLVM/Clang `14.0.6-12`, native ELF architecture,
+one `Oclgrind Simulator` device, OpenCL 1.2 platform/device, OpenCL C 1.2,
+driver `Oclgrind 21.10`, and compiler availability. Both PoCL jobs recorded
+package `5.0-2.1build3`, platform `OpenCL 3.0 PoCL 5.0+debian` with LLVM
+16.0.6, driver `5.0+debian`, OpenCL C 1.2.0 (`CORE_QUERY`), and independently
+matched 19 device extensions, four OpenCL C versions and 20 features.
+
+| Runner/job | PoCL CPU device advertisement | Simulator observation |
+| --- | --- | --- |
+| [Ubuntu 24.04 x86-64 / 156350738564](https://github.com/zackboll/opencl_ada/actions/runs/50669703919/job/156350738564) | `cpu-skylake-avx512-INTEL(R) XEON(R) PLATINUM 8573C`; `OpenCL 3.0 PoCL HSTR: cpu-x86_64-pc-linux-gnu-skylake-avx512` | x86-64 ELF; 10 live harnesses, C probe and all 13 checkout/staged consumers |
+| [Ubuntu 24.04 AArch64 / 156350738507](https://github.com/zackboll/opencl_ada/actions/runs/50669703919/job/156350738507) | `cpu--0xd49`; `OpenCL 3.0 PoCL HSTR: cpu-aarch64-unknown-linux-gnu-(null)` | AArch64 ELF; 10 live harnesses, C probe and all 13 checkout/staged consumers |
+
+Each retained job's actual witness output was inspected in its PoCL or
+isolated simulator section before recording the matching operation claims.
+Equal totals across architectures do not substitute for a witness on each.
+PoCL checkout/staged consumers also executed in both jobs; no local AArch64
+run or OpenCL 1.2 hardware run is claimed.
+
+| Environment (158 operations/paths each) | PASS | FAIL | NOT_SUPPORTED | NOT_EXECUTED |
+| --- | ---: | ---: | ---: | ---: |
+| Local Oclgrind 21.10-3 x86-64 | 137 | 2 | 3 | 16 |
+| Local PoCL 6.0-6 x86-64 | 142 | 0 | 0 | 16 |
+| Hosted Oclgrind 21.10-3 x86-64 | 137 | 2 | 3 | 16 |
+| Hosted Oclgrind 21.10-3 AArch64 | 137 | 2 | 3 | 16 |
+| Hosted PoCL 5.0-2.1build3 x86-64 | 142 | 0 | 0 | 16 |
+| Hosted PoCL 5.0-2.1build3 AArch64 | 142 | 0 | 0 | 16 |
+
+R1 reruns the inventory, its focused fixtures, generator/pin/integrity checks
+and documentation gates. It retains prior runtime and mutation campaigns
+with unchanged production Ada, native fixtures, compiler configuration,
+runtime pins, consumer sources, and CI scripts. Counts remain 42 generated
+commands, 48 registry types, 155 registry constants, 12 synthesized
+declarations, 37 direct imports, and 13 independent consumers.
+
+**Initial release recommendation:** OpenCL **1.2 or newer devices** behind
+a compatible Linux loader exporting all 37 direct imports, with an online
+compiler for source programs. Optional features require their own capability
+checks. Simulator coverage is not conformance or hardware evidence; AMD 2.x
+scope and all recorded limitations above still apply. Independent review of
+R1, its hosted checks, and the separate **OPENCL-DOC-002** prerequisite
+remain before the initial release decision.

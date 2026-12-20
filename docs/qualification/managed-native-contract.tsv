@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: Apache-2.0
+# Audited after expansion, not regenerated from managed-compatibility.tsv.
+# Package|Operations|Core floor|Native commands|Information selectors (including guards)|Requirements
+Discovery.Platforms|Enumerate|1.0|clGetPlatformIDs|-|-
+Discovery.Platforms|Name|1.0|clGetPlatformInfo|CL_PLATFORM_NAME|-
+Discovery.Platforms|Vendor|1.0|clGetPlatformInfo|CL_PLATFORM_VENDOR|-
+Discovery.Platforms|Version|1.0|clGetPlatformInfo|CL_PLATFORM_VERSION|-
+Discovery.Platforms|Profile|1.0|clGetPlatformInfo|CL_PLATFORM_PROFILE|-
+Discovery.Platforms|Extensions|1.0|clGetPlatformInfo|CL_PLATFORM_EXTENSIONS|-
+Discovery.Platforms|Runtime_Version|1.0|clGetPlatformInfo|CL_PLATFORM_VERSION CL_PLATFORM_EXTENSIONS CL_PLATFORM_NUMERIC_VERSION@3.0 CL_PLATFORM_NUMERIC_VERSION_KHR@cl_khr_extended_versioning|-
+Discovery.Platforms|Extension_Inventory|1.0|clGetPlatformInfo|CL_PLATFORM_VERSION CL_PLATFORM_EXTENSIONS CL_PLATFORM_EXTENSIONS_WITH_VERSION@3.0 CL_PLATFORM_EXTENSIONS_WITH_VERSION_KHR@cl_khr_extended_versioning|-
+Discovery.Devices|Enumerate|1.0|clGetDeviceIDs|-|custom-filter:1.2
+Discovery.Devices|Name|1.0|clGetDeviceInfo|CL_DEVICE_NAME|-
+Discovery.Devices|Vendor|1.0|clGetDeviceInfo|CL_DEVICE_VENDOR|-
+Discovery.Devices|Driver_Version|1.0|clGetDeviceInfo|CL_DRIVER_VERSION|-
+Discovery.Devices|Version|1.0|clGetDeviceInfo|CL_DEVICE_VERSION|-
+Discovery.Devices|Profile|1.0|clGetDeviceInfo|CL_DEVICE_PROFILE|-
+Discovery.Devices|Extensions|1.0|clGetDeviceInfo|CL_DEVICE_EXTENSIONS|-
+Discovery.Devices|Kind|1.0|clGetDeviceInfo|CL_DEVICE_TYPE|-
+Discovery.Devices|Vendor_ID|1.0|clGetDeviceInfo|CL_DEVICE_VENDOR_ID|-
+Discovery.Devices|Compute_Units|1.0|clGetDeviceInfo|CL_DEVICE_MAX_COMPUTE_UNITS|-
+Discovery.Devices|Max_Work_Item_Dimensions|1.0|clGetDeviceInfo|CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS|-
+Discovery.Devices|Max_Work_Group_Size|1.0|clGetDeviceInfo|CL_DEVICE_MAX_WORK_GROUP_SIZE|-
+Discovery.Devices|Max_Work_Item_Sizes|1.0|clGetDeviceInfo|CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS CL_DEVICE_MAX_WORK_ITEM_SIZES|-
+Discovery.Devices|Global_Memory_Size|1.0|clGetDeviceInfo|CL_DEVICE_GLOBAL_MEM_SIZE|-
+Discovery.Devices|Local_Memory_Size|1.0|clGetDeviceInfo|CL_DEVICE_LOCAL_MEM_SIZE|-
+Discovery.Devices|Address_Bits|1.0|clGetDeviceInfo|CL_DEVICE_ADDRESS_BITS|-
+Discovery.Devices|Double_Precision|1.2|clGetDeviceInfo|CL_DEVICE_DOUBLE_FP_CONFIG|earlier:cl_khr_fp64
+Discovery.Devices|Supports_Out_Of_Order|1.0|clGetDeviceInfo|CL_DEVICE_QUEUE_PROPERTIES|-
+Discovery.Devices|Available|1.0|clGetDeviceInfo|CL_DEVICE_AVAILABLE|-
+Discovery.Devices|Runtime_Version|1.0|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_EXTENSIONS CL_DEVICE_NUMERIC_VERSION@3.0 CL_DEVICE_NUMERIC_VERSION_KHR@cl_khr_extended_versioning|-
+Discovery.Devices|Extension_Inventory|1.0|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_EXTENSIONS CL_DEVICE_EXTENSIONS_WITH_VERSION@3.0 CL_DEVICE_EXTENSIONS_WITH_VERSION_KHR@cl_khr_extended_versioning|-
+Discovery.Devices|Compiler_Available|1.0|clGetDeviceInfo|CL_DEVICE_COMPILER_AVAILABLE|-
+Discovery.Devices|OpenCL_C_Version|1.1|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_EXTENSIONS CL_DEVICE_OPENCL_C_VERSION CL_DEVICE_OPENCL_C_ALL_VERSIONS@3.0 CL_DEVICE_OPENCL_C_NUMERIC_VERSION_KHR@cl_khr_extended_versioning|-
+Discovery.Devices|OpenCL_C_Versions|3.0|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_OPENCL_C_VERSION CL_DEVICE_OPENCL_C_ALL_VERSIONS|-
+Discovery.Devices|OpenCL_C_Features|3.0|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_OPENCL_C_FEATURES|-
+Discovery.Borrowing|Borrow#1 Borrow#2 View|-|-|-|-
+Discovery.Versions|Compare#1 Compare#2 Decode Meets_Minimum#1 Meets_Minimum#2 Image Find|-|-|-|-
+Results.Scalars|Failed|-|-|-|-
+Results.Sequences|Failed|-|-|-|-
+
+Contexts|Create#1|1.0|clCreateContext|-|available-device
+Contexts|Create#2|1.0|clCreateContextFromType|-|available-device custom-filter:1.2
+Contexts|Close Finalize|1.0|clReleaseContext|-|-
+Contexts|Is_Open Borrow|-|-|-|-
+Contexts|Reference_Count|1.0|clGetContextInfo|CL_CONTEXT_REFERENCE_COUNT|-
+Contexts|Number_Of_Devices|1.1|clGetContextInfo|CL_CONTEXT_NUM_DEVICES|-
+Contexts|Associated_Devices|1.1|clGetContextInfo|CL_CONTEXT_NUM_DEVICES CL_CONTEXT_DEVICES|-
+Contexts|Platform_Property|1.0|clGetContextInfo|CL_CONTEXT_PROPERTIES|-
+Command_Queues|Create:Legacy|1.0|clCreateCommandQueue|-|available-device optional:profiling optional:out-of-order
+Command_Queues|Create:With_Properties|2.0|clCreateCommandQueueWithProperties|-|available-device loader:resolved-core optional:profiling optional:out-of-order
+Command_Queues|Close Finalize|1.0|clReleaseCommandQueue|-|-
+Command_Queues|Is_Open Borrow#1 Borrow#2|-|-|-|-
+Command_Queues|Associated_Context|1.0|clGetCommandQueueInfo|CL_QUEUE_CONTEXT|-
+Command_Queues|Associated_Device|1.0|clGetCommandQueueInfo|CL_QUEUE_DEVICE|-
+Command_Queues|Reference_Count|1.0|clGetCommandQueueInfo|CL_QUEUE_REFERENCE_COUNT|-
+Command_Queues|Properties|1.0|clGetCommandQueueInfo|CL_QUEUE_PROPERTIES|-
+Command_Queues|Flush|1.0|clFlush|-|-
+Command_Queues|Finish|1.0|clFinish|-|-
+Buffers|Create|1.0|clCreateBuffer|-|allocation-limits
+Buffers|Close Finalize|1.0|clReleaseMemObject|-|-
+Buffers|Is_Open Borrow|-|-|-|-
+Buffers|Size|1.0|clGetMemObjectInfo|CL_MEM_SIZE|-
+Buffers|Flags|1.0|clGetMemObjectInfo|CL_MEM_FLAGS|-
+Buffers|Object_Type|1.0|clGetMemObjectInfo|CL_MEM_TYPE|-
+Buffers|Reference_Count|1.0|clGetMemObjectInfo|CL_MEM_REFERENCE_COUNT|-
+Buffers|Associated_Context|1.0|clGetMemObjectInfo|CL_MEM_CONTEXT|-
+Buffers|Write|1.0|clEnqueueWriteBuffer clGetMemObjectInfo clGetCommandQueueInfo|CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT|valid-buffer-range
+Buffers|Read|1.0|clEnqueueReadBuffer clGetMemObjectInfo clGetCommandQueueInfo|CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT|valid-buffer-range
+
+Programs|Create_From_Source|1.0|clCreateProgramWithSource|-|-
+Programs|Close Finalize|1.0|clReleaseProgram|-|-
+Programs|Is_Open Borrow|-|-|-|-
+Programs|Associated_Context|1.0|clGetProgramInfo|CL_PROGRAM_CONTEXT|-
+Programs|Reference_Count|1.0|clGetProgramInfo|CL_PROGRAM_REFERENCE_COUNT|-
+Programs|Number_Of_Devices|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES|-
+Programs|Associated_Devices|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES|-
+Programs|Build|1.0|clBuildProgram clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES|online-compiler matching-OpenCL-C
+Programs|Build_Status|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_STATUS|-
+Programs|Build_Options|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_OPTIONS|-
+Programs|Build_Log|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_LOG|-
+Kernels|Create|1.0|clCreateKernel|-|built-executable
+Kernels|Close Finalize|1.0|clReleaseKernel clReleaseMemObject|-|-
+Kernels|Is_Open Borrow|-|-|-|-
+Kernels|Set_Argument#1 Set_Argument#2 Set_Argument#3 Set_Argument#4 Set_Argument#5 Set_Argument#6 Set_Argument#7 Set_Argument#8 Set_Argument#9|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject|CL_KERNEL_NUM_ARGS|matching-kernel-parameter
+Kernels|Set_Argument#10|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject|CL_KERNEL_NUM_ARGS|matching-kernel-parameter fp64-executable
+Kernels|Set_Argument#11|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject clRetainMemObject clGetMemObjectInfo|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_MEM_CONTEXT|matching-kernel-parameter
+Kernels|Set_Local_Argument|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject|CL_KERNEL_NUM_ARGS|matching-local-parameter local-memory-budget
+Kernels|Argument_State Arguments_Ready|1.0|clGetKernelInfo|CL_KERNEL_NUM_ARGS|-
+Kernels|Number_Of_Assigned_Arguments Bound_Local_Memory_Bytes Has_Pending_Cleanup|-|-|-|-
+Kernels|Retry_Cleanup|1.0|clReleaseMemObject|-|-
+Kernels|Function_Name|1.0|clGetKernelInfo|CL_KERNEL_FUNCTION_NAME|-
+Kernels|Number_Of_Arguments|1.0|clGetKernelInfo|CL_KERNEL_NUM_ARGS|-
+Kernels|Reference_Count|1.0|clGetKernelInfo|CL_KERNEL_REFERENCE_COUNT|-
+Kernels|Associated_Context|1.0|clGetKernelInfo|CL_KERNEL_CONTEXT|-
+Kernels|Associated_Program|1.0|clGetKernelInfo|CL_KERNEL_PROGRAM|-
+Kernels|Attributes|1.2|clGetKernelInfo|CL_KERNEL_ATTRIBUTES|-
+Kernels|Work_Group_Size|1.0|clGetKernelWorkGroupInfo|CL_KERNEL_WORK_GROUP_SIZE|-
+Kernels|Compile_Work_Group_Size|1.0|clGetKernelWorkGroupInfo|CL_KERNEL_COMPILE_WORK_GROUP_SIZE|-
+Kernels|Local_Memory_Size|1.0|clGetKernelWorkGroupInfo|CL_KERNEL_LOCAL_MEM_SIZE|-
+Kernels|Preferred_Work_Group_Size_Multiple|1.1|clGetKernelWorkGroupInfo|CL_KERNEL_PREFERRED_WORK_GROUP_SIZE_MULTIPLE|-
+Kernels|Private_Memory_Size|1.1|clGetKernelWorkGroupInfo|CL_KERNEL_PRIVATE_MEM_SIZE|-
+
+# ND_Ranges.Validate, including executable and device-width checks. Async adds With_List, not clFinish.
+Execution|Run|1.2|clEnqueueNDRangeKernel clGetKernelInfo clGetProgramBuildInfo clGetCommandQueueInfo clGetDeviceInfo clGetKernelWorkGroupInfo clFinish|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_KERNEL_PROGRAM CL_QUEUE_CONTEXT CL_QUEUE_DEVICE CL_PROGRAM_BUILD_STATUS CL_PROGRAM_BINARY_TYPE CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS CL_DEVICE_ADDRESS_BITS CL_DEVICE_MAX_WORK_ITEM_SIZES CL_DEVICE_MAX_WORK_GROUP_SIZE CL_DEVICE_LOCAL_MEM_SIZE CL_KERNEL_WORK_GROUP_SIZE CL_KERNEL_COMPILE_WORK_GROUP_SIZE CL_KERNEL_LOCAL_MEM_SIZE|built-executable supported-geometry local-memory-budget
+Events|Is_Open Borrow|-|-|-|-
+Events|Close Finalize|1.0|clReleaseEvent|-|-
+Events|Associated_Context|1.1|clGetEventInfo|CL_EVENT_CONTEXT|-
+Events|Associated_Queue|1.0|clGetEventInfo|CL_EVENT_COMMAND_QUEUE|-
+Events|Command_Type|1.0|clGetEventInfo|CL_EVENT_COMMAND_TYPE|-
+Events|Execution_Status|1.0|clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
+Events|Reference_Count|1.0|clGetEventInfo|CL_EVENT_REFERENCE_COUNT|-
+Events|Profiling|1.0|clGetEventProfilingInfo|CL_PROFILING_COMMAND_QUEUED CL_PROFILING_COMMAND_SUBMIT CL_PROFILING_COMMAND_START CL_PROFILING_COMMAND_END|profiling-enabled completed-command
+Events|Wait#1 Wait#2 Wait#3|1.1|clWaitForEvents clGetEventInfo|CL_EVENT_CONTEXT|same-context-events dependency-list-budget
+Events|Enqueue_Marker|1.2|clEnqueueMarkerWithWaitList clGetEventInfo clGetCommandQueueInfo|CL_EVENT_CONTEXT CL_QUEUE_CONTEXT|same-context-events dependency-list-budget
+Events|Enqueue_Barrier|1.2|clEnqueueBarrierWithWaitList clGetEventInfo clGetCommandQueueInfo|CL_EVENT_CONTEXT CL_QUEUE_CONTEXT|same-context-events dependency-list-budget
+Events.Borrowing|Borrow View|-|-|-|-
+Events.Execution|Enqueue|1.2|clEnqueueNDRangeKernel clGetKernelInfo clGetProgramBuildInfo clGetCommandQueueInfo clGetDeviceInfo clGetKernelWorkGroupInfo clGetEventInfo|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_KERNEL_PROGRAM CL_QUEUE_CONTEXT CL_QUEUE_DEVICE CL_PROGRAM_BUILD_STATUS CL_PROGRAM_BINARY_TYPE CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS CL_DEVICE_ADDRESS_BITS CL_DEVICE_MAX_WORK_ITEM_SIZES CL_DEVICE_MAX_WORK_GROUP_SIZE CL_DEVICE_LOCAL_MEM_SIZE CL_KERNEL_WORK_GROUP_SIZE CL_KERNEL_COMPILE_WORK_GROUP_SIZE CL_KERNEL_LOCAL_MEM_SIZE CL_EVENT_CONTEXT|built-executable supported-geometry local-memory-budget same-context-events dependency-list-budget
+Events.Transfers|Enqueue_Write|1.1|clEnqueueWriteBuffer clRetainCommandQueue clReleaseCommandQueue clGetMemObjectInfo clGetCommandQueueInfo clGetEventInfo|CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT CL_EVENT_CONTEXT|valid-buffer-range staging-budget same-context-events dependency-list-budget
+Events.Transfers|Enqueue_Read|1.1|clEnqueueReadBuffer clRetainCommandQueue clReleaseCommandQueue clGetMemObjectInfo clGetCommandQueueInfo clGetEventInfo|CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT CL_EVENT_CONTEXT|valid-buffer-range staging-budget same-context-events dependency-list-budget
+Events.Transfers|Is_Open State Status Borrow Copy_Result|-|-|-|-
+Events.Transfers|Poll|1.0|clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
+Events.Transfers|Wait|1.0|clWaitForEvents clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
+Events.Transfers|Synchronize|1.0|clFinish clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
+Events.Transfers|Close|1.0|clReleaseEvent clReleaseCommandQueue|-|-
+Events.Transfers|Finalize|1.0|clWaitForEvents clFinish clReleaseEvent clReleaseCommandQueue clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-

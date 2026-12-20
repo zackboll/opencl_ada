@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Check the managed audit against the Ada specs and pinned registry coverage."""
+"""Check expanded managed claims against the dependency and witness audits."""
 
 import argparse
 from collections import Counter
@@ -12,6 +12,9 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 MANAGED = ROOT / "docs/qualification/managed-compatibility.tsv"
 EVIDENCE = ROOT / "docs/qualification/managed-evidence.tsv"
+NATIVE = ROOT / "docs/qualification/managed-native-contract.tsv"
+WITNESSES = ROOT / "docs/qualification/managed-witnesses.tsv"
+OBSERVATIONS = ROOT / "docs/qualification/managed-observations.tsv"
 # Historical Khronos 1.0/1.1 specifications disagree with current cl.xml for
 # these two selectors. See the pinned PDFs and their kernel query tables.
 HISTORICAL_FLOORS = {"CL_KERNEL_PREFERRED_WORK_GROUP_SIZE_MULTIPLE": "1.1",
@@ -34,7 +37,7 @@ REQUIREMENTS = set("""
     custom-filter:1.2 earlier:cl_khr_fp64 available-device optional:profiling optional:out-of-order
     loader:resolved-core allocation-limits valid-buffer-range online-compiler matching-OpenCL-C
     built-executable matching-kernel-parameter fp64-executable matching-local-parameter local-memory-budget
-    supported-geometry profiling-enabled completed-command same-context-events staging-budget
+    supported-geometry profiling-enabled completed-command same-context-events dependency-list-budget staging-budget
 """.split())
 # Explicitly accepted real runtime witnesses, not mocks, linkage or version inference.
 # Changes to a witness's scope need review, not just edits to a status cell.
@@ -44,14 +47,30 @@ SIM_LIVE = {
     "arguments": "argument_live", "execution": "execution_live", "event": "event_live",
     "event-bridge": "transfer_live", "transfer-basic": "transfer_live",
     "async": "opencl_async_execution", "transfer": "opencl_async_transfers",
+    "capabilities": "discovery_capability_live", "queue-scope": "buffer_live",
+    "event-scope": "opencl_managed_events", "event-native-identity": "event_live",
 }
 POCL_LIVE = dict(SIM_LIVE, **{
-    "modern-inventory": "discovery_live", "modern-queue": "queue_live", "kernel-attributes": "kernel_live",
+    "modern-inventory": "discovery_capability_live", "modern-queue": "queue_live", "kernel-attributes": "kernel_live",
     "profiling": "event_live",
     "event-bridge": "event_live", "async": "execution_async_live", "transfer": "transfer_live",
 })
 ENVIRONMENTS = ("oclgrind-21.10-3-linux-x86_64", "pocl-6.0-6-linux-x86_64")
-PENDING_ENVIRONMENTS = ("oclgrind-21.10-3-linux-aarch64", "pocl-ubuntu-24.04-linux-aarch64")
+REVIEWED_HEAD = "3d87c5395850afe4ba4ff4dcb3d20677eddff61f"
+REVIEWED_MERGE = "e2ccdbf862ed09d5affb5cf0043f1e51ff6da912"
+REVIEWED_TREE = "7bc69a36b0cfbe32be34c1cf6693a65676de18a3"
+HOSTED_LOGS = "https://github.com/zackboll/opencl_ada/actions/runs/50669703919/job/"
+# Observation tokens name both the environment and the actual log/job. The
+# same harness name on another architecture is not the same observation.
+RUNS = {
+    "local-sim": (ENVIRONMENTS[0], "clean-sim.log", REVIEWED_HEAD),
+    "local-pocl": (ENVIRONMENTS[1], "clean-pocl.log", REVIEWED_HEAD),
+    "hosted-sim-x64": ("hosted-oclgrind-21.10-3-linux-x86_64", "156350738564", REVIEWED_MERGE),
+    "hosted-sim-arm": ("hosted-oclgrind-21.10-3-linux-aarch64", "156350738507", REVIEWED_MERGE),
+    "hosted-pocl-x64": ("hosted-pocl-5.0-2.1build3-linux-x86_64", "156350738564", REVIEWED_MERGE),
+    "hosted-pocl-arm": ("hosted-pocl-5.0-2.1build3-linux-aarch64", "156350738507", REVIEWED_MERGE),
+}
+STATUSES = {"PASS", "FAIL", "NOT_SUPPORTED", "NOT_EXECUTED"}
 OPTIONAL_WITNESSES = {
     "fp64-executable": "execution",
     "loader:resolved-core": "modern-queue",
@@ -106,17 +125,86 @@ def revision(value):
     return tuple(map(int, value.split(".")))
 
 
-def validate(managed, evidence):
+def tokens(text):
+    return [] if text == "-" else sorted(set(text.split()))
+
+
+def check_coverage(kind, expected, actual):
+    if expected != actual.keys():
+        raise ValueError(f"{kind} differs: missing={sorted(expected - actual.keys())}; "
+                         f"unknown={sorted(actual.keys() - expected)}")
+
+
+def native_contract(text):
+    contract = {}
+    for package, ops, minimum, commands, selectors, requirements in rows(text, 6):
+        if any("$" in text for text in (commands, selectors)):
+            raise ValueError("native contract must spell out expanded dependencies")
+        for op in ops.split():
+            key = f"{package}.{op}"
+            if key in contract:
+                raise ValueError(f"duplicate native contract identity: {key}")
+            contract[key] = dict(minimum_core=None if minimum == "-" else minimum,
+                                 commands=tokens(commands), selectors=tokens(selectors),
+                                 requirements=tokens(requirements))
+    return contract
+
+
+def witness_contract(text):
+    contract = {}
+    for package, ops, profile, scope in rows(text, 4):
+        for op in ops.split():
+            key = f"{package}.{op}"
+            if key in contract:
+                raise ValueError(f"duplicate operation-specific evidence identity: {key}")
+            contract[key] = (profile, scope)
+    return contract
+
+
+def observations(text, profiles):
+    recorded = {}
+    for runs, profile, status, witness, marker in rows(text, 5):
+        if profile not in profiles or status not in STATUSES or marker == "-":
+            raise ValueError(f"invalid observation: {profile}")
+        for token in runs.split():
+            run, _, log = token.partition("@")
+            if run not in RUNS or RUNS[run][1] != log:
+                raise ValueError(f"observation provenance mismatch: {token}")
+            env, _, commit = RUNS[run]
+            key = (env, profile)
+            if key in recorded:
+                raise ValueError(f"duplicate runtime observation: {env}/{profile}")
+            local_env = ENVIRONMENTS[0 if "-sim" in run else 1]
+            local = profiles[profile][local_env]
+            allowed = SIM_LIVE if "-sim" in run else POCL_LIVE
+            if status == "PASS" and allowed.get(profile) != witness:
+                raise ValueError(f"unrelated live observation: {env}/{profile}/{witness}")
+            if status != "PASS" and not local["reason"]:
+                raise ValueError(f"missing non-PASS reason: {env}/{profile}")
+            recorded[key] = dict(status=status, evidence=witness, marker=marker,
+                                 reason=local["reason"], source_commit=commit, source_tree=REVIEWED_TREE,
+                                 log=HOSTED_LOGS + log if run.startswith("hosted-") else log)
+    check_coverage("runtime observation inventory", {(env, profile) for env, _, _ in RUNS.values()
+                                                     for profile in profiles}, recorded)
+    for profile, claims in profiles.items():
+        for env, claim in claims.items():
+            actual = recorded[env, profile]
+            if (claim["status"], claim["evidence"]) != (actual["status"], actual["evidence"]):
+                raise ValueError(f"runtime evidence claim differs from audited observation: {env}/{profile}")
+    return recorded
+
+
+def validate(managed, evidence, *, native=None, witnesses=None, observed=None):
     coverage = json.loads((ROOT / "generated/coverage.json").read_text())["symbols"]
-    profiles, inventory = {}, {}
+    profiles, inventory, assignments = {}, {}, {}
     for profile, sim, pocl, refs, reason in rows(evidence, 5):
         if profile in profiles:
             raise ValueError(f"duplicate evidence profile: {profile}")
-        witnesses = refs.split("/")
-        if len(witnesses) != 2:
+        refs = refs.split("/")
+        if len(refs) != 2:
             raise ValueError(f"missing evidence references: {profile}")
-        for status, ref, allowed in zip((sim, pocl), witnesses, (SIM_LIVE, POCL_LIVE)):
-            if status not in {"PASS", "FAIL", "NOT_SUPPORTED", "NOT_EXECUTED"}:
+        for status, ref, allowed in zip((sim, pocl), refs, (SIM_LIVE, POCL_LIVE)):
+            if status not in STATUSES:
                 raise ValueError(f"unknown status: {status}")
             if status != "PASS" and reason == "-":
                 raise ValueError(f"missing non-PASS reason: {profile}")
@@ -124,7 +212,7 @@ def validate(managed, evidence):
                 raise ValueError(f"unsupported promotion or non-live witness: {profile}/{ref}")
         profiles[profile] = {
             env: dict(status=status, evidence=ref, reason=None if reason == "-" else reason)
-            for env, status, ref in zip(ENVIRONMENTS, (sim, pocl), witnesses)
+            for env, status, ref in zip(ENVIRONMENTS, (sim, pocl), refs)
         }
 
     for package, ops, minimum, command_text, selector_text, requirements, profile in rows(managed, 7):
@@ -134,9 +222,9 @@ def validate(managed, evidence):
             for symbol in DEPENDENCIES.get(token, token).split():
                 if symbol == "-":
                     continue
-                native, _, condition = symbol.partition("@")
-                kind = "constants" if native.startswith("CL_") else "commands"
-                entry = coverage[kind].get(native)
+                identity, _, condition = symbol.partition("@")
+                kind = "constants" if identity.startswith("CL_") else "commands"
+                entry = coverage[kind].get(identity)
                 if entry is None or entry["status"] != "generated" or (
                     kind == "constants" and not (entry["group"] or "").endswith("_info")
                 ):
@@ -144,7 +232,7 @@ def validate(managed, evidence):
                 versions = membership(entry, "feature", "CL_VERSION_")
                 floor = min((owner.removeprefix("CL_VERSION_").replace("_", ".") for owner in versions),
                             key=revision, default=None)
-                floor = HISTORICAL_FLOORS.get(native, floor)
+                floor = HISTORICAL_FLOORS.get(identity, floor)
                 if condition.startswith("cl_"):
                     if condition not in membership(entry, "extension", condition):
                         raise ValueError(f"unknown extension dependency: {symbol}")
@@ -171,18 +259,30 @@ def validate(managed, evidence):
             key = f"{package}.{operation}"
             if key in inventory:
                 raise ValueError(f"duplicate operation: {key}")
-            qualification = dict(profiles[profile])
-            for env in PENDING_ENVIRONMENTS:
-                qualification[env] = dict(status="NOT_EXECUTED", evidence="ci.yml",
-                                          reason="No native AArch64 execution in the local qualification record.")
             inventory[key] = dict(minimum_core=None if minimum == "-" else minimum,
                                   commands=sorted(set(commands)), selectors=sorted(set(selectors)),
-                                  requirements=[] if requirements == "-" else requirements.split(),
-                                  qualification=qualification)
+                                  requirements=tokens(requirements))
+            assignments[key] = profile
     expected = set(api())
-    if expected != inventory.keys():
-        raise ValueError(f"operation inventory differs: missing={sorted(expected - inventory.keys())}; "
-                         f"unknown={sorted(inventory.keys() - expected)}")
+    check_coverage("operation inventory", expected, inventory)
+    dependencies = native_contract(NATIVE.read_text() if native is None else native)
+    bindings = witness_contract(WITNESSES.read_text() if witnesses is None else witnesses)
+    check_coverage("native contract inventory", expected, dependencies)
+    check_coverage("operation-specific evidence identity inventory", expected, bindings)
+    for key, claim in inventory.items():
+        for field in ("commands", "selectors", "requirements", "minimum_core"):
+            if claim[field] != dependencies[key][field]:
+                raise ValueError(f"audited native dependency mismatch: {key}/{field}: "
+                                 f"claimed {claim[field]!r}, audited {dependencies[key][field]!r}")
+        profile, _ = bindings[key]
+        if assignments[key] != profile:
+            raise ValueError(f"operation-specific evidence mismatch: {key}: "
+                             f"claimed {assignments[key]}, audited {profile}")
+    recorded = observations(OBSERVATIONS.read_text() if observed is None else observed, profiles)
+    for key, claim in inventory.items():
+        profile, scope = bindings[key]
+        claim["qualification"] = {env: dict(recorded[env, profile], scope=scope, operation=key)
+                                  for env, _, _ in RUNS.values()}
     return inventory
 
 

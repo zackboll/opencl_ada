@@ -1,22 +1,29 @@
 # Profile|Oclgrind x86-64|PoCL x86-64|Evidence (Oclgrind / PoCL)|Reason for non-PASS
 discovery|PASS|PASS|discovery_live/discovery_live|-
+capabilities|PASS|PASS|discovery_capability_live/discovery_capability_live|Invoked by discovery_live; covers the observed core or legacy path, not every extension branch.
 host-version|NOT_EXECUTED|NOT_EXECUTED|version_comparison_cases/version_comparison_cases|Deterministic host-only checks; no independent runtime effect is claimed.
 host|NOT_EXECUTED|NOT_EXECUTED|OpenCL.Results/OpenCL.Results|Host-only generic result helpers; no separate live assertion.
-modern-inventory|NOT_SUPPORTED|PASS|discovery_live/discovery_live|OpenCL 1.2 lacks the core 3.0 inventories; the unavailable result was checked separately.
+modern-inventory|NOT_SUPPORTED|PASS|discovery_capability_live/discovery_capability_live|OpenCL 1.2 lacks the core 3.0 inventories; the unavailable result was checked separately.
 context|PASS|PASS|context_live/context_live|-
 queue|PASS|PASS|queue_live/queue_live|-
+queue-open-unobserved|NOT_EXECUTED|NOT_EXECUTED|-/-|Used in successful native paths; the predicate's live assertion is in the unsupported out-of-order branch, which none of these devices took.
+queue-scope|PASS|PASS|buffer_live/buffer_live|Exercises unwinding open legacy queue owners, not a live release-debt or leak oracle.
 modern-queue|NOT_SUPPORTED|PASS|queue_live/queue_live|Only the legacy constructor is in this 1.2 profile; an exported loader trampoline is not device support.
 buffer|PASS|PASS|buffer_live/buffer_live|-
+buffer-open-unobserved|NOT_EXECUTED|NOT_EXECUTED|-/-|Used in live operations, but no independent buffer owner predicate assertion.
 program|PASS|PASS|program_live/program_live|-
 kernel|PASS|PASS|kernel_live/kernel_live|Built-program operation paths only; negative cases have a separate disposition.
-kernel-attributes|FAIL|PASS|kernel_live/kernel_live|Attributed kernel returned inconsistent bytes on 21.10; empty attributes passed. See the runtime defect record.
+kernel-attributes|FAIL|PASS|opencl12_native/kernel_live|The final simulator C probe reproduces invalid attributed bytes. The targeted Ada live run skips that case; empty attributes pass.
 arguments|PASS|PASS|argument_live/argument_live|-
 execution|PASS|PASS|execution_live/execution_live|-
 event|PASS|PASS|event_live/event_live|-
+event-open-unobserved|NOT_EXECUTED|NOT_EXECUTED|-/-|Used internally in live acquisition and close, but no live assertion observes the public predicate across those transitions.
+event-scope|PASS|PASS|opencl_managed_events/opencl_managed_events|The consumer intentionally leaves a live event to scope exit; it does not count outstanding references.
+event-native-identity|PASS|PASS|event_live/event_live|Managed event identity is converted to a native handle for exact timestamp comparison.
 profiling|FAIL|PASS|event_live/event_live|Four enabled-queue stages match native C; disabled-queue query should fail but succeeds in this simulator.
 event-bridge|PASS|PASS|transfer_live/event_live|-
 async|PASS|PASS|opencl_async_execution/execution_async_live|Successful dependency graph only on the simulator.
-transfer|PASS|PASS|opencl_async_transfers/transfer_live|Successful graph only on the simulator.
-transfer-basic|PASS|PASS|transfer_live/transfer_live|Both passed user-event-gated snapshot, poll, read and failed dependency checks.
-transfer-detail|NOT_EXECUTED|NOT_EXECUTED|transfer_live/transfer_live|Not every operation in this group has a dedicated successful live assertion.
-fault-only|NOT_EXECUTED|NOT_EXECUTED|argument_mock/argument_mock|Explicit argument-state inspection and forced cleanup debt are covered deterministically, not promoted from that evidence.
+transfer|PASS|PASS|opencl_async_transfers/transfer_live|Verified bytes after completion; only the ordinary graph is used on the simulator.
+transfer-basic|PASS|PASS|transfer_live/transfer_live|User-event-gated snapshot, poll, wait, read and failure checks plus retained-queue synchronization. Not the native-command-gated graph.
+transfer-detail|NOT_EXECUTED|NOT_EXECUTED|-/-|Basic and graph witnesses explicitly close armed transfers. Deterministic finalization tests are not a live witness for reclaiming an armed owner.
+fault-only|NOT_EXECUTED|NOT_EXECUTED|argument_mock/argument_mock|Explicit argument-state inspection and forced cleanup debt (including its predicate and retry) are covered deterministically, not promoted from that evidence.
