@@ -8,6 +8,11 @@ The API reference retains GNATdoc's public declarations, entity anchors and
 contract text. A responsive index replaces the stock frame-based navigation
 and package pages share the site's navigation and stylesheet.
 
+This is the currently deployed pipeline, not the target for future API work.
+See the [documentation policy](policy.md) and the
+[OPENCL-DOC-002 qualification record](../qualification/opencl-doc-002.md) for
+the planned enhancer cutover and its released-tool blocker.
+
 ## Local build and qualification
 
 Use Linux with Git, `tar`, Python 3.13.5 (the CI pin), Alire 2.1.1, GNAT
