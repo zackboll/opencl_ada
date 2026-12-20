@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with Ada.Command_Line;
 with Ada.Text_IO;
 with OpenCL.Command_Queues;
 with OpenCL.Contexts;
@@ -17,6 +18,9 @@ procedure Queue_Live is
    package CL renames OpenCL.Raw;
    package R renames OpenCL.Results;
    use type CL.Int, CL.Size_T, CL.Context, CL.Device_ID, CL.UInt, Q.Property_Mask, D.Count, D.Device, R.Outcome_Kind;
+
+   Legacy_Only : constant Boolean := Ada.Command_Line.Argument_Count = 1 and then
+     Ada.Command_Line.Argument (1) = "--legacy-only";
 
    Platforms : constant D.Platforms.Lists.Result := D.Platforms.Enumerate;
    Platform : D.Platform;
@@ -66,6 +70,7 @@ procedure Queue_Live is
       Check ("finish");
    end Inspect;
 begin
+   pragma Assert (Ada.Command_Line.Argument_Count = 0 or else Legacy_Only, "unexpected queue test argument");
    pragma Assert (Platforms.Kind = R.Success, "PoCL platform required");
    for P of Platforms.Value loop
       declare
@@ -94,24 +99,32 @@ begin
             C.Create (Source, Platform, [CPU], Result);
             Check ("create context");
             Parent := C.Borrow (Source);
-            Q.Create (Legacy, Source, CPU, (others => <>), Q.Legacy, Result);
+            Q.Create (Legacy, Source, CPU, (Profiling => Legacy_Only, others => <>), Q.Legacy, Result);
             Check ("create legacy queue");
-            Q.Create (Modern, Source, CPU, (Profiling => True, others => <>), Q.With_Properties, Result);
-            Check ("create modern profiling-enabled queue");
-            Inspect (Legacy, Parent, 0);
-            Inspect (Modern, Parent, CL.Queue_Profiling_Enable);
+            if not Legacy_Only then
+               Q.Create (Modern, Source, CPU, (Profiling => True, others => <>), Q.With_Properties, Result);
+               Check ("create modern profiling-enabled queue");
+               Inspect (Modern, Parent, CL.Queue_Profiling_Enable);
+            end if;
+            Inspect (Legacy, Parent, (if Legacy_Only then CL.Queue_Profiling_Enable else 0));
             if Iteration mod 2 = 0 then
                C.Close (Source, Result);
                Check ("close parent");
             end if;
          end;
-         Inspect (Legacy, Parent, 0);
+         Inspect (Legacy, Parent, (if Legacy_Only then CL.Queue_Profiling_Enable else 0));
          Q.Close (Legacy, Result);
          Check ("close first child");
-         Inspect (Modern, Parent, CL.Queue_Profiling_Enable);
+         if not Legacy_Only then
+            Inspect (Modern, Parent, CL.Queue_Profiling_Enable);
+         end if;
       end;
    end loop;
 
+   if Legacy_Only then
+      Ada.Text_IO.Put_Line ("PASS: legacy profiling queue, raw comparisons, synchronization and cleanup");
+      return;
+   end if;
    if (Caps and CL.Queue_Out_Of_Order_Exec_Mode_Enable) /= 0 then
       declare
          Source : C.Context;

@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with Ada.Environment_Variables;
 with Ada.Text_IO;
 with Interfaces.C;
 with OpenCL.Contexts;
@@ -165,7 +166,9 @@ begin
          Name : constant R.Strings.Result := D.Platforms.Name (Platform);
       begin
          Check ("platform name", (Name.Kind, Name.Status));
-         if Name.Value = "Portable Computing Language" then
+         if Name.Value = Ada.Environment_Variables.Value
+           ("OPENCL_QUALIFICATION_PLATFORM", "Portable Computing Language")
+         then
             declare
                Version : constant R.Strings.Result := D.Platforms.Version (Platform);
                Devices : constant DD.Lists.Result := DD.Enumerate (Platform, DD.CPU);

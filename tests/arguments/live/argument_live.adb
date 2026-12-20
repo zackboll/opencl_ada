@@ -1,4 +1,5 @@
 --  SPDX-License-Identifier: Apache-2.0
+with Ada.Environment_Variables;
 with Ada.Strings.Fixed;
 with Ada.Text_IO;
 with OpenCL.Buffers;
@@ -198,7 +199,9 @@ procedure Argument_Live is
 begin
    Require ("platform discovery", (Platforms.Kind, Platforms.Status));
    for Platform of Platforms.Value loop
-      if D.Platforms.Name (Platform).Value = "Portable Computing Language" then
+      if D.Platforms.Name (Platform).Value = Ada.Environment_Variables.Value
+        ("OPENCL_QUALIFICATION_PLATFORM", "Portable Computing Language")
+      then
          declare
             Devices : constant DD.Lists.Result := DD.Enumerate (Platform, DD.CPU);
             Device : constant D.Device := Devices.Value (1);

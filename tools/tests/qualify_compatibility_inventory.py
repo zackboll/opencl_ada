@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Positive inventory and targeted negative fixtures (separate from generator tests)."""
+
+import unittest
+from unittest.mock import patch
+
+from validate_managed_compatibility import DEPENDENCIES, EVIDENCE, MANAGED, NATIVE, OBSERVATIONS, WITNESSES, validate
+
+
+class InventoryFixtures(unittest.TestCase):
+    managed = MANAGED.read_text()
+    evidence = EVIDENCE.read_text()
+    anchor = "Discovery.Platforms|Enumerate|1.0|clGetPlatformIDs|-|-|discovery\n"
+
+    def changed(self, text, old, new):
+        self.assertEqual(text.count(old), 1, old)
+        return text.replace(old, new, 1)
+
+    def test_positive(self):
+        inventory = validate(self.managed, self.evidence)
+        self.assertEqual(len(inventory), 158)
+        self.assertIn("CL_PROGRAM_BINARY_TYPE", inventory["Execution.Run"]["selectors"])
+        self.assertIn("CL_EVENT_CONTEXT", inventory["Events.Transfers.Enqueue_Read"]["selectors"])
+        self.assertEqual(len(inventory["Execution.Run"]["qualification"]), 6)
+        self.assertEqual(inventory["Events.Profiling"]["qualification"][
+            "hosted-oclgrind-21.10-3-linux-aarch64"]["status"], "FAIL")
+
+    def test_negative_inventory(self):
+        for old, new, diagnostic in (
+            (self.anchor, "", "missing="),
+            (self.anchor, self.anchor * 2, "duplicate operation"),
+            ("clGetPlatformIDs", "clNotACommand", "unknown native command"),
+            ("CL_PLATFORM_NAME", "CL_PLATFORM_NOT_A_SELECTOR", "unknown native command or selector"),
+            ("Execution|Run|1.2", "Execution|Run|1.0", "inconsistent core minimum"),
+            ("CL_PLATFORM_NUMERIC_VERSION@3.0", "CL_PLATFORM_NUMERIC_VERSION@2.0", "conditional version"),
+            ("CL_PLATFORM_NUMERIC_VERSION_KHR@cl_khr_extended_versioning",
+             "CL_PLATFORM_NUMERIC_VERSION_KHR@cl_khr_fp64", "unknown extension dependency"),
+            ("OpenCL_C_Features|3.0|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_OPENCL_C_FEATURES|-|modern-inventory",
+             "OpenCL_C_Features|3.0|clGetDeviceInfo|CL_DEVICE_VERSION CL_DEVICE_OPENCL_C_FEATURES|-|discovery",
+             "unsupported simulator promotion"),
+            ("matching-kernel-parameter fp64-executable|execution",
+             "matching-kernel-parameter fp64-executable|discovery", "capability-checked"),
+        ):
+            with self.subTest(old=old):
+                self.assertIn(old, self.managed)
+                with self.assertRaisesRegex(ValueError, diagnostic):
+                    validate(self.managed.replace(old, new, 1), self.evidence)
+
+    def test_negative_evidence(self):
+        for old, new, diagnostic in (
+            ("discovery|PASS|PASS|discovery_live/discovery_live",
+             "discovery|PASS|PASS|discovery_mock/discovery_live", "non-live witness"),
+            ("modern-queue|NOT_SUPPORTED|PASS", "modern-queue|PASS|PASS", "unsupported promotion"),
+            ("OpenCL 1.2 lacks the core 3.0 inventories; the unavailable result was checked separately.",
+             "-", "missing non-PASS reason"),
+            ("Deterministic host-only checks; no independent runtime effect is claimed.",
+             "-", "missing non-PASS reason"),
+        ):
+            with self.subTest(old=old):
+                self.assertIn(old, self.evidence)
+                with self.assertRaisesRegex(ValueError, diagnostic):
+                    validate(self.managed, self.evidence.replace(old, new, 1))
+
+    def test_reviewed_false_acceptances(self):
+        for name, old, new, diagnostic in (
+            ("A", "clReleaseCommandQueue $observe|-|-|transfer-detail",
+             "clReleaseCommandQueue $observe|-|-|transfer",
+             r"operation-specific evidence mismatch: Events\.Transfers\.Finalize"),
+            ("B", "|profiling-enabled completed-command|profiling", "|completed-command|event",
+             r"audited native dependency mismatch: Events\.Profiling/requirements"),
+            ("C", "Execution|Run|1.2|$dispatch clFinish", "Execution|Run|1.0|clEnqueueNDRangeKernel clFinish",
+             r"audited native dependency mismatch: Execution\.Run/commands"),
+        ):
+            with self.subTest(finding=name), self.assertRaisesRegex(ValueError, diagnostic):
+                validate(self.changed(self.managed, old, new), self.evidence)
+            print(f"PASS: review finding {name} rejected at {diagnostic}")
+
+    def test_r1_native_and_assignment_controls(self):
+        for old, new, diagnostic in (
+            ("Events|Is_Open|-|-|-|-|event-open-unobserved", "Events|Is_Open|-|-|-|-|event",
+             r"operation-specific evidence mismatch: Events\.Is_Open"),
+            ("CL_KERNEL_ATTRIBUTES|-|kernel-attributes", "CL_KERNEL_ATTRIBUTES|-|kernel",
+             r"operation-specific evidence mismatch: Kernels\.Attributes"),
+            ("Run|1.2|$dispatch clFinish", "Run|1.2|$dispatch",
+             r"audited native dependency mismatch: Execution\.Run/commands"),
+            ("Events|Associated_Context|1.1|clGetEventInfo|CL_EVENT_CONTEXT",
+             "Events|Associated_Context|1.0|clGetEventInfo|CL_EVENT_COMMAND_QUEUE",
+             r"audited native dependency mismatch: Events\.Associated_Context/selectors"),
+            ("Execution|Run|1.2|$dispatch clFinish", "Execution|Run|1.2|$dispatch clFlush",
+             r"audited native dependency mismatch: Execution\.Run/commands"),
+            ("available-device loader:resolved-core optional:profiling", "available-device optional:profiling",
+             r"audited native dependency mismatch: Command_Queues\.Create:With_Properties/requirements"),
+            ("|earlier:cl_khr_fp64|execution", "|-|execution",
+             r"audited native dependency mismatch: Discovery\.Devices\.Double_Precision/requirements"),
+            (" CL_PLATFORM_NUMERIC_VERSION_KHR@cl_khr_extended_versioning", "",
+             r"audited native dependency mismatch: Discovery\.Platforms\.Runtime_Version/selectors"),
+            ("Events.Execution|Enqueue|1.2|$dispatch $dependencies", "Events.Execution|Enqueue|1.2|$dispatch",
+             r"audited native dependency mismatch: Events\.Execution\.Enqueue/commands"),
+            ("Buffers|Read|1.0|clEnqueueReadBuffer $range|-", "Buffers|Read|1.0|clEnqueueReadBuffer|-",
+             r"audited native dependency mismatch: Buffers\.Read/commands"),
+        ):
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, diagnostic):
+                validate(self.changed(self.managed, old, new), self.evidence)
+
+    def test_r1_alias_erasure(self):
+        with patch.dict(DEPENDENCIES, {"$range": DEPENDENCIES["$range"].replace(" CL_MEM_CONTEXT", "")}):
+            with self.assertRaisesRegex(ValueError, r"audited native dependency mismatch: Buffers\.Write/selectors"):
+                validate(self.managed, self.evidence)
+
+    def test_r1_observation_controls(self):
+        observed = OBSERVATIONS.read_text()
+        for old, new, diagnostic in (
+            ("|transfer-basic|PASS|transfer_live|", "|transfer-basic|PASS|event_live|",
+             "unrelated live observation: .*?/transfer-basic/event_live"),
+            ("hosted-sim-arm@156350738507|capabilities", "hosted-sim-arm@156350738564|capabilities",
+             "observation provenance mismatch: hosted-sim-arm@156350738564"),
+            ("|profiling|FAIL|event_live|", "|profiling|NOT_EXECUTED|event_live|",
+             "runtime evidence claim differs from audited observation: .*?/profiling"),
+        ):
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, diagnostic):
+                validate(self.managed, self.evidence, observed=self.changed(observed, old, new))
+
+    def test_r1_missing_operation_identity(self):
+        with self.assertRaisesRegex(ValueError, r"operation-specific evidence identity inventory differs: "
+                                                r"missing=\['Events\.Transfers\.Finalize'\]"):
+            validate(self.managed, self.evidence, witnesses=WITNESSES.read_text().replace(
+                next(row for row in WITNESSES.read_text().splitlines() if row.startswith("Events.Transfers|Finalize|")),
+                ""))
+
+    def test_r1_grouped_rows(self):
+        original = "Events|Wait#1 Wait#2 Wait#3|1.1|clWaitForEvents $dependencies|-|same-context-events dependency-list-budget|event"
+        split = "\n".join(original.replace("Wait#1 Wait#2 Wait#3", ops)
+                          for ops in ("Wait#3", "Wait#2 Wait#1"))
+        self.assertEqual(validate(self.changed(self.managed, original, split), self.evidence),
+                         validate(self.managed, self.evidence))
+
+    def test_r1_consistent_reviewed_update(self):
+        # Model a future reviewed validation change: the transfer copy now
+        # performs a buffer-size query. No production edit is made by this fixture.
+        prefix = "Events.Transfers|Copy_Result|"
+        row = prefix + "1.0|clGetMemObjectInfo|CL_MEM_SIZE|valid-buffer-range"
+        managed = self.changed(self.managed, prefix + "-|-|-|-|transfer", row + "|transfer")
+        contract = self.changed(NATIVE.read_text(),
+                                "Events.Transfers|Is_Open State Status Borrow Copy_Result|-|-|-|-",
+                                "Events.Transfers|Is_Open State Status Borrow|-|-|-|-\n" + row)
+        self.assertEqual(validate(managed, self.evidence, native=contract)["Events.Transfers.Copy_Result"]["selectors"],
+                         ["CL_MEM_SIZE"])
+
+
+if __name__ == "__main__":
+    unittest.main()

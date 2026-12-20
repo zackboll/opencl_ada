@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: Apache-2.0
+# Independently audited operation-to-witness scope. No wildcard operation or implicit PASS inheritance.
+# Package|Operation identities|Observation profile|Specific assertion or exercised path
+Discovery.Platforms|Enumerate|discovery|Platform count and order compared with Raw on the isolated ICD.
+Discovery.Platforms|Name Vendor Version Profile Extensions|discovery|Compare_Platform compares each of the five named text selectors with Raw.
+Discovery.Platforms|Runtime_Version Extension_Inventory|capabilities|Compare_Version and platform extension set compare core numeric or legacy contents with native selectors.
+Discovery.Devices|Enumerate|discovery|Compare_Filter checks matching identities for CPU, GPU, CPU or GPU, and Default; not Custom.
+Discovery.Devices|Name Vendor Driver_Version Version Profile Extensions|discovery|Compare_Device compares each of the six named text selectors with Raw.
+Discovery.Devices|Kind Vendor_ID Compute_Units Max_Work_Item_Dimensions Max_Work_Group_Size Max_Work_Item_Sizes Global_Memory_Size Available|discovery|Compare_Device compares each named scalar and each work-item size element with Raw.
+Discovery.Devices|Runtime_Version Extension_Inventory OpenCL_C_Version Compiler_Available|capabilities|Compare_Device checks runtime and language revisions, extension contents and compiler boolean against native queries.
+Discovery.Devices|OpenCL_C_Versions OpenCL_C_Features|modern-inventory|Native 3.0 arrays compared item for item on PoCL; legacy unavailable result checked without inventing values.
+Discovery.Devices|Local_Memory_Size|execution|ND_Ranges.Validate calls the public query; reduction checks Device_Capacity.Present and Within_Bound and verifies all group sums.
+Discovery.Devices|Address_Bits|execution|ND_Ranges.Validate calls the public query; completed dispatch requires the valid width check before accepting geometry. No 32-bit device claim.
+Discovery.Devices|Double_Precision|execution|Exercise checks query success and conditionally builds, assigns and validates a binary64 kernel; does not infer FP64 from revision.
+Discovery.Devices|Supports_Out_Of_Order|execution|Query success is checked; advertised devices run a second pass on a queue requested out of order.
+Discovery.Borrowing|Borrow#1|context|Both constructors use the platform bridge for the native property; Inspect compares the returned platform with the selected identity.
+Discovery.Borrowing|Borrow#2 View|context|Associated_Devices wraps raw device IDs via View; Inspect converts each back with Borrow and compares to independently queried native IDs in order.
+Discovery.Versions|Compare#1 Compare#2 Decode Meets_Minimum#1 Meets_Minimum#2 Image Find|host-version|Keep host-helper tests separate from independent runtime qualification.
+Results.Scalars|Failed|host|Generic host helper, not a separately qualified live operation.
+Results.Sequences|Failed|host|Generic host helper, not a separately qualified live operation.
+
+Contexts|Create#1 Create#2|context|Explicit-device and CPU filter each succeed and yield distinct native contexts; both reject invalid input.
+Contexts|Borrow Is_Open Close|context|Borrow supplies handles for independent queries; explicit close succeeds and Is_Open becomes false.
+Contexts|Finalize|context|Second and odd loop owners leave scope open; no live native leak or release-error assertion.
+Contexts|Reference_Count Number_Of_Devices Associated_Devices Platform_Property|context|Inspect checks live reference observations, independent counts and ordered IDs, and the requested platform property.
+Command_Queues|Create:Legacy|queue|Legacy queue created and inspected; simulator specifically tests a profiling-enabled legacy queue.
+Command_Queues|Create:With_Properties|modern-queue|PoCL requests core modern profiling and advertised out-of-order properties, read back natively; not requested in the simulator gate.
+Command_Queues|Close|queue|Legacy owner closes explicitly after parent scope exit; PoCL still inspects the second child.
+Command_Queues|Finalize|queue-scope|Replacement queue in the odd buffer cycles leaves scope open after verified transfers on both runtimes.
+Command_Queues|Is_Open|queue-open-unobserved|The unsupported-properties predicate assertion is not credited on devices advertising out-of-order execution.
+Command_Queues|Borrow#1 Borrow#2|queue|Inspect calls C with owner handle and compares converted borrowed context with its native handle.
+Command_Queues|Associated_Context Associated_Device Reference_Count Properties Flush Finish|queue|Inspect checks the four native selectors and both explicit synchronization results; no nonblocking clFlush guarantee.
+Buffers|Create Close Finalize|buffer|Eight cycles check creation and explicit close or scope exit. No leak accounting claim.
+Buffers|Is_Open|buffer-open-unobserved|No explicit live observation of the buffer predicate across ownership transitions.
+Buffers|Borrow Size Flags Object_Type Reference_Count Associated_Context|buffer|Native queries through the borrowed buffer check exact metadata and parent identity.
+Buffers|Write Read|buffer|Blocking transfers check boundary bytes and preserve data; foreign queue is rejected.
+
+Programs|Create_From_Source Close Finalize Is_Open|program|Successful and failed-source owners are exercised; failed-build owners also leave scope open on alternate cycles.
+Programs|Borrow Associated_Context Reference_Count Number_Of_Devices Associated_Devices|program|Inspect uses the borrowed handle for independent identity, count and device checks.
+Programs|Build Build_Status Build_Options Build_Log|program|Successful and intentionally invalid source builds check native status, options and logs, with exact budget boundaries. Attached-kernel rebuild is separate.
+Kernels|Create|kernel|Built named kernels and unknown-name error; unbuilt-program error adjudicated separately, not qualified by this PASS.
+Kernels|Is_Open Borrow|kernel|Unsuccessful creation and explicit close leave owner closed; borrowed handle used for metadata and independent retain.
+Kernels|Close Finalize|arguments|Explicit close and unwinding each reduce retained argument references measured by an independent observer.
+Kernels|Set_Argument#1 Set_Argument#2 Set_Argument#3 Set_Argument#4 Set_Argument#5 Set_Argument#6 Set_Argument#7 Set_Argument#8 Set_Argument#9|execution|Eight integer types and binary32 assignments are checked through completed scalar kernels and CPU results.
+Kernels|Set_Argument#10|execution|Advertised FP64 branch builds a matching executable and checks binary64 results.
+Kernels|Set_Argument#11 Arguments_Ready Number_Of_Assigned_Arguments Bound_Local_Memory_Bytes|arguments|Buffer rebinding and native retains, readiness/count transitions, and recorded replacement local sizes are asserted.
+Kernels|Set_Local_Argument|execution|Reduction exercises local sizes of four and eight items, including replacement and verified group sums.
+Kernels|Argument_State Has_Pending_Cleanup Retry_Cleanup|fault-only|Deterministic assertions for argument state and forced debt; ordinary successful dispatch is not a cleanup-debt witness.
+Kernels|Function_Name Number_Of_Arguments Reference_Count Associated_Context Associated_Program|kernel|Metadata queries agree with native values before and after parents go out of scope.
+Kernels|Attributes|kernel-attributes|PoCL compares attributed and empty strings with Raw; simulator final gate skips the attributed Ada case and reproduces malformed bytes in C.
+Kernels|Work_Group_Size Compile_Work_Group_Size Local_Memory_Size Preferred_Work_Group_Size_Multiple Private_Memory_Size|kernel|All five native values compared, including required work-group dimensions.
+Execution|Run|execution|Completed scalar, reduction, 2D and 3D launches with exact results and sentinels; native binary type required by preflight.
+
+Events|Is_Open|event-open-unobserved|No direct live predicate observation; acquisition/close are separate witnesses.
+Events|Borrow Associated_Context Associated_Queue Command_Type Execution_Status Reference_Count|event|Complete and Inspect check identity, queue/context, native status, command and positive reference count after producer and parent handling.
+Events|Close|event|In_Order checks explicit successful release of marker, barrier and profiling-negative event.
+Events|Finalize|event-scope|Managed events example leaves the completed consumer event open at scope exit; no live reference ledger claim.
+Events|Profiling|profiling|Four stages on an enabled queue compared with native C; disabled-queue error checked separately in In_Order, preserving simulator FAIL overall.
+Events|Wait#1 Wait#2 Wait#3|event|In_Order waits on a one-element dependency array and the identity; Complete waits through the owner overload.
+Events|Enqueue_Marker Enqueue_Barrier|event|In_Order validates native command type and cross-queue dependency of submitted commands.
+Events.Borrowing|Borrow|event-native-identity|Profile hands the exact borrowed handle to the native stage query.
+Events.Borrowing|View|event-bridge|Native user-event handle wrapped for a real prerequisite in transfer Basic (simulator) or event Gate (PoCL).
+Events.Execution|Enqueue|async|Ordinary verified 256-result example on simulator; full gated async including out-of-order on PoCL. Simulator stress is separate.
+Events.Transfers|Enqueue_Write Enqueue_Read|transfer-basic|Basic asserts accepted submission and type for both directions, user-event prerequisites and exact snapshot/read bytes.
+Events.Transfers|Is_Open State Status|transfer-basic|Accepted and recovery assertions check pending state and status, open retained-queue owner, and closure.
+Events.Transfers|Borrow|transfer-basic|Complete checks managed and native command type through the borrowed completion identity.
+Events.Transfers|Copy_Result|transfer|Example verifies 256 bytes after Wait on simulator; PoCL Basic also rejects premature/failed access before exact copy.
+Events.Transfers|Poll Wait|transfer-basic|Basic observes a pending read, then successful wait and separate failed dependency codes.
+Events.Transfers|Synchronize|transfer-basic|Independent retained queue survives original close; Finish and recovered bytes are asserted.
+Events.Transfers|Close|transfer-basic|Finish_Close asserts successful cleanup and empty owner; not a live fault-injection claim.
+Events.Transfers|Finalize|transfer-detail|No live assertion isolates scope cleanup of an armed transfer. Completed or failed example owners are explicitly closed.

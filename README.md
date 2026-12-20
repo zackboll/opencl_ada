@@ -9,14 +9,20 @@ and nonblocking host transfers, source programs with synchronous compilation and
 diagnostics, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
 explicit kernel, marker and barrier dependencies, per-command completion and
-profiling. The managed portable baseline uses core OpenCL 1.2 or earlier
-loader exports on qualified Linux targets. This is not a claim of complete
-OpenCL 1.2 API coverage. There are no managed user events or callbacks.
+profiling. For the initial release, target an **OpenCL 1.2 or newer device**
+with a compatible Linux ICD loader and an online compiler for source kernels.
+The legacy path does not require any OpenCL 2.x exports. The managed baseline
+has been exercised on Oclgrind 21.10 (an OpenCL 1.2 simulator) and PoCL 6.0
+(OpenCL 3.0 CPU); AMD OpenCL 2.x GPU evidence is narrower. Discovery can read
+older device information, but the library is not qualified for linking against
+a 1.0/1.1-only loader. See the [runtime qualification and limitations](docs/qualification/opencl-compat-003.md).
+This is not a claim of OpenCL conformance or complete API coverage. There are
+no managed user events or callbacks.
 
 ## Documentation
 
 The [documentation website](https://zackboll.github.io/opencl_ada/) brings
-together getting started, the GNATdoc API reference, twelve runnable examples,
+together getting started, the GNATdoc API reference, runnable examples,
 and the declaration inventory. See the [documentation build guide](docs/site/README.md)
 to build and qualify the site from a local revision.
 
