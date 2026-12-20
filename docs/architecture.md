@@ -110,6 +110,22 @@ buffer capacities and C pointer lifetimes. The binding validates the protocol
 and detectable incomplete writes, but cannot sandbox a driver or prove that
 each byte of a fixed-width scalar was written if the ICD falsely reports success.
 
+## Structured runtime and compiler capabilities
+
+`OpenCL.Discovery.Platforms` and `OpenCL.Discovery.Devices` report structured
+runtime versions and inventories using `OpenCL.Versions` (the short name for
+`OpenCL.Discovery.Versions`). On legacy implementations, only the runtime
+major/minor and extension names are necessarily available. A packed numeric
+reply carries its patch explicitly; the legacy text does not.
+
+Device runtime and backwards-compatible OpenCL C versions are independent.
+The compiler flag covers source or IL. Neither that flag nor a runtime version
+is evidence that a particular OpenCL C version, extension or optional feature
+is supported. Read the appropriate inventory and use `Versions.Find` for an
+exact, case-sensitive lookup. Only an available inventory can report a miss;
+unavailable and failed are separate lookup results. See the
+[qualification record](qualification/opencl-compat-002.md) for selector rules.
+
 ## Managed context ownership and queries
 
 `Create` requires an empty owner, an explicit borrowed platform and either a

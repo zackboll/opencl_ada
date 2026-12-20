@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with OpenCL.Capabilities;
 with OpenCL.Queries;
 with System;
 
@@ -45,4 +46,16 @@ package body OpenCL.Discovery.Platforms is
                      return Strings.Result is (Text (Item, CL.Platform_Profile, Budget));
    function Extensions (Item : Platform; Budget : Limits := Default_Limits)
                         return Strings.Result is (Text (Item, CL.Platform_Extensions, Budget));
+
+   package Structured is new Capabilities.Discovery_Info
+     (CL.Platform_ID, CL.Null_Platform, CL.Platform_Info, CL.Get_Platform_Info,
+      CL.Platform_Version, CL.Platform_Extensions, CL.Platform_Numeric_Version,
+      CL.Platform_Numeric_Version_KHR, CL.Platform_Extensions_With_Version,
+      CL.Platform_Extensions_With_Version_KHR);
+
+   function Runtime_Version (Item : Platform; Budget : Limits := Default_Limits)
+                             return Versions.Reports.Result is (Structured.Runtime (Item.ID, Budget));
+
+   function Extension_Inventory (Item : Platform; Budget : Limits := Default_Limits)
+                                 return Versions.Inventory is (Structured.Extension_Inventory (Item.ID, Budget));
 end OpenCL.Discovery.Platforms;

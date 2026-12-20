@@ -1,5 +1,7 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with OpenCL.Discovery.Versions;
+
 package OpenCL.Discovery.Platforms is
    --  Enumeration and typed information for borrowed platform identities.
 
@@ -48,4 +50,19 @@ package OpenCL.Discovery.Platforms is
    --  @param Item A borrowed platform identity.
    --  @param Budget Information byte bound and maximum fill attempts.
    --  @return The validated extension string or a failure.
+
+   function Runtime_Version (Item : Platform; Budget : Limits := Default_Limits)
+                             return Versions.Reports.Result;
+   --  Query the runtime version, checking numeric major/minor against the text.
+   --  @param Item A borrowed platform identity.
+   --  @param Budget Per-query byte and retry bounds.
+   --  @return The observed version and its provenance, or a failure.
+
+   function Extension_Inventory (Item : Platform; Budget : Limits := Default_Limits)
+                                 return Versions.Inventory;
+   --  Report exact platform extension names, with versions when available.
+   --  Versioned replies must agree with the legacy extension name set.
+   --  @param Item A borrowed platform identity.
+   --  @param Budget Per-query byte and retry bounds.
+   --  @return A validated inventory or a failure.
 end OpenCL.Discovery.Platforms;

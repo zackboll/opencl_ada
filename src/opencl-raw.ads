@@ -91,6 +91,20 @@ package OpenCL.Raw is
    --  Full-width unsigned command identifier.
    type Profiling_Info is new Interfaces.Unsigned_32;
    --  Selector for a device timestamp returned as cl_ulong.
+   type Version_Number is new Interfaces.Unsigned_32;
+   type Version_Number_KHR is new Interfaces.Unsigned_32;
+
+   type Name_Version is record
+      Version : Version_Number;
+      Name    : Interfaces.C.char_array (0 .. 63);
+   end record with Convention => C;
+   --  Native version and inline NUL-terminated C name buffer.
+
+   type Name_Version_KHR is record
+      Version : Version_Number_KHR;
+      Name    : Interfaces.C.char_array (0 .. 63);
+   end record with Convention => C;
+   --  Native version and inline NUL-terminated C name buffer.
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -259,6 +273,27 @@ package OpenCL.Raw is
    Profiling_Command_Submit : constant Profiling_Info := 16#1281#;
    Profiling_Command_Start : constant Profiling_Info := 16#1282#;
    Profiling_Command_End : constant Profiling_Info := 16#1283#;
+   Platform_Numeric_Version : constant Platform_Info := 16#906#;
+   Platform_Numeric_Version_KHR : constant Platform_Info := 16#906#;
+   Platform_Extensions_With_Version : constant Platform_Info := 16#907#;
+   Platform_Extensions_With_Version_KHR : constant Platform_Info := 16#907#;
+   Device_Numeric_Version : constant Device_Info := 16#105E#;
+   Device_Numeric_Version_KHR : constant Device_Info := 16#105E#;
+   Device_Extensions_With_Version : constant Device_Info := 16#1060#;
+   Device_Extensions_With_Version_KHR : constant Device_Info := 16#1060#;
+   Device_Compiler_Available : constant Device_Info := 16#1028#;
+   Device_OpenCL_C_Version : constant Device_Info := 16#103D#;
+   Device_OpenCL_C_Numeric_Version_KHR : constant Device_Info := 16#105F#;
+   Device_OpenCL_C_All_Versions : constant Device_Info := 16#1066#;
+   Device_OpenCL_C_Features : constant Device_Info := 16#106F#;
+   Name_Version_Max_Name_Size : constant UInt := 64;
+   Name_Version_Max_Name_Size_KHR : constant UInt := 64;
+   Version_Major_Bits : constant UInt := 10;
+   Version_Minor_Bits : constant UInt := 10;
+   Version_Patch_Bits : constant UInt := 12;
+   Version_Major_Bits_KHR : constant UInt := 10;
+   Version_Minor_Bits_KHR : constant UInt := 10;
+   Version_Patch_Bits_KHR : constant UInt := 12;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 

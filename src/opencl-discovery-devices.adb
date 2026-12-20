@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with OpenCL.Capabilities;
 with OpenCL.Queries;
 with System;
 
@@ -205,9 +206,9 @@ package body OpenCL.Discovery.Devices is
               Value => (CL.Command_Queue_Properties (Value.Value) and CL.Queue_Out_Of_Order_Exec_Mode_Enable) /= 0);
    end Supports_Out_Of_Order;
 
-   function Available (Item : Device; Budget : Limits := Default_Limits)
-                       return Availability.Result is
-      Value : constant Bool_Query.Output.Result := Get_Bool (Item, CL.Device_Available, Budget);
+   function Boolean_Info (Item : Device; Selector : CL.Device_Info; Budget : Limits)
+                          return Availability.Result is
+      Value : constant Bool_Query.Output.Result := Get_Bool (Item, Selector, Budget);
    begin
       if Value.Kind /= R.Success then
          return Availability.Failed (Value.Kind, Value.Status);
@@ -215,5 +216,143 @@ package body OpenCL.Discovery.Devices is
          return (Kind => R.Inconsistent_Response, Status => <>);
       end if;
       return (Kind => R.Success, Status => Value.Status, Value => Value.Value = CL.True_Value);
-   end Available;
+   end Boolean_Info;
+
+   function Available (Item : Device; Budget : Limits := Default_Limits)
+                        return Availability.Result is (Boolean_Info (Item, CL.Device_Available, Budget));
+
+   function Compiler_Available (Item : Device; Budget : Limits := Default_Limits)
+                                 return Availability.Result is (Boolean_Info (Item, CL.Device_Compiler_Available, Budget));
+
+   package V renames Versions;
+   package Cap renames Capabilities;
+   use type V.Version_Source;
+   use type CL.Version_Number;
+
+   package Structured is new Cap.Discovery_Info
+     (CL.Device_ID, CL.Null_Device, CL.Device_Info, CL.Get_Device_Info,
+      CL.Device_Version, CL.Device_Extensions, CL.Device_Numeric_Version,
+      CL.Device_Numeric_Version_KHR, CL.Device_Extensions_With_Version,
+      CL.Device_Extensions_With_Version_KHR);
+
+   function Runtime_Version (Item : Device; Budget : Limits := Default_Limits)
+                             return V.Reports.Result is (Structured.Runtime (Item.ID, Budget));
+
+   function Extension_Inventory (Item : Device; Budget : Limits := Default_Limits)
+                                 return V.Inventory is (Structured.Extension_Inventory (Item.ID, Budget));
+
+   No_Language : constant V.Reports.Result := (Kind => R.Success, Status => <>, Value => (Source => V.Unavailable));
+
+   function Language_Text (Item : Device; Budget : Limits) return V.Reports.Result is
+      Legacy : constant Strings.Result := Text (Item, CL.Device_OpenCL_C_Version, Budget);
+   begin
+      if Legacy.Kind /= R.Success then
+         return V.Reports.Failed (Legacy.Kind, Legacy.Status);
+      elsif Legacy.Length > 0 then
+         return Cap.Parse_Version (Legacy.Value, "OpenCL C ");
+      end if;
+      --  The compiler flag covers both source and IL. It cannot decide
+      --  whether an empty source-language version is contradictory.
+      return No_Language;
+   end Language_Text;
+
+   function Core_Language_List (Item : Device; Budget : Limits; Legacy : V.Report)
+                                return V.Inventory is
+      Reply : constant V.Inventory := Structured.Read_Inventory
+        (Item.ID, CL.Device_OpenCL_C_All_Versions, Budget, Cap.Language_Versions, V.Core_List);
+   begin
+      if Reply.Kind = R.Success and then
+        (if Legacy.Source = V.Unavailable then Reply.Length /= 0
+         else not (for some Entry_Item of Reply.Value =>
+                     Cap.Same_Revision (Legacy, Entry_Item.Version.Version)))
+      then
+         return Cap.Failed (R.Inconsistent_Response);
+      end if;
+      return Reply;
+   end Core_Language_List;
+
+   function OpenCL_C_Versions (Item : Device; Budget : Limits := Default_Limits)
+                               return V.Inventory is
+      Runtime_Text : constant V.Reports.Result := Structured.Version_Text_Report (Item.ID, Budget);
+   begin
+      if Runtime_Text.Kind /= R.Success then
+         return Cap.Failed (Runtime_Text.Kind, Runtime_Text.Status);
+      elsif not Cap.At_Least (Runtime_Text.Value, 3, 0) then
+         return Cap.Unavailable;
+      end if;
+      declare
+         Legacy : constant V.Reports.Result := Language_Text (Item, Budget);
+      begin
+         return (if Legacy.Kind = R.Success then Core_Language_List (Item, Budget, Legacy.Value)
+                 else Cap.Failed (Legacy.Kind, Legacy.Status));
+      end;
+   end OpenCL_C_Versions;
+
+   function OpenCL_C_Features (Item : Device; Budget : Limits := Default_Limits)
+                               return V.Inventory is
+      Runtime_Text : constant V.Reports.Result := Structured.Version_Text_Report (Item.ID, Budget);
+   begin
+      if Runtime_Text.Kind /= R.Success then
+         return Cap.Failed (Runtime_Text.Kind, Runtime_Text.Status);
+      elsif not Cap.At_Least (Runtime_Text.Value, 3, 0) then
+         return Cap.Unavailable;
+      end if;
+      return Structured.Read_Inventory
+        (Item.ID, CL.Device_OpenCL_C_Features, Budget, Cap.Features, V.Core_List);
+   end OpenCL_C_Features;
+
+   function OpenCL_C_Version (Item : Device; Budget : Limits := Default_Limits)
+                              return V.Reports.Result is
+      Runtime_Text : constant V.Reports.Result := Structured.Version_Text_Report (Item.ID, Budget);
+   begin
+      if Runtime_Text.Kind /= R.Success then
+         return Runtime_Text;
+      end if;
+      declare
+         Has_Text : constant Boolean := Cap.At_Least (Runtime_Text.Value, 1, 1);
+         Legacy : constant V.Reports.Result := (if Has_Text then Language_Text (Item, Budget) else No_Language);
+      begin
+         if Legacy.Kind /= R.Success then
+            return Legacy;
+         elsif Cap.At_Least (Runtime_Text.Value, 3, 0) then
+            declare
+               List : constant V.Inventory := Core_Language_List (Item, Budget, Legacy.Value);
+            begin
+               if List.Kind /= R.Success then
+                  return V.Reports.Failed (List.Kind, List.Status);
+               end if;
+               for Entry_Item of List.Value loop
+                  if Cap.Same_Revision (Legacy.Value, Entry_Item.Version.Version) then
+                     return (Kind => R.Success, Status => <>, Value => Entry_Item.Version);
+                  end if;
+               end loop;
+               return Legacy; --  An explicitly empty language list.
+            end;
+         end if;
+         declare
+            Advertised : constant Cap.Boolean_Result.Result :=
+              Structured.Advertises_Extended_Versioning (Item.ID, Budget);
+         begin
+            if Advertised.Kind /= R.Success then
+               return V.Reports.Failed (Advertised.Kind, Advertised.Status);
+            elsif not Advertised.Value then
+               return Legacy;
+            end if;
+            declare
+               Numeric : constant Cap.Packed.Output.Result :=
+                 Structured.Numeric (Item.ID, CL.Device_OpenCL_C_Numeric_Version_KHR, Budget);
+            begin
+               if Numeric.Kind /= R.Success then
+                  return V.Reports.Failed (Numeric.Kind, Numeric.Status);
+               elsif not Has_Text then
+                  --  KHR extended versioning specifies 1.0 when the old query does not exist.
+                  return Cap.Reconcile ((Source => V.Legacy_Text, Major => 1, Minor => 0), Numeric, V.KHR_Query);
+               elsif Legacy.Value.Source = V.Unavailable then
+                  return (if Numeric.Value = 0 then No_Language else V.Reports.Failed (R.Inconsistent_Response));
+               end if;
+               return Cap.Reconcile (Legacy.Value, Numeric, V.KHR_Query);
+            end;
+         end;
+      end;
+   end OpenCL_C_Version;
 end OpenCL.Discovery.Devices;

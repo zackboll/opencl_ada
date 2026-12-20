@@ -1,5 +1,7 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with OpenCL.Discovery.Versions;
+
 package OpenCL.Discovery.Devices is
    --  Enumeration and typed information for borrowed device identities.
 
@@ -157,4 +159,47 @@ package OpenCL.Discovery.Devices is
    --  @param Item A borrowed device identity.
    --  @param Budget Information byte bound; this scalar query does not retry.
    --  @return Ada Boolean availability or a failure.
+   function Runtime_Version (Item : Device; Budget : Limits := Default_Limits)
+                             return Versions.Reports.Result;
+   --  Query the runtime version, independently of the OpenCL C compiler.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Per-query byte and retry bounds.
+   --  @return The observed version and its provenance, or a failure.
+
+   function Extension_Inventory (Item : Device; Budget : Limits := Default_Limits)
+                                 return Versions.Inventory;
+   --  Report exact device extension names, with versions when available.
+   --  Versioned replies must agree with the legacy extension name set.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Per-query byte and retry bounds.
+   --  @return A validated inventory or a failure.
+
+   function Compiler_Available (Item : Device; Budget : Limits := Default_Limits)
+                                 return Availability.Result;
+   --  Query the device's native compiler-availability flag for source or IL.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The validated flag or a failure.
+
+   function OpenCL_C_Version (Item : Device; Budget : Limits := Default_Limits)
+                              return Versions.Reports.Result;
+   --  Report the backwards-compatible OpenCL C version, not the runtime version
+   --  or the greatest entry in the compiler's supported version list.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Per-query byte and retry bounds.
+   --  @return The observed version (possibly unavailable) or a failure.
+
+   function OpenCL_C_Versions (Item : Device; Budget : Limits := Default_Limits)
+                               return Versions.Inventory;
+   --  Query the OpenCL C version set, without synthesizing implied entries.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Per-query byte and retry bounds.
+   --  @return The validated inventory, an unavailable observation, or a failure.
+
+   function OpenCL_C_Features (Item : Device; Budget : Limits := Default_Limits)
+                               return Versions.Inventory;
+   --  Report the optional feature macros explicitly returned by the device.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Per-query byte and retry bounds.
+   --  @return The validated inventory, an unavailable observation, or a failure.
 end OpenCL.Discovery.Devices;

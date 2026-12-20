@@ -7,6 +7,15 @@ library project OpenCL_Ada is
    for Library_Name use "opencl_ada";
    for Library_Kind use "static";
 
+   type Reference_Mode is ("all", "canonical");
+   Reference : Reference_Mode := external ("OPENCL_API_REFERENCE", "all");
+   case Reference is
+      when "all" => null;
+      when "canonical" =>
+         --  Document the original declarations, not the empty rename page.
+         for Excluded_Source_Files use ("opencl-versions.ads");
+   end case;
+
    package Compiler is
       for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa");
    end Compiler;

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-#define CL_TARGET_OPENCL_VERSION 120
+#define CL_TARGET_OPENCL_VERSION 300
 #include <CL/cl.h>
 #include <CL/cl_ext.h>
 #include <limits.h>
@@ -50,8 +50,30 @@ static const struct {
     LAYOUT(cl_platform_info, 0, 0, UINT32_MAX),
     LAYOUT(cl_device_info, 0, 0, UINT32_MAX),
     LAYOUT(size_t, 0, 0, SIZE_MAX),
-    LAYOUT(void *, 0, 0, 0)
+    LAYOUT(void *, 0, 0, 0),
+    LAYOUT(cl_version, 0, 0, UINT32_MAX),
+    LAYOUT(cl_version_khr, 0, 0, UINT32_MAX)
 };
+
+_Static_assert(COMPATIBLE((cl_version)0, uint32_t), "cl_version storage");
+_Static_assert(COMPATIBLE((cl_version_khr)0, uint32_t), "cl_version_khr storage");
+
+#define RECORD_LAYOUT(T) \
+    (bytes == sizeof(T) && alignment == _Alignof(T) && ver == offsetof(T, version) \
+     && name == offsetof(T, name) && extent == sizeof(((T *)0)->name) && stride == sizeof(T))
+int opencl_version_record_layout(int khr, size_t bytes, size_t alignment,
+                                size_t ver, size_t name, size_t extent, size_t stride)
+{
+    return khr ? RECORD_LAYOUT(cl_name_version_khr) : RECORD_LAYOUT(cl_name_version);
+}
+
+int opencl_version_decode(cl_version packed, unsigned major, unsigned minor, unsigned patch)
+{
+    return major == CL_VERSION_MAJOR(packed) && minor == CL_VERSION_MINOR(packed)
+        && patch == CL_VERSION_PATCH(packed) && CL_MAKE_VERSION(major, minor, patch) == packed
+        && major == CL_VERSION_MAJOR_KHR(packed) && minor == CL_VERSION_MINOR_KHR(packed)
+        && patch == CL_VERSION_PATCH_KHR(packed) && CL_MAKE_VERSION_KHR(major, minor, patch) == packed;
+}
 
 int opencl_info_layout(unsigned index, size_t value_bits, size_t object_bits,
                        size_t align, int is_signed, uint64_t first, uint64_t last)
@@ -76,7 +98,16 @@ int opencl_info_constant(unsigned index, uint64_t value)
         CL_DEVICE_TYPE_ACCELERATOR, CL_DEVICE_TYPE_CUSTOM, CL_DEVICE_TYPE_ALL,
         CL_FALSE, CL_TRUE, CL_SUCCESS, (uint64_t)CL_DEVICE_NOT_FOUND,
         (uint64_t)CL_INVALID_VALUE, (uint64_t)CL_INVALID_PLATFORM,
-        (uint64_t)CL_INVALID_DEVICE, (uint64_t)CL_PLATFORM_NOT_FOUND_KHR
+        (uint64_t)CL_INVALID_DEVICE, (uint64_t)CL_PLATFORM_NOT_FOUND_KHR,
+        CL_PLATFORM_NUMERIC_VERSION, CL_PLATFORM_NUMERIC_VERSION_KHR,
+        CL_PLATFORM_EXTENSIONS_WITH_VERSION, CL_PLATFORM_EXTENSIONS_WITH_VERSION_KHR,
+        CL_DEVICE_NUMERIC_VERSION, CL_DEVICE_NUMERIC_VERSION_KHR,
+        CL_DEVICE_EXTENSIONS_WITH_VERSION, CL_DEVICE_EXTENSIONS_WITH_VERSION_KHR,
+        CL_DEVICE_COMPILER_AVAILABLE, CL_DEVICE_OPENCL_C_VERSION, CL_DEVICE_OPENCL_C_NUMERIC_VERSION_KHR,
+        CL_DEVICE_OPENCL_C_ALL_VERSIONS, CL_DEVICE_OPENCL_C_FEATURES,
+        CL_NAME_VERSION_MAX_NAME_SIZE, CL_NAME_VERSION_MAX_NAME_SIZE_KHR,
+        CL_VERSION_MAJOR_BITS, CL_VERSION_MINOR_BITS, CL_VERSION_PATCH_BITS,
+        CL_VERSION_MAJOR_BITS_KHR, CL_VERSION_MINOR_BITS_KHR, CL_VERSION_PATCH_BITS_KHR
     };
     return index < sizeof(expected) / sizeof(expected[0]) && expected[index] == value;
 }

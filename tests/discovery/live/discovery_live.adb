@@ -2,6 +2,7 @@
 
 with Ada.Command_Line;
 with Ada.Text_IO;
+with Discovery_Capability_Live;
 with Interfaces.C;
 with OpenCL.Discovery.Platforms;
 with OpenCL.Discovery.Devices;
@@ -93,6 +94,7 @@ procedure Discovery_Live is
       Bytes : aliased CL.Size_T := 0;
       Element_Bytes : constant CL.Size_T := CL.Size_T'Object_Size / System.Storage_Unit;
    begin
+      Discovery_Capability_Live.Compare (Typed, ID);
       Device_Text (ID, CL.Device_Name, D.Name (Typed), "device name");
       Device_Text (ID, CL.Device_Vendor, D.Vendor (Typed), "device vendor");
       Device_Text (ID, CL.Driver_Version, D.Driver_Version (Typed), "driver version");
@@ -183,6 +185,7 @@ procedure Discovery_Live is
          end if;
       end Compare_Filter;
    begin
+      Discovery_Capability_Live.Compare (Typed, ID);
       Platform_Text (ID, CL.Platform_Name, P.Name (Typed), "platform name");
       Platform_Text (ID, CL.Platform_Vendor, P.Vendor (Typed), "platform vendor");
       Platform_Text (ID, CL.Platform_Version, P.Version (Typed), "platform version");

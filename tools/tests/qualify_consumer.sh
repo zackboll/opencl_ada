@@ -16,6 +16,13 @@ qualify_example() (
                      'Max work-group size' 'Max work-item dimensions' 'Max work-item sizes'; do
             printf '%s\n' "$output" | grep -Fq "    $field:"
         done
+    elif [ "$2" = opencl_capabilities ]; then
+        for line in '  Runtime: ' '  Platform extensions:' '  Device: ' '    Compiler available: ' \
+                    '    Runtime: ' '    Runtime meets 1.2: ' '    Runtime meets 2.0.1: ' \
+                    '    OpenCL C version: ' '    OpenCL C versions:' \
+                    '    Device extensions:' '    OpenCL C features:' '    __opencl_c_fp64: '; do
+            printf '%s\n' "$output" | grep -Fq "$line"
+        done
     elif [ "$2" = opencl_managed_context ]; then
         printf '%s\n' "$output" | grep -Fq 'Context explicitly closed'
         printf '%s\n' "$output" | grep -Fq '  Device: '
@@ -78,6 +85,7 @@ qualify_example() (
 
 qualify_example "$root/examples/discovery" opencl_discovery
 qualify_example "$root/examples/typed_discovery" opencl_typed_discovery
+qualify_example "$root/examples/capabilities" opencl_capabilities
 qualify_example "$root/examples/contexts" opencl_managed_context
 qualify_example "$root/examples/queues" opencl_managed_queue
 qualify_example "$root/examples/buffers" opencl_managed_buffer
@@ -96,7 +104,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

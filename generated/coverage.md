@@ -8,20 +8,20 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 39 | 19 | 8 | 40/55 | 122/314 |
-| 1.1 | 8 | 0 | 8 | 0 | 0/1 | 5/32 |
+| 1.0 | 66 | 39 | 19 | 8 | 40/55 | 123/314 |
+| 1.1 | 8 | 0 | 8 | 0 | 0/1 | 6/32 |
 | 1.2 | 15 | 2 | 10 | 3 | 1/9 | 6/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
-| 3.0 | 3 | 0 | 2 | 1 | 0/13 | 0/35 |
+| 3.0 | 3 | 0 | 2 | 1 | 2/13 | 10/35 |
 | 3.1 | 1 | 0 | 1 | 0 | 0/2 | 0/16 |
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
 | Commands | 252 | 42 | 156 | 54 |
-| Types | 249 | 44 | 130 | 75 |
-| Constants | 1334 | 134 | 1131 | 69 |
+| Types | 249 | 48 | 128 | 73 |
+| Constants | 1334 | 155 | 1110 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.

@@ -8,8 +8,8 @@
         "unsupported": 8
       },
       "constants": {
-        "deferred": 147,
-        "generated": 122,
+        "deferred": 146,
+        "generated": 123,
         "registered": 314,
         "unsupported": 45
       },
@@ -30,8 +30,8 @@
         "unsupported": 0
       },
       "constants": {
-        "deferred": 22,
-        "generated": 5,
+        "deferred": 21,
+        "generated": 6,
         "registered": 32,
         "unsupported": 5
       },
@@ -140,17 +140,17 @@
         "unsupported": 1
       },
       "constants": {
-        "deferred": 35,
-        "generated": 0,
+        "deferred": 25,
+        "generated": 10,
         "registered": 35,
         "unsupported": 0
       },
       "feature": "CL_VERSION_3_0",
       "types": {
-        "deferred": 5,
-        "generated": 0,
+        "deferred": 4,
+        "generated": 2,
         "registered": 13,
-        "unsupported": 8
+        "unsupported": 7
       },
       "version": "3.0"
     },
@@ -12379,7 +12379,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_COMPILER_AVAILABLE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Compiler_Available",
         "expression": "0x1028",
         "form": "value",
         "group": "cl_device_info",
@@ -12391,8 +12391,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_COMPUTE_CAPABILITY_MAJOR_NV": {
         "ada": null,
@@ -12678,7 +12678,7 @@
         "status": "generated"
       },
       "CL_DEVICE_EXTENSIONS_WITH_VERSION": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Extensions_With_Version",
         "expression": "0x1060",
         "form": "value",
         "group": "cl_device_info",
@@ -12690,11 +12690,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_EXTENSIONS_WITH_VERSION_KHR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Extensions_With_Version_KHR",
         "expression": "0x1060",
         "form": "value",
         "group": "cl_device_info",
@@ -12706,8 +12706,8 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_EXTERNAL_MEMORY_IMPORT_ASSUME_LINEAR_IMAGES_HANDLE_TYPES_KHR": {
         "ada": null,
@@ -14552,7 +14552,7 @@
         "status": "generated"
       },
       "CL_DEVICE_NUMERIC_VERSION": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Numeric_Version",
         "expression": "0x105E",
         "form": "value",
         "group": "cl_device_info",
@@ -14564,11 +14564,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_NUMERIC_VERSION_KHR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Numeric_Version_KHR",
         "expression": "0x105E",
         "form": "value",
         "group": "cl_device_info",
@@ -14580,8 +14580,8 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_NUM_EUS_PER_SUB_SLICE_INTEL": {
         "ada": null,
@@ -14664,7 +14664,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_OPENCL_C_ALL_VERSIONS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_OpenCL_C_All_Versions",
         "expression": "0x1066",
         "form": "value",
         "group": "cl_device_info",
@@ -14676,11 +14676,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_OPENCL_C_FEATURES": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_OpenCL_C_Features",
         "expression": "0x106F",
         "form": "value",
         "group": "cl_device_info",
@@ -14692,11 +14692,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_OPENCL_C_NUMERIC_VERSION_KHR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_OpenCL_C_Numeric_Version_KHR",
         "expression": "0x105F",
         "form": "value",
         "group": "cl_device_info",
@@ -14708,11 +14708,11 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_OPENCL_C_VERSION": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_OpenCL_C_Version",
         "expression": "0x103D",
         "form": "value",
         "group": "cl_device_info",
@@ -14724,8 +14724,8 @@
             "owner": "CL_VERSION_1_1"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PAGE_SIZE_QCOM": {
         "ada": null,
@@ -24062,7 +24062,7 @@
         "status": "unsupported"
       },
       "CL_NAME_VERSION_MAX_NAME_SIZE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Name_Version_Max_Name_Size",
         "expression": "64",
         "form": "value",
         "group": "Constants.Versioning",
@@ -24074,11 +24074,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_NAME_VERSION_MAX_NAME_SIZE_KHR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Name_Version_Max_Name_Size_KHR",
         "expression": "64",
         "form": "value",
         "group": "Constants.cl_khr_extended_versioning",
@@ -24090,8 +24090,8 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_NAN": {
         "ada": null,
@@ -24431,7 +24431,7 @@
         "status": "generated"
       },
       "CL_PLATFORM_EXTENSIONS_WITH_VERSION": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Platform_Extensions_With_Version",
         "expression": "0x0907",
         "form": "value",
         "group": "cl_platform_info",
@@ -24443,11 +24443,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PLATFORM_EXTENSIONS_WITH_VERSION_KHR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Platform_Extensions_With_Version_KHR",
         "expression": "0x0907",
         "form": "value",
         "group": "cl_platform_info",
@@ -24459,8 +24459,8 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PLATFORM_EXTERNAL_MEMORY_IMPORT_HANDLE_TYPES_KHR": {
         "ada": null,
@@ -24543,7 +24543,7 @@
         "status": "generated"
       },
       "CL_PLATFORM_NUMERIC_VERSION": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Platform_Numeric_Version",
         "expression": "0x0906",
         "form": "value",
         "group": "cl_platform_info",
@@ -24555,11 +24555,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PLATFORM_NUMERIC_VERSION_KHR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Platform_Numeric_Version_KHR",
         "expression": "0x0906",
         "form": "value",
         "group": "cl_platform_info",
@@ -24571,8 +24571,8 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PLATFORM_PROFILE": {
         "ada": "OpenCL.Raw.Platform_Profile",
@@ -27976,7 +27976,7 @@
         "status": "deferred"
       },
       "CL_VERSION_MAJOR_BITS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Version_Major_Bits",
         "expression": "10",
         "form": "value",
         "group": "Constants.Versioning",
@@ -27988,11 +27988,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_VERSION_MAJOR_BITS_KHR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Version_Major_Bits_KHR",
         "expression": "10",
         "form": "value",
         "group": "Constants.cl_khr_extended_versioning",
@@ -28004,11 +28004,11 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_VERSION_MINOR_BITS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Version_Minor_Bits",
         "expression": "10",
         "form": "value",
         "group": "Constants.Versioning",
@@ -28020,11 +28020,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_VERSION_MINOR_BITS_KHR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Version_Minor_Bits_KHR",
         "expression": "10",
         "form": "value",
         "group": "Constants.cl_khr_extended_versioning",
@@ -28036,11 +28036,11 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_VERSION_PATCH_BITS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Version_Patch_Bits",
         "expression": "12",
         "form": "value",
         "group": "Constants.Versioning",
@@ -28052,11 +28052,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_VERSION_PATCH_BITS_KHR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Version_Patch_Bits_KHR",
         "expression": "12",
         "form": "value",
         "group": "Constants.cl_khr_extended_versioning",
@@ -28068,8 +28068,8 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_VYUY_INTEL": {
         "ada": null,
@@ -31742,7 +31742,7 @@
         "status": "deferred"
       },
       "cl_name_version": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Name_Version",
         "constant_dependencies": [
           "CL_NAME_VERSION_MAX_NAME_SIZE"
         ],
@@ -31759,11 +31759,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "cl_name_version: no ABI mapping for struct cl_name_version",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "cl_name_version_khr": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Name_Version_KHR",
         "constant_dependencies": [
           "CL_NAME_VERSION_MAX_NAME_SIZE_KHR"
         ],
@@ -31780,8 +31780,8 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "cl_name_version_khr: no ABI mapping for struct cl_name_version_khr",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "cl_perf_hint_qcom": {
         "ada": null,
@@ -32572,7 +32572,7 @@
         "status": "deferred"
       },
       "cl_version": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Version_Number",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -32586,11 +32586,11 @@
             "owner": "CL_VERSION_3_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_version_khr": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Version_Number_KHR",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -32604,8 +32604,8 @@
             "owner": "cl_khr_extended_versioning"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "d3d10.h": {
         "ada": null,
@@ -32956,16 +32956,16 @@
       "unsupported": 54
     },
     "constants": {
-      "deferred": 1131,
-      "generated": 134,
+      "deferred": 1110,
+      "generated": 155,
       "registered": 1334,
       "unsupported": 69
     },
     "types": {
-      "deferred": 130,
-      "generated": 44,
+      "deferred": 128,
+      "generated": 48,
       "registered": 249,
-      "unsupported": 75
+      "unsupported": 73
     }
   }
 }

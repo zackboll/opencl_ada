@@ -51,6 +51,19 @@ OCL_ICD_VENDORS="$empty" ./tests/bin/opencl_smoke --expect-no-platform
 rmdir "$empty"
 ```
 
+## Inspect runtime and compiler capabilities
+
+The [capabilities example](examples/capabilities/src/opencl_capabilities.adb) reports
+platform/device runtime versions separately from OpenCL C, along with extension
+names, supported language revisions, and optional feature macros. Legacy version
+text does not supply a patch. Use `OpenCL.Versions.Find` to distinguish an exact
+name match or miss from an unavailable or failed inventory; a runtime version
+alone does not establish feature support.
+
+```sh
+(cd examples/capabilities && alr run)
+```
+
 ## Use from another Alire project
 
 The crate is in development. From a consumer project, pin a local checkout.
@@ -304,7 +317,8 @@ not a claim of complete support for any OpenCL version. See the
 [event qualification record](docs/qualification/opencl-012.md),
 [asynchronous execution qualification record](docs/qualification/opencl-013.md),
 [nonblocking transfer qualification record](docs/qualification/opencl-014.md),
-[OpenCL 1.2 baseline qualification](docs/qualification/opencl-compat-001.md) and
+[OpenCL 1.2 baseline qualification](docs/qualification/opencl-compat-001.md),
+[structured capabilities qualification](docs/qualification/opencl-compat-002.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

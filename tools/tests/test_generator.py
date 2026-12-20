@@ -317,6 +317,31 @@ class PinnedRegistryTests(unittest.TestCase):
         membership, = self.api.memberships["enum", "CL_PLATFORM_NOT_FOUND_KHR"]
         self.assertEqual(membership.owner, "cl_khr_icd")
 
+    def test_versioning_record_lowering(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        for suffix in ("", "_KHR"):
+            with self.subTest(suffix=suffix):
+                c_name = "cl_name_version" + suffix.lower()
+                self.assertEqual(emitted["type"][c_name], "Name_Version" + suffix)
+                self.assertIn(f"type Name_Version{suffix} is record\n"
+                              f"      Version : Version_Number{suffix};\n"
+                              "      Name    : Interfaces.C.char_array (0 .. 63);\n"
+                              "   end record with Convention => C;", ada)
+
+    def test_versioning_record_rejects_reordered_members(self):
+        types = dict(self.api.types)
+        name = "cl_name_version"
+        types[name] = replace(types[name], fields=types[name].fields[::-1])
+        with self.assertRaisesRegex(Unsupported, "unexpected version record members"):
+            emit.raw(replace(self.api, types=types), self.pins)
+
+    def test_versioning_record_rejects_unqualified_extent(self):
+        constants = dict(self.api.constants)
+        name = "CL_NAME_VERSION_MAX_NAME_SIZE_KHR"
+        constants[name] = replace(constants[name], expression="65")
+        with self.assertRaisesRegex(Unsupported, "name member extent"):
+            emit.raw(replace(self.api, constants=constants), self.pins)
+
     def test_deterministic_emission(self):
         self.assertEqual(artifacts(self.pins, self.data), artifacts(self.pins, self.data))
 

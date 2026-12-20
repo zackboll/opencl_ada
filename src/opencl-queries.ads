@@ -64,8 +64,10 @@ private package OpenCL.Queries is
          return CL.Int;
       Maximum : Interfaces.C.size_t; Attempts : Positive;
        Shape : access function return Dimensions.Result := null;
-       Max_Elements : Natural := Natural'Last) return Output.Result;
+       Max_Elements : Natural := Natural'Last;
+       Exact_Bytes : Boolean := False) return Output.Result;
    --  Shape, when supplied, gives a second source for the element count.
+   --  Exact_Bytes requires an explicit size and retries a successful short fill.
 
    generic
       type Handle is private;

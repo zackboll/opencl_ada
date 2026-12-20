@@ -2,7 +2,7 @@
 """Assemble the selected binding and return the identities actually emitted."""
 
 from . import commands, policy, target
-from .ada_types import NativeFloat, NativeInteger, Scalar, resolve
+from .ada_types import NativeFloat, NativeInteger, Scalar, VersionRecord, resolve
 from .constants import literal
 from .dependencies import order
 from .model import RegistryError
@@ -242,7 +242,12 @@ def raw(registry, pins):
               f'   pragma Linker_Options ("{target.LOADER}");', ""]
 
     def selected_parents(name):
-        return tuple(dep for dep in representations[name][1][:-1] if dep in names)
+        representation, chain = representations[name]
+        if isinstance(representation, VersionRecord):
+            if representation.scalar not in names:
+                raise RegistryError(f"{name}: select Ada mapping for {representation.scalar}")
+            return (representation.scalar,)
+        return tuple(dep for dep in chain[:-1] if dep in names)
 
     private = []
     seen_tags = set()
@@ -267,6 +272,15 @@ def raw(registry, pins):
                     parent = names.get("intptr_t", parent)
                 declaration = f"type {ada} is new {parent};"
             lines.append(f"   {declaration}")
+        elif isinstance(representation, VersionRecord):
+            if name in nulls:
+                raise RegistryError(f"{name}: null handle selected for a record type")
+            handles = False
+            lines += ["", f"   type {ada} is record",
+                      f"      Version : {names[representation.scalar]};",
+                      f"      Name    : Interfaces.C.char_array (0 .. {representation.name_size - 1});",
+                      "   end record with Convention => C;",
+                      "   --  Native version and inline NUL-terminated C name buffer."]
         else:
             if representation.target in seen_tags:
                 raise RegistryError(f"{name}: selected handles must have distinct C struct tags")
