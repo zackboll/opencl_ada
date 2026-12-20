@@ -1,0 +1,11 @@
+name = "opencl_capabilities"
+description = "Standalone example of structured OpenCL runtime and compiler discovery"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_capabilities"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

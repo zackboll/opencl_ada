@@ -24,6 +24,7 @@ printf '%s\n' "$version" | grep -Exq 'GNATdoc 26\.0\.0( \([0-9]{8}\))?' || {
     exit 1
 }
 alr -n exec -- "${GNATDOC:-gnatdoc}" -P "$root/opencl_ada.gpr" \
+    -XOPENCL_API_REFERENCE=canonical \
     --style=trailing --generate=public --backend=html --warnings --output-dir "$out"
 test -s "$out/index.html"
 page=$(grep -ilF '<h1>OpenCL.Buffers</h1>' "$out"/*.html)
@@ -32,6 +33,18 @@ for entity in Default_Max_Transfer_Bytes Byte_Array Associated_Context Reference
     grep -Fqi "$entity" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes the managed buffer API'
+for package in OpenCL.Discovery.Versions OpenCL.Discovery.Platforms OpenCL.Discovery.Devices; do
+    page=$(grep -ilF "<h1>$package</h1>" "$out"/*.html)
+    case "$package" in
+        OpenCL.Discovery.Versions) entities='Decode Report Inventory Find Image' ;;
+        OpenCL.Discovery.Platforms) entities='Runtime_Version Extension_Inventory' ;;
+        OpenCL.Discovery.Devices) entities='Runtime_Version Extension_Inventory Compiler_Available OpenCL_C_Version OpenCL_C_Versions OpenCL_C_Features' ;;
+    esac
+    for entity in $entities; do
+        grep -Eiq ">$entity<" "$page"
+    done
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes structured versions and capability inventories'
 page=$(grep -ilF '<h1>OpenCL.Programs</h1>' "$out"/*.html)
 test -n "$page"
 for entity in Create_From_Source Close Is_Open Borrow Associated_Context Reference_Count Number_Of_Devices \

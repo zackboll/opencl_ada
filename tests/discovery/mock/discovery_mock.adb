@@ -6,6 +6,7 @@ with OpenCL.Discovery.Platforms;
 with OpenCL.Discovery.Devices;
 with OpenCL.Raw;
 with OpenCL.Results;
+with Discovery_Capability_Cases;
 with System;
 
 procedure Discovery_Mock is
@@ -699,8 +700,9 @@ begin
       String_Cases (Platform.Value (1), Device.Value (1));
       Scalar_Cases (Device.Value (1));
       Array_Cases (Device.Value (1));
+      Multi_Identity_Cases;
+      Concurrent_Cases;
+      Discovery_Capability_Cases (Platform.Value (1), Device.Value (1));
    end;
-   Multi_Identity_Cases;
-   Concurrent_Cases;
    Ada.Text_IO.Put_Line ("PASS:" & Passed'Image & " deterministic typed discovery scenarios");
 end Discovery_Mock;

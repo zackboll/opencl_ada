@@ -12,10 +12,55 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = "tests/discovery/mock/discovery_fixture.c"
 DEVICES = "src/opencl-discovery-devices.adb"
 QUERIES = "src/opencl-queries.adb"
+CAP = "src/opencl-capabilities.adb"
+VERSIONS = "src/opencl-discovery-versions.adb"
 WRAP = "Wrap (Buffer.Data (Index))"
 FORWARD = "CL.Get_Device_Info (Item.ID, Selector, Capacity, Data, Written)"
 
 MUTATIONS = (
+    ("force core selector on legacy runtime", (
+        (CAP, "if At_Least (Legacy.Value, 3, 0) then", "if At_Least (Legacy.Value, 1, 0) then"),
+    ), "wrong operation, selector or filter"),
+    ("misclassify advertised invalid-value as legacy", (
+        (CAP, "return V.Reports.Failed (Numeric.Kind, Numeric.Status);",
+         "if Numeric.Status.Present and then CL.\"=\" (Numeric.Status.Code, CL.Invalid_Value) then\n"
+         "            return (Kind => R.Success, Status => <>, Value => Text);\n"
+         "         end if;\n         return V.Reports.Failed (Numeric.Kind, Numeric.Status);"),
+    ), "advertised runtime selector error is not a fallback"),
+    ("ignore runtime version contradiction", (
+        (CAP, "(Text.Source = V.Legacy_Text and then not Same_Revision (Text, Value))",
+         "(Text.Source = V.Legacy_Text and then Value.Minor > V.Minor_Number'Last)"),
+    ), "numeric/text runtime contradiction"),
+    ("accept inconsistent extension sets", (
+        (CAP, "not Names_Match (Legacy.Value, Modern.Value)", "Modern.Length > Budget.Max_Platforms"),
+    ), "extension inventory set contradiction"),
+    ("choose highest language revision", (
+        (DEVICES, "if Cap.Same_Revision (Legacy.Value, Entry_Item.Version.Version) then",
+         "if Entry_Item.Version.Version.Major > Legacy.Value.Major then"),
+    ), "OpenCL C selects text revision, not the maximum"),
+    ("conflate empty and unavailable inventories", (
+        (VERSIONS, "return Inventory_Unavailable;", "return Not_Found;"),
+    ), "legacy feature list is unavailable"),
+    ("skip duplicate feature detection", (
+        (CAP, "if not Inserted then\n                  raise Bad_Entry",
+         "if not Inserted and then Kind /= Features then\n                  raise Bad_Entry"),
+    ), "duplicate feature name"),
+    ("accept unwritten versioned size probe", (
+        (QUERIES, "elsif Require_Count and then Written = CL.Size_T'Last then",
+         "elsif Require_Count and then Written = CL.Size_T'Last then\n         Bytes := 0;\n         return (Kind => R.Success, Status => No_Status);\n      elsif False then"),
+    ), "missing size probe output is not an empty inventory"),
+    ("publish successful short versioned fill", (
+        (QUERIES, "elsif Exact_Bytes and then Written < Bytes then", "elsif Exact_Bytes and then Written > Bytes then"),
+    ), "short versioned fill requires a fresh probe"),
+    ("shared versioned fill count", (
+        (FIXTURE, "    begin_fill(step, out, written);\n    if (step.status == CL_SUCCESS) {\n"
+                  "        if (step.flag != OMIT_COUNT)\n            *written = (size_t)step.reported;\n"
+                  "        if (out)\n            write_device_value",
+         "    static size_t shared;\n    if (step.round == 8)\n        written = &shared;\n"
+         "    begin_fill(step, out, written);\n    if (step.status == CL_SUCCESS) {\n"
+         "        if (step.flag != OMIT_COUNT)\n            *written = (size_t)step.reported;\n"
+         "        if (out)\n            write_device_value"),
+    ), "overlapping information output buffers"),
     ("substituted device identity", (
         (DEVICES, "   function Wrap (Value : CL.Device_ID) return Device is ((ID => Value));",
          "   function Substitute (Value : CL.Device_ID) return CL.Device_ID\n"
@@ -50,10 +95,12 @@ MUTATIONS = (
         # Model aliasing at the fixture boundary, only for the successful
         # scalar round. The fixture must reject before any concurrent write.
         (FIXTURE, "    begin_fill(step, out, written);\n    if (step.status == CL_SUCCESS) {\n"
-                  "        *written = (size_t)step.reported;\n        if (out)\n            write_device_value",
+                  "        if (step.flag != OMIT_COUNT)\n            *written = (size_t)step.reported;\n"
+                  "        if (out)\n            write_device_value",
          "    static cl_uint shared;\n    if (step.round == 3)\n        out = &shared;\n"
          "    begin_fill(step, out, written);\n    if (step.status == CL_SUCCESS) {\n"
-         "        *written = (size_t)step.reported;\n        if (out)\n            write_device_value"),
+         "        if (step.flag != OMIT_COUNT)\n            *written = (size_t)step.reported;\n"
+         "        if (out)\n            write_device_value"),
     ), "overlapping information output buffers"),
 )
 

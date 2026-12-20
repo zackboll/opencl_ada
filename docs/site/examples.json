@@ -7,6 +7,12 @@
     "excerpt": ["   Platforms : constant P.Lists.Result := P.Enumerate;", "end OpenCL_Typed_Discovery;"]
   },
   {
+    "id": "capabilities", "title": "Inspect runtime and OpenCL C capabilities", "milestone": 15,
+    "contract": "structured-runtime-and-compiler-capabilities",
+    "description": "Inspect platform and device runtime versions, OpenCL C compiler versions, extensions, and optional feature macros without inferring support from the runtime version.",
+    "note": "Legacy text has no patch. An unavailable inventory is not an available list without a match."
+  },
+  {
     "id": "discovery", "title": "Discover devices through Raw", "milestone": 3,
     "contract": null,
     "description": "Compare the Raw two-call count-and-fill protocol with typed discovery. The caller provides native storage and checks status codes, including the no-platform condition.",

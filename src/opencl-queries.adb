@@ -77,14 +77,16 @@ package body OpenCL.Queries is
      (Call : not null access function
         (Capacity : CL.Size_T; Data : System.Address; Written : access CL.Size_T)
          return CL.Int;
-      Bytes : out CL.Size_T) return R.Outcome
+      Bytes : out CL.Size_T; Require_Count : Boolean := False) return R.Outcome
    is
-      Written : aliased CL.Size_T := 0;
+      Written : aliased CL.Size_T := (if Require_Count then CL.Size_T'Last else 0);
       Status : constant CL.Int := Call (0, System.Null_Address, Written'Access);
    begin
       Bytes := Written;
       if Status /= CL.Success then
          return Failure (Status);
+      elsif Require_Count and then Written = CL.Size_T'Last then
+         return (Kind => R.Inconsistent_Response, Status => No_Status);
       end if;
       return (Kind => R.Success, Status => No_Status);
    end Probe;
@@ -96,7 +98,7 @@ package body OpenCL.Queries is
       Capacity : CL.Size_T; Data : System.Address; Written : out CL.Size_T;
       Grow : out Boolean) return R.Outcome
    is
-      Actual : aliased CL.Size_T := 0;
+      Actual : aliased CL.Size_T := CL.Size_T'Last;
       Status : constant CL.Int := Call (Capacity, Data, Actual'Access);
       New_Size : CL.Size_T;
    begin
@@ -194,7 +196,8 @@ package body OpenCL.Queries is
          return CL.Int;
       Maximum : Interfaces.C.size_t; Attempts : Positive;
       Shape : access function return Dimensions.Result := null;
-      Max_Elements : Natural := Natural'Last) return Output.Result
+      Max_Elements : Natural := Natural'Last;
+      Exact_Bytes : Boolean := False) return Output.Result
    is
       type C_Array is array (Positive range <>) of aliased Element with Convention => C;
       package Heap is new Scratch (C_Array);
@@ -241,7 +244,7 @@ package body OpenCL.Queries is
                return (Kind => R.Resource_Limit, Length => 0, Status => No_Status);
             end if;
          end if;
-         State := Probe (Call, Bytes);
+         State := Probe (Call, Bytes, Require_Count => Exact_Bytes);
          if State.Kind /= R.Success then
             return Output.Failed (State.Kind, State.Status);
          elsif Bytes mod CL.Size_T (Width) /= 0 then
@@ -274,6 +277,8 @@ package body OpenCL.Queries is
                   return (Kind => R.Inconsistent_Response, Length => 0, Status => No_Status);
                elsif Shape /= null and then not Matches (Written, Count.Value) then
                   State := Check_Shape_Change;
+               elsif Exact_Bytes and then Written < Bytes then
+                  null;  --  Re-probe; only a complete fill or empty probe can succeed.
                else
                   declare
                      Length : constant Natural := Natural (Written / CL.Size_T (Width));

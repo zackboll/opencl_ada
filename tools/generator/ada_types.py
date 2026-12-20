@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from . import policy, target
 from .c_types import validate_basetype, validate_header_reference
+from .constants import evaluate
 from .dependencies import order
 from .model import RegistryError, Unsupported
 
@@ -29,6 +30,32 @@ class NativeInteger:
 @dataclass(frozen=True)
 class NativeFloat:
     ada_parent: str
+
+
+@dataclass(frozen=True)
+class VersionRecord:
+    scalar: str
+    name_size: int
+
+
+def lower_version_record(registry, definition):
+    name = definition.name
+    scalar, bound = policy.VERSION_RECORDS[name]
+    actual = tuple((f.name, f.type.base, f.type.array, f.type.pointers, f.type.const, f.type.kind)
+                   for f in definition.fields)
+    if actual != (("version", scalar, None, 0, False, "object"),
+                  ("name", "char", bound, 0, False, "object")):
+        raise Unsupported(f"{name}: unexpected version record members")
+    character = registry.types["char"]
+    validate_basetype(character)
+    validate_header_reference(character, registry.types)
+    representation, _ = resolve(registry, scalar)
+    if representation not in (Scalar(32, False), Scalar(32, False, 4)):
+        raise Unsupported(f"{name}: version member is not an unsigned 32-bit scalar")
+    size, _, _ = evaluate(registry.constants[bound], registry.constants)
+    if size != 64:
+        raise Unsupported(f"{name}: name member extent is not the qualified 64 bytes")
+    return VersionRecord(scalar, size)
 
 
 @dataclass(frozen=True)
@@ -75,6 +102,10 @@ def resolve(registry, name):
         return NativeFloat(ada), chain
     if root.kind == "handle" and len(chain) == 1:
         return root, chain
+    if name in policy.VERSION_RECORDS:
+        if root.kind != "struct" or len(chain) != 1:
+            raise Unsupported(f"{name}: expected a C struct definition")
+        return lower_version_record(registry, root), chain
     if root.kind != "basetype" or root.name not in INTEGERS.keys() | target.NATIVE_INTEGERS.keys() | {"intptr_t"}:
         raise Unsupported(f"{name}: no ABI mapping for {root.kind} {root.name}")
     # Keep the lowering precondition explicit for callers supplying an IR
@@ -131,4 +162,6 @@ def lower_declarator(registry, decl, *, result=False, source_pointer=None):
     representation, _ = resolve(registry, decl.base)
     if isinstance(representation, NativeFloat):
         raise Unsupported("floating-point command declarator")
+    if isinstance(representation, VersionRecord):
+        raise Unsupported("record command declarator")
     return LoweredDeclarator(decl.base, access=decl.pointers == 1, const=decl.const)

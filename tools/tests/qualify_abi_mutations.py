@@ -65,6 +65,15 @@ def main():
                                            "Param_Value_Size     : Size_T;\n"
                                            "      Param_Name           : Device_Info;")],
          None, r"clGetDeviceInfo import disagrees with the C signature"),
+        ("core version record member offset",
+         [("   type Name_Version is record\n      Version : Version_Number;\n"
+           "      Name    : Interfaces.C.char_array (0 .. 63);",
+           "   type Name_Version is record\n      Name    : Interfaces.C.char_array (0 .. 63);\n"
+           "      Version : Version_Number;")], None, r"cl_name_version record layout/stride"),
+        ("KHR version record extent and stride",
+         [("      Version : Version_Number_KHR;\n      Name    : Interfaces.C.char_array (0 .. 63);",
+           "      Version : Version_Number_KHR;\n      Name    : Interfaces.C.char_array (0 .. 64);")],
+         None, r"cl_name_version_khr record layout/stride"),
         ("platform info symbol", [('"clGetPlatformInfo"', '"clGetRenamedPlatformInfo"')],
          r"undefined reference.*clGetRenamedPlatformInfo", None),
         ("device info symbol", [('"clGetDeviceInfo"', '"clGetRenamedDeviceInfo"')],
@@ -77,10 +86,12 @@ def main():
         template.mkdir()
         for filename in ("alire.toml", "opencl_ada.gpr"):
             shutil.copy2(ROOT / filename, template)
-        # Build the Raw-only consumer in isolation so unrelated handwritten
-        # units cannot reject an edit before the intended ABI oracle runs.
+        # Build the Raw consumer and pure version decoder in isolation so
+        # unrelated discovery units cannot reject an edit before the oracle.
         (template / "src").mkdir()
-        for filename in ("opencl.ads", "opencl-raw.ads"):
+        for filename in ("opencl.ads", "opencl-raw.ads", "opencl-results.ads",
+                         "opencl-discovery.ads", "opencl-discovery-versions.ads",
+                         "opencl-discovery-versions.adb", "opencl-versions.ads"):
             shutil.copy2(ROOT / "src" / filename, template / "src")
         shutil.copytree(ROOT / "upstream/khronos/headers", template / "upstream/khronos/headers")
         shutil.copytree(ROOT / "tests/src", template / "tests/src")

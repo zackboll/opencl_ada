@@ -3,7 +3,9 @@
 with Interfaces;
 with Interfaces.C;
 with OpenCL.Raw;
+with OpenCL.Versions;
 with System;
+with System.Storage_Elements;
 
 procedure Info_ABI is
    package CL renames OpenCL.Raw;
@@ -76,7 +78,17 @@ procedure Info_ABI is
       Word (CL.Device_Type_All), Word (CL.False_Value), Word (CL.True_Value),
       Word'Mod (CL.Success), Word'Mod (CL.Device_Not_Found), Word'Mod (CL.Invalid_Value),
       Word'Mod (CL.Invalid_Platform), Word'Mod (CL.Invalid_Device),
-      Word'Mod (CL.Platform_Not_Found_KHR)];
+      Word'Mod (CL.Platform_Not_Found_KHR),
+      Word (CL.Platform_Numeric_Version), Word (CL.Platform_Numeric_Version_KHR),
+      Word (CL.Platform_Extensions_With_Version), Word (CL.Platform_Extensions_With_Version_KHR),
+      Word (CL.Device_Numeric_Version), Word (CL.Device_Numeric_Version_KHR),
+      Word (CL.Device_Extensions_With_Version), Word (CL.Device_Extensions_With_Version_KHR),
+      Word (CL.Device_Compiler_Available), Word (CL.Device_OpenCL_C_Version),
+      Word (CL.Device_OpenCL_C_Numeric_Version_KHR), Word (CL.Device_OpenCL_C_All_Versions),
+      Word (CL.Device_OpenCL_C_Features), Word (CL.Name_Version_Max_Name_Size),
+      Word (CL.Name_Version_Max_Name_Size_KHR), Word (CL.Version_Major_Bits),
+      Word (CL.Version_Minor_Bits), Word (CL.Version_Patch_Bits),
+      Word (CL.Version_Major_Bits_KHR), Word (CL.Version_Minor_Bits_KHR), Word (CL.Version_Patch_Bits_KHR)];
 
    procedure Check_Imports is
       function Begin_Probe
@@ -120,6 +132,41 @@ procedure Info_ABI is
       End_Probe;
    end Check_Imports;
 
+   procedure Check_Versioning is
+      package V renames OpenCL.Versions;
+      use System.Storage_Elements;
+      function Record_Layout (KHR : C.int; Bytes, Alignment, Ver, Name, Extent, Stride : C.size_t)
+                              return C.int
+        with Import, Convention => C, External_Name => "opencl_version_record_layout";
+      function Decode (Packed : CL.Version_Number; Major, Minor, Patch : C.unsigned) return C.int
+        with Import, Convention => C, External_Name => "opencl_version_decode";
+      procedure Core_Layout is new Check_Layout (CL.Version_Number);
+      procedure KHR_Layout is new Check_Layout (CL.Version_Number_KHR);
+      Core : array (1 .. 2) of aliased CL.Name_Version;
+      KHR : array (1 .. 2) of aliased CL.Name_Version_KHR;
+      Cases : constant array (Positive range <>) of CL.Version_Number :=
+        [0, 1, 16#FFF#, 16#1000#, 16#3F_FFFF#, 16#40_0000#, 16#8000_0000#, 16#FFFF_FFFF#];
+   begin
+      Core_Layout (15, "cl_version");
+      KHR_Layout (16, "cl_version_khr");
+      Check (Record_Layout (0, C.size_t (CL.Name_Version'Object_Size / System.Storage_Unit), CL.Name_Version'Alignment,
+                           Core (1).Version'Position, Core (1).Name'Position,
+                           C.size_t (Core (1).Name'Size / System.Storage_Unit),
+                           C.size_t (Core (2)'Address - Core (1)'Address)) = 1, "cl_name_version record layout/stride");
+      Check (Record_Layout (1, C.size_t (CL.Name_Version_KHR'Object_Size / System.Storage_Unit), CL.Name_Version_KHR'Alignment,
+                           KHR (1).Version'Position, KHR (1).Name'Position,
+                           C.size_t (KHR (1).Name'Size / System.Storage_Unit),
+                           C.size_t (KHR (2)'Address - KHR (1)'Address)) = 1, "cl_name_version_khr record layout/stride");
+      for Word_Value of Cases loop
+         declare
+            Fields : constant V.Version_Triple := V.Decode (Word_Value);
+         begin
+            Check (Decode (Word_Value, C.unsigned (Fields.Major), C.unsigned (Fields.Minor),
+                           C.unsigned (Fields.Patch)) = 1, "packed version fields differ from pinned C macros");
+         end;
+      end loop;
+   end Check_Versioning;
+
 begin
    Check (Constant_Matches (27, Selector_Identity (CL.UInt'(0))) = 1, "UInt selector identity control");
    Char_Layout (0, "cl_char");
@@ -145,4 +192,5 @@ begin
    Check (Scalars (-16#0123_4567_89AB_CDEF#, CL.ULong'Last - 16#0123_4567_89AB_CDEF#,
                    CL.Bool'Mod (16#C0AB_CDEF#)) = 1, "cl_long/cl_ulong/cl_bool call ABI");
    Check_Imports;
+   Check_Versioning;
 end Info_ABI;

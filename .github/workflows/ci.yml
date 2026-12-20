@@ -91,6 +91,9 @@ jobs:
             cat alire/alr_test_local.log
           fi
           exit "$status"
+      - name: Repeat deterministic discovery and capabilities scenarios 20 times
+        run: |
+          for i in $(seq 20); do timeout -k 5 30 ./tests/discovery/bin/discovery_mock || exit; done
       - name: Repeat deterministic buffer scenarios 20 times
         run: |
           for i in $(seq 20); do timeout 30 ./tests/buffers/bin/buffer_mock || exit; done
@@ -115,7 +118,7 @@ jobs:
       - name: Repeat deferred host-memory transfer scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/transfers/bin/transfer_mock || exit; done
-      - name: Build the Ada-only distribution and run all twelve independent Alire consumers
+      - name: Build the Ada-only distribution and run all thirteen independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
@@ -154,7 +157,7 @@ jobs:
         run: python3 tools/tests/qualify_async_mutations.py
       - name: Exercise transfer production, model and allocation instrumentation controls
         run: python3 tools/tests/qualify_transfer_mutations.py
-      - name: Verify exact OPENCL-004 through OPENCL-013 declarations, license and pins
+      - name: Verify exact prior Raw declarations, license and pins
         run: |
           git fetch --no-tags --depth=1 origin \
             35f4535ccaca9357a2f4dc6c1a4258c3443661d3 \
@@ -166,7 +169,8 @@ jobs:
             ee193e8bf29e4e71b1b672be468ad244e9a43a8f \
             5d750c94220ec0b324f753de4e7593528c754fe2 \
             703e7ae9784566187292f5d426c209e4d0155fd8 \
-            de3f1a4b9516d793a906461d24e3a4d6589d9ad8
+            de3f1a4b9516d793a906461d24e3a4d6589d9ad8 \
+            81d914ed123acb57878750803d8bb1f867b8f182
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

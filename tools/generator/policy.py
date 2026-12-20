@@ -44,7 +44,16 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_kernel": "Kernel", "cl_kernel_info": "Kernel_Info",
          "cl_kernel_work_group_info": "Kernel_Work_Group_Info", "cl_float": "Float", "cl_double": "Double",
          "cl_program_binary_type": "Program_Binary_Type", "cl_device_fp_config": "Device_FP_Config",
-         "cl_event_info": "Event_Info", "cl_command_type": "Command_Type", "cl_profiling_info": "Profiling_Info"}
+         "cl_event_info": "Event_Info", "cl_command_type": "Command_Type", "cl_profiling_info": "Profiling_Info",
+         "cl_version": "Version_Number", "cl_version_khr": "Version_Number_KHR",
+         "cl_name_version": "Name_Version", "cl_name_version_khr": "Name_Version_KHR"}
+
+# Exact record shapes qualified against cl.h and cl_ext.h. The lowering takes
+# member spelling, ordering, scalar representation and extent from the registry.
+VERSION_RECORDS = {
+    "cl_name_version": ("cl_version", "CL_NAME_VERSION_MAX_NAME_SIZE"),
+    "cl_name_version_khr": ("cl_version_khr", "CL_NAME_VERSION_MAX_NAME_SIZE_KHR"),
+}
 # Only these exact scalar typedefs (not their aliases or pointer forms) are qualified.
 FLOAT_TYPEDEFS = {"cl_float": ("float", 4, "Interfaces.C.C_float"),
                   "cl_double": ("double", 8, "Interfaces.C.double")}
@@ -230,6 +239,27 @@ CONSTANTS = {
     "CL_PROFILING_COMMAND_SUBMIT": ("Profiling_Command_Submit", "cl_profiling_info"),
     "CL_PROFILING_COMMAND_START": ("Profiling_Command_Start", "cl_profiling_info"),
     "CL_PROFILING_COMMAND_END": ("Profiling_Command_End", "cl_profiling_info"),
+    "CL_PLATFORM_NUMERIC_VERSION": ("Platform_Numeric_Version", "cl_platform_info"),
+    "CL_PLATFORM_NUMERIC_VERSION_KHR": ("Platform_Numeric_Version_KHR", "cl_platform_info"),
+    "CL_PLATFORM_EXTENSIONS_WITH_VERSION": ("Platform_Extensions_With_Version", "cl_platform_info"),
+    "CL_PLATFORM_EXTENSIONS_WITH_VERSION_KHR": ("Platform_Extensions_With_Version_KHR", "cl_platform_info"),
+    "CL_DEVICE_NUMERIC_VERSION": ("Device_Numeric_Version", "cl_device_info"),
+    "CL_DEVICE_NUMERIC_VERSION_KHR": ("Device_Numeric_Version_KHR", "cl_device_info"),
+    "CL_DEVICE_EXTENSIONS_WITH_VERSION": ("Device_Extensions_With_Version", "cl_device_info"),
+    "CL_DEVICE_EXTENSIONS_WITH_VERSION_KHR": ("Device_Extensions_With_Version_KHR", "cl_device_info"),
+    "CL_DEVICE_COMPILER_AVAILABLE": ("Device_Compiler_Available", "cl_device_info"),
+    "CL_DEVICE_OPENCL_C_VERSION": ("Device_OpenCL_C_Version", "cl_device_info"),
+    "CL_DEVICE_OPENCL_C_NUMERIC_VERSION_KHR": ("Device_OpenCL_C_Numeric_Version_KHR", "cl_device_info"),
+    "CL_DEVICE_OPENCL_C_ALL_VERSIONS": ("Device_OpenCL_C_All_Versions", "cl_device_info"),
+    "CL_DEVICE_OPENCL_C_FEATURES": ("Device_OpenCL_C_Features", "cl_device_info"),
+    "CL_NAME_VERSION_MAX_NAME_SIZE": ("Name_Version_Max_Name_Size", "cl_uint"),
+    "CL_NAME_VERSION_MAX_NAME_SIZE_KHR": ("Name_Version_Max_Name_Size_KHR", "cl_uint"),
+    "CL_VERSION_MAJOR_BITS": ("Version_Major_Bits", "cl_uint"),
+    "CL_VERSION_MINOR_BITS": ("Version_Minor_Bits", "cl_uint"),
+    "CL_VERSION_PATCH_BITS": ("Version_Patch_Bits", "cl_uint"),
+    "CL_VERSION_MAJOR_BITS_KHR": ("Version_Major_Bits_KHR", "cl_uint"),
+    "CL_VERSION_MINOR_BITS_KHR": ("Version_Minor_Bits_KHR", "cl_uint"),
+    "CL_VERSION_PATCH_BITS_KHR": ("Version_Patch_Bits_KHR", "cl_uint"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).
