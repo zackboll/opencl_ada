@@ -1,6 +1,8 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with Ada.Command_Line;
 with Ada.Text_IO;
+with Version_Comparison_Cases;
 with Interfaces.C;
 with OpenCL.Discovery.Platforms;
 with OpenCL.Discovery.Devices;
@@ -687,8 +689,12 @@ procedure Discovery_Mock is
          Concurrent_Fills (Both.Value (1), Both.Value (2), On_Two.Value (1), On_Zero.Value (1));
       end;
    end Multi_Identity_Cases;
+   R1_Only : constant Boolean := Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "--r1";
 begin
-   Platform_Cases;
+   if not R1_Only then
+      Platform_Cases;
+   end if;
    Start_Lists;
    declare
       Platform : constant P.Lists.Result := P.Enumerate;
@@ -696,13 +702,18 @@ begin
    begin
       Check (Device.Kind = R.Success and then Device.Length = 1, "setup device");
       Finish;
-      Device_Cases (Platform.Value (1));
-      String_Cases (Platform.Value (1), Device.Value (1));
-      Scalar_Cases (Device.Value (1));
-      Array_Cases (Device.Value (1));
-      Multi_Identity_Cases;
-      Concurrent_Cases;
-      Discovery_Capability_Cases (Platform.Value (1), Device.Value (1));
+      if not R1_Only then
+         Device_Cases (Platform.Value (1));
+         String_Cases (Platform.Value (1), Device.Value (1));
+         Scalar_Cases (Device.Value (1));
+         Array_Cases (Device.Value (1));
+         Multi_Identity_Cases;
+         Concurrent_Cases;
+      end if;
+      Version_Comparison_Cases;
+      Discovery_Capability_Cases (Platform.Value (1), Device.Value (1), R1_Only);
    end;
-   Ada.Text_IO.Put_Line ("PASS:" & Passed'Image & " deterministic typed discovery scenarios");
+   if not R1_Only then
+      Ada.Text_IO.Put_Line ("PASS:" & Passed'Image & " deterministic typed discovery scenarios");
+   end if;
 end Discovery_Mock;

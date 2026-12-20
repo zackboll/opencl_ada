@@ -36,7 +36,7 @@ printf '%s\n' 'PASS: GNATdoc public HTML includes the managed buffer API'
 for package in OpenCL.Discovery.Versions OpenCL.Discovery.Platforms OpenCL.Discovery.Devices; do
     page=$(grep -ilF "<h1>$package</h1>" "$out"/*.html)
     case "$package" in
-        OpenCL.Discovery.Versions) entities='Decode Report Inventory Find Image' ;;
+        OpenCL.Discovery.Versions) entities='Decode Compare Meets_Minimum Comparison Complete_Comparison Requirement_Result Report Inventory Find Image' ;;
         OpenCL.Discovery.Platforms) entities='Runtime_Version Extension_Inventory' ;;
         OpenCL.Discovery.Devices) entities='Runtime_Version Extension_Inventory Compiler_Available OpenCL_C_Version OpenCL_C_Versions OpenCL_C_Features' ;;
     esac

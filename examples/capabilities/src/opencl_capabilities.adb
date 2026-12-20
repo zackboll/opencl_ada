@@ -77,17 +77,21 @@ begin
                declare
                   Device_Name : constant OpenCL.Discovery.Strings.Result := D.Name (Device);
                   Compiler : constant D.Availability.Result := D.Compiler_Available (Device);
+                  Runtime : constant V.Reports.Result := D.Runtime_Version (Device);
                   Features : constant V.Inventory := D.OpenCL_C_Features (Device);
                begin
                   Require ("Device name", Device_Name.Kind, Device_Name.Status);
                   Require ("Compiler flag", Compiler.Kind, Compiler.Status);
                   Put_Line ("  Device: " & Device_Name.Value);
                   Put_Line ("    Compiler available: " & Compiler.Value'Image);
-                  Show ("    Runtime", D.Runtime_Version (Device));
+                  Show ("    Runtime", Runtime);
+                  Put_Line ("    Runtime meets 1.2: " & V.Meets_Minimum (Runtime.Value, 1, 2)'Image);
+                  Put_Line ("    Runtime meets 2.0.1: " & V.Meets_Minimum (Runtime.Value, (2, 0, 1))'Image);
                   Show ("    OpenCL C version", D.OpenCL_C_Version (Device));
                   Show ("    OpenCL C versions", D.OpenCL_C_Versions (Device));
                   Show ("    Device extensions", D.Extension_Inventory (Device));
                   Show ("    OpenCL C features", Features);
+                  --  A satisfied runtime minimum does not imply optional features.
                   Put_Line ("    __opencl_c_fp64: " & V.Find (Features, "__opencl_c_fp64")'Image);
                end;
             end loop;

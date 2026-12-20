@@ -24,6 +24,23 @@ package OpenCL.Discovery.Versions is
    --  @field Minor Minor version.
    --  @field Patch Patch version.
 
+   type Comparison is (Less, Equal, Greater, Indeterminate);
+   --  Ordering of two version observations.
+   --  @enum Less The left version is earlier.
+   --  @enum Equal All three known numeric fields agree.
+   --  @enum Greater The left version is later.
+   --  @enum Indeterminate The available fields do not determine the ordering.
+
+   subtype Complete_Comparison is Comparison range Less .. Greater;
+   --  Ordering for fully specified numeric versions.
+
+   function Compare (Left, Right : Version_Triple) return Complete_Comparison;
+   --  Compare major, then minor, then patch. Equal is equivalent to Ada's
+   --  componentwise equality for Version_Triple.
+   --  @param Left The first numeric version.
+   --  @param Right The second numeric version.
+   --  @return The lexicographic ordering of the three fields.
+
    function Decode (Packed : Raw.Version_Number) return Version_Triple;
    --  Decode the Khronos 10/10/12-bit representation without sign extension.
    --  @param Packed The unsigned native version word.
@@ -51,6 +68,43 @@ package OpenCL.Discovery.Versions is
    --  @field Major Major version parsed from text.
    --  @field Minor Minor version parsed from text.
    --  @field Version Numeric version, including its reported patch.
+
+   function Compare (Left, Right : Report) return Comparison;
+   --  A known major or minor difference determines ordering even without a
+   --  patch. If both revisions match, both patches must be known, including
+   --  a reported zero. Core and KHR provenance do not affect ordering.
+   --  Ada equality of Report still compares its representation, including
+   --  provenance; use this operation for version equality.
+   --  @param Left The first observation.
+   --  @param Right The second observation.
+   --  @return The ordering, or Indeterminate if either version is unavailable
+   --          or the revisions match and either patch is unknown.
+
+   type Requirement_Result is (Met, Not_Met, Indeterminate);
+   --  Whether a version observation establishes a minimum requirement.
+   --  @enum Met Every version consistent with the observation meets the minimum.
+   --  @enum Not_Met No version consistent with the observation meets the minimum.
+   --  @enum Indeterminate The observation does not establish either answer.
+
+   function Meets_Minimum (Observed : Report; Major : Major_Number; Minor : Minor_Number)
+                           return Requirement_Result;
+   --  Check a major/minor minimum, ignoring patch. This does not establish
+   --  support for any optional OpenCL capability.
+   --  @param Observed The reported version.
+   --  @param Major The required major number.
+   --  @param Minor The required minor number within that major version.
+   --  @return Met for an equal or later revision, Not_Met for an earlier one,
+   --          or Indeterminate for an unavailable observation.
+
+   function Meets_Minimum (Observed : Report; Minimum : Version_Triple) return Requirement_Result;
+   --  Check a full minimum. When the revisions match and the observed patch
+   --  is unknown, every possible patch meets a minimum patch of zero. A
+   --  positive minimum patch is indeterminate. This does not assign a patch
+   --  to the observation or establish support for an optional capability.
+   --  @param Observed The reported version.
+   --  @param Minimum The required major, minor and patch fields.
+   --  @return Met or Not_Met if the observation establishes the result;
+   --          Indeterminate otherwise, including an unavailable observation.
 
    package Reports is new Results.Scalars (Report);
    --  A validated observation or a query/validation failure.

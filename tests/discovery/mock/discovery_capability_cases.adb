@@ -9,7 +9,7 @@ with OpenCL.Results;
 with OpenCL.Versions;
 
 procedure Discovery_Capability_Cases
-  (Platform : OpenCL.Discovery.Platform; Device : OpenCL.Discovery.Device)
+  (Platform : OpenCL.Discovery.Platform; Device : OpenCL.Discovery.Device; R1_Only : Boolean := False)
 is
    package H renames OpenCL.Discovery;
    package P renames H.Platforms;
@@ -47,6 +47,8 @@ is
                    Round : C.unsigned)
      with Import, Convention => C, External_Name => "discovery_mock_push";
    procedure Finish with Import, Convention => C, External_Name => "discovery_mock_finish";
+   procedure Allow_Mutation_Tail
+     with Import, Convention => C, External_Name => "discovery_mock_allow_mutation_tail";
    procedure Begin_Overlap with Import, Convention => C, External_Name => "discovery_mock_begin_overlap";
    procedure End_Overlap with Import, Convention => C, External_Name => "discovery_mock_end_overlap";
 
@@ -434,20 +436,216 @@ is
       Pass (First and then Second, "concurrent versioned fills own disjoint storage and byte counts");
    end Concurrent_Case;
 
-begin
-   Legacy_Cases;
-   Runtime_Cases;
-   Extension_Cases;
-   Language_Cases;
-   Feature_Cases;
-   Bounds_Cases;
-   Step (1, 16#FFFF_FFFF#, Reported => 2);
-   Step (1, 16#FFFF_FFFF#, 2, 2, 4); --  packed fixture identities [0, 1]
-   declare
-      Both : constant D.Lists.Result := D.Enumerate (Platform);
+   procedure Boundary_Cases is
+      procedure Text_1_0 is
+      begin
+         Str (Device_Info, DV, 12, "OpenCL 1.0 vendor 9.9");
+      end Text_1_0;
+      procedure Text_1_1 is
+      begin
+         Str (Device_Info, DV, 27, "OpenCL 1.1 vendor");
+      end Text_1_1;
+      procedure Expect_Legacy (Reply : V.Reports.Result; Minor : V.Minor_Number; Label : String) is
+      begin
+         Pass (Reply.Kind = R.Success and then Reply.Value.Source = V.Legacy_Text and then
+                 Reply.Value.Major = 1 and then Reply.Value.Minor = Minor, Label);
+      end Expect_Legacy;
+      procedure Expect_Unavailable (List : V.Inventory; Label : String) is
+      begin
+         Pass (List.Kind = R.Success and then List.Source = V.Unavailable and then List.Length = 0 and then
+                 V.Find (List, "OpenCL C") = V.Inventory_Unavailable, Label);
+      end Expect_Unavailable;
    begin
-      Check (Both.Kind = R.Success and then Both.Length = 2, "capability concurrency setup");
-      Concurrent_Case (Both.Value (2));
-   end;
+      Text_1_0;
+      Str (Device_Info, DE, 1, "");
+      Expect_Legacy (D.Runtime_Version (Device), 0, "1.0 device runtime is legacy text");
+      Text_1_0;
+      Str (Device_Info, DE, 1, "");
+      declare
+         Reply : constant V.Reports.Result := D.OpenCL_C_Version (Device);
+      begin
+         Pass (Reply.Kind = R.Success and then Reply.Value.Source = V.Unavailable, "1.0 OpenCL C version is unavailable");
+      end;
+      Text_1_0;
+      Str (Device_Info, DE, 1, "");
+      declare
+         List : constant V.Inventory := D.Extension_Inventory (Device);
+      begin
+         Pass (List.Kind = R.Success and then List.Source = V.Legacy_List and then List.Length = 0,
+               "1.0 has a legacy extension list, not a versioned array");
+      end;
+      Text_1_0;
+      Expect_Unavailable (D.OpenCL_C_Versions (Device), "1.0 core language inventory is unavailable");
+      Text_1_0;
+      Expect_Unavailable (D.OpenCL_C_Features (Device), "1.0 core feature inventory is unavailable");
+
+      Str (Platform_Info, PV, 27, "OpenCL 1.1 vendor");
+      Str (Platform_Info, PE, 1, "");
+      Expect_Legacy (P.Runtime_Version (Platform), 1, "1.1 platform runtime is legacy text");
+      Text_1_1;
+      Str (Device_Info, DE, 29, "cl_demo_plus");
+      Expect_Legacy (D.Runtime_Version (Device), 1, "1.1 device runtime is legacy text");
+      Text_1_1;
+      Str (Device_Info, DC, 28, "OpenCL C 1.1 vendor");
+      Str (Device_Info, DE, 29, "cl_demo_plus");
+      Expect_Legacy (D.OpenCL_C_Version (Device), 1, "1.1 OpenCL C version is legacy text with unknown patch");
+      Text_1_1;
+      Str (Device_Info, DE, 29, "cl_demo_plus");
+      declare
+         List : constant V.Inventory := D.Extension_Inventory (Device);
+      begin
+         Check (List.Kind = R.Success and then List.Source = V.Legacy_List and then List.Length = 1,
+                "1.1 legacy extension inventory");
+         Pass (V.Find (List, "cl_demo") = V.Not_Found and then V.Find (List, "cl_demo_plus") = V.Found,
+               "1.1 extension lookup rejects substrings");
+         Pass (List.Value (1).Version.Source = V.Unavailable, "1.1 extension version is not fabricated");
+      end;
+      Text_1_1;
+      Expect_Unavailable (D.OpenCL_C_Versions (Device), "1.1 core language inventory is unavailable");
+      Text_1_1;
+      Expect_Unavailable (D.OpenCL_C_Features (Device), "1.1 core feature inventory is unavailable");
+   end Boundary_Cases;
+
+   procedure Scope_Cases is
+      DEV : constant CL.ULong := 16#1060#;
+      procedure Platform_2_1 (Advertised : Boolean) is
+      begin
+         Str (Platform_Info, PV, 15, "OpenCL 2.1 vendor");
+         if Advertised then
+            Str (Platform_Info, PE, 22, "cl_khr_extended_versioning cl_demo");
+         else
+            Str (Platform_Info, PE, 25, "cl_demo");
+         end if;
+      end Platform_2_1;
+      procedure Device_2_1 (Advertised : Boolean) is
+      begin
+         Str (Device_Info, DV, 15, "OpenCL 2.1 vendor");
+         if Advertised then
+            Str (Device_Info, DE, 22, "cl_khr_extended_versioning cl_demo");
+         else
+            Str (Device_Info, DE, 25, "cl_demo");
+         end if;
+      end Device_2_1;
+   begin
+      Platform_2_1 (True);
+      Entries (Platform_Info, PEV, 2, 2);
+      declare
+         List : constant V.Inventory := P.Extension_Inventory (Platform);
+      begin
+         Pass (List.Kind = R.Success and then List.Source = V.KHR_List, "platform-only KHR advertisement is honored on platform");
+      end;
+      Device_2_1 (False);
+      Allow_Mutation_Tail;
+      Entries (Device_Info, DEV, 1, 0);
+      declare
+         List : constant V.Inventory := D.Extension_Inventory (Device);
+      begin
+         Pass (List.Kind = R.Success and then List.Source = V.Legacy_List,
+               "platform-only KHR advertisement does not authorize a device array");
+      end;
+      Device_2_1 (True);
+      Entries (Device_Info, DEV, 2, 2);
+      declare
+         List : constant V.Inventory := D.Extension_Inventory (Device);
+      begin
+         Pass (List.Kind = R.Success and then List.Source = V.KHR_List and then List.Length = 2 and then
+                 List.Value (1).Version.Source = V.KHR_Query and then List.Value (1).Version.Version = (1, 0, 0),
+               "pre-3.0 device versioned extension array");
+      end;
+      Platform_2_1 (False);
+      declare
+         List : constant V.Inventory := P.Extension_Inventory (Platform);
+      begin
+         Pass (List.Kind = R.Success and then List.Source = V.Legacy_List,
+               "device-only KHR advertisement does not authorize a platform array");
+      end;
+      Device_2_1 (True);
+      Number (Device_Info, DN, 2, 1, 31);
+      declare
+         Reply : constant V.Reports.Result := D.Runtime_Version (Device);
+      begin
+         Pass (Reply.Kind = R.Success and then Reply.Value.Source = V.KHR_Query and then
+                 Reply.Value.Version = (2, 1, 31), "pre-3.0 device numeric runtime");
+      end;
+      Device_2_1 (True);
+      Step (Device_Info, DN, UInt_Bytes, Code => CL.Out_Of_Resources);
+      declare
+         Reply : constant V.Reports.Result := D.Runtime_Version (Device);
+      begin
+         Pass (Reply.Kind = R.Runtime_Failure and then Status_Is (Reply.Status, CL.Out_Of_Resources),
+               "advertised KHR numeric device failure retains status");
+      end;
+      Device_2_1 (True);
+      Step (Device_Info, DEV, Code => CL.Invalid_Value);
+      declare
+         Reply : constant V.Inventory := D.Extension_Inventory (Device);
+      begin
+         Pass (Reply.Kind = R.Runtime_Failure and then Status_Is (Reply.Status, CL.Invalid_Value),
+               "advertised KHR device array failure retains status");
+      end;
+   end Scope_Cases;
+
+   procedure Independent_Features is
+      procedure Check_Feature (Expected : V.Match_Kind) is
+         List : constant V.Inventory := D.OpenCL_C_Features (Device);
+      begin
+         Pass (List.Kind = R.Success and then List.Source = V.Core_List and then
+                 V.Find (List, "__opencl_c_fp64") = Expected, "3.0 feature decisions follow the inventory: " & Expected'Image);
+      end Check_Feature;
+   begin
+      Device_Modern;
+      Step (Device_Info, DCF);
+      Check_Feature (V.Not_Found);
+      Device_Modern;
+      Entries (Device_Info, DCF, 2, 4);
+      Check_Feature (V.Found);
+   end Independent_Features;
+
+   procedure Bounded_Mutation_Cases is
+   begin
+      Device_Modern;
+      Step (Device_Info, DCF, Reported => 2 * Record_Bytes);
+      Allow_Mutation_Tail;
+      Step (Device_Info, DCF, 2 * Record_Bytes, 2 * Record_Bytes, 4);
+      declare
+         Reply : constant V.Inventory := D.OpenCL_C_Features (Device, (Max_Information_Bytes => Record_Bytes, others => <>));
+      begin
+         Pass (Reply.Kind = R.Resource_Limit and then Reply.Length = 0, "R1 array allocation limit");
+      end;
+      Device_Modern;
+      Step (Device_Info, DCF, Reported => Record_Bytes);
+      Step (Device_Info, DCF, Record_Bytes, Code => CL.Invalid_Value);
+      Step (Device_Info, DCF, Reported => 2 * Record_Bytes);
+      Allow_Mutation_Tail;
+      Entries (Device_Info, DCF, 2, 4);
+      declare
+         Reply : constant V.Inventory := D.OpenCL_C_Features (Device, (Max_Attempts => 1, others => <>));
+      begin
+         Pass (Reply.Kind = R.Retry_Exhausted and then Reply.Length = 0 and then Status_Is (Reply.Status, CL.Invalid_Value),
+               "R1 versioned retry limit");
+      end;
+   end Bounded_Mutation_Cases;
+
+begin
+   if not R1_Only then
+      Legacy_Cases;
+      Runtime_Cases;
+      Extension_Cases;
+      Language_Cases;
+      Feature_Cases;
+      Bounds_Cases;
+      Step (1, 16#FFFF_FFFF#, Reported => 2);
+      Step (1, 16#FFFF_FFFF#, 2, 2, 4); --  packed fixture identities [0, 1]
+      declare
+         Both : constant D.Lists.Result := D.Enumerate (Platform);
+      begin
+         Check (Both.Kind = R.Success and then Both.Length = 2, "capability concurrency setup");
+         Concurrent_Case (Both.Value (2));
+      end;
+   end if;
+   Boundary_Cases;
+   Scope_Cases;
+   Independent_Features;
+   Bounded_Mutation_Cases;
    Ada.Text_IO.Put_Line ("PASS:" & Cases'Image & " deterministic capability scenarios");
 end Discovery_Capability_Cases;

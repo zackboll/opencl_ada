@@ -18,7 +18,8 @@ qualify_example() (
         done
     elif [ "$2" = opencl_capabilities ]; then
         for line in '  Runtime: ' '  Platform extensions:' '  Device: ' '    Compiler available: ' \
-                    '    Runtime: ' '    OpenCL C version: ' '    OpenCL C versions:' \
+                    '    Runtime: ' '    Runtime meets 1.2: ' '    Runtime meets 2.0.1: ' \
+                    '    OpenCL C version: ' '    OpenCL C versions:' \
                     '    Device extensions:' '    OpenCL C features:' '    __opencl_c_fp64: '; do
             printf '%s\n' "$output" | grep -Fq "$line"
         done

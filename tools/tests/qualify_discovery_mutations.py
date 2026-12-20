@@ -114,7 +114,7 @@ def stage(root):
         shutil.copy2(ROOT / "tests/discovery" / name, root / "tests/discovery")
 
 
-def exercise(root, label, changes, diagnostic):
+def exercise(root, label, changes, diagnostic, args=()):
     for name, before, after in changes:
         path = root / name
         source = path.read_text()
@@ -127,7 +127,7 @@ def exercise(root, label, changes, diagnostic):
                            cwd=consumer, capture_output=True, text=True, timeout=180)
     if build.returncode:
         raise RuntimeError(f"{label}: must build before testing\n{build.stdout}{build.stderr}")
-    run = subprocess.run(["./bin/discovery_mock"], cwd=consumer,
+    run = subprocess.run(["./bin/discovery_mock", *args], cwd=consumer,
                          capture_output=True, text=True, timeout=30)
     if diagnostic is None:
         ok = run.returncode == 0

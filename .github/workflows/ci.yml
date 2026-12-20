@@ -137,6 +137,8 @@ jobs:
         run: python3 tools/tests/qualify_abi_mutations.py
       - name: Exercise discovery identity and concurrent fill negative controls
         run: python3 tools/tests/qualify_discovery_mutations.py
+      - name: Exercise R1 comparison, selector, and resource negative controls
+        run: python3 tools/tests/qualify_capability_r1_mutations.py
       - name: Exercise context ABI and lifecycle negative controls
         run: python3 tools/tests/qualify_context_mutations.py
       - name: Exercise queue ABI and parent-child lifetime negative controls

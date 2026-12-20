@@ -32,7 +32,8 @@ struct step {
 };
 
 static _Thread_local struct step steps[40];
-static _Thread_local unsigned length, current;
+static _Thread_local unsigned length, current, required;
+static _Thread_local int allow_tail;
 static pthread_barrier_t overlap;
 static pthread_mutex_t fill_lock = PTHREAD_MUTEX_INITIALIZER;
 static unsigned arrived;
@@ -65,10 +66,21 @@ void discovery_mock_push(int op, cl_ulong selector, size_t capacity, cl_int stat
     steps[length++] = (struct step){op, selector, capacity, status, reported, value, flag, identity, round};
 }
 
+/* For selected controls, script safe replies to forbidden calls so a
+   mutant can reach the semantic assertion. Finish checks the exact count
+   if the assertion succeeds. Other scenarios have no optional tail. */
+void discovery_mock_allow_mutation_tail(void)
+{
+    require(!allow_tail && length > 0 && current == 0, "invalid optional tail");
+    required = length;
+    allow_tail = 1;
+}
+
 void discovery_mock_finish(void)
 {
-    require(current == length, "script not consumed");
-    current = length = 0;
+    require(current == (allow_tail ? required : length), "wrong number of native calls");
+    current = length = required = 0;
+    allow_tail = 0;
 }
 
 void discovery_mock_begin_overlap(void)
@@ -94,7 +106,11 @@ static struct step next(int op, const void *handle, cl_ulong selector, size_t ca
 {
     require(current < length, "unexpected extra call");
     struct step step = steps[current++];
-    require(step.op == op && step.selector == selector, "wrong operation, selector or filter");
+    if (step.op != op || step.selector != selector) {
+        fprintf(stderr, "expected op %d selector %#llx, got op %d selector %#llx\n",
+                step.op, (unsigned long long)step.selector, op, (unsigned long long)selector);
+        require(0, "wrong operation, selector or filter");
+    }
     switch (op) {
     case DEVICES: require(handle == &platforms[step.identity], "wrong device enumeration platform"); break;
     case PLATFORM_INFO: require(handle == &platforms[step.identity], "wrong platform info identity"); break;
@@ -205,7 +221,8 @@ static void write_string(struct step step, void *out)
         "OpenCL 1.0 vendor 9.9", "OpenCL 1.2 vendor", "OpenCL 3.0 vendor", "OpenCL 2.1 vendor",
         "OpenCL C 1.2 vendor", "OpenCL C 2.0 vendor", "OpenCL 3.0.42 vendor", "OpenCL 1024.0 vendor",
         "cl_demo  cl_demo_plus ", "cl_khr_extended_versioning_fake", "cl_khr_extended_versioning cl_demo",
-        "cl_demo cl_demo", "cl_demo\tcl_demo_plus", "cl_demo", "OpenCL 3.1 vendor"
+        "cl_demo cl_demo", "cl_demo\tcl_demo_plus", "cl_demo", "OpenCL 3.1 vendor",
+        "OpenCL 1.1 vendor", "OpenCL C 1.1 vendor", "cl_demo_plus"
     };
     require(step.value < sizeof data / sizeof data[0], "bad string fixture value");
     size_t bytes = step.reported < step.capacity ? step.reported : step.capacity;
