@@ -288,3 +288,27 @@ sh tools/tests/qualify_consumer.sh && sh tools/tests/qualify_opencl12.sh
   hosted CI.
 - The managed-compatibility observation table is intentionally not promoted
   for `buffer-commands` in this change.
+
+## OPENCL-015-R1
+
+Hosted CI run 50693356353 on `a2bf34a` (tree `a2152d0`) passed every
+substantive step on both native jobs, `Ada 2022 / PoCL` and
+`Ada 2022 / PoCL (AArch64)`. Both jobs failed only the final
+`Check integrated patch whitespace` step (`git diff --check` against base
+`b8d2cdd`):
+
+- `tests/buffers/live/region_live.adb:359: new blank line at EOF.`
+- `tests/buffers/mock/device_commands.adb:485: new blank line at EOF.`
+
+Correction commit `077a798` (tree `16d3f0e`) only removes the trailing
+blank line from each file, leaving exactly one terminating newline. The diff
+against `a2bf34a` is two deleted empty lines; there are no functional, API,
+ABI, generator or workflow changes, and the whitespace gate is unchanged.
+The local execution record above and the substantive hosted results for
+`a2bf34a` still apply, so the local campaign was not rerun.
+
+`git diff --check`, `git diff --cached --check` and
+`git diff --check origin/main HEAD` exit 0. The branch is based on current
+`main` (`b8d2cdd`), so the prospective merge tree is `16d3f0e`, and
+`git diff --check` from `main` to that tree also exits 0. This note is
+documentation only and is committed separately.
