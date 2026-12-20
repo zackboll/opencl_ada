@@ -46,6 +46,26 @@ GPRbuild. No macOS, Windows, 32-bit or other ABI is claimed. Linux x86-64 and
 native Linux AArch64 are tested as separate CI jobs; only successful runs on
 the exact integrated revision count as qualification.
 
+## OpenCL 1.2 loader baseline
+
+Managed code links directly only to core OpenCL 1.2 or earlier exports. The
+1.2 floor comes from `clEnqueueMarkerWithWaitList` and
+`clEnqueueBarrierWithWaitList`. The generated Raw declarations remain intact:
+calling `OpenCL.Raw.Create_Command_Queue_With_Properties` directly still
+requires its core 2.0 export. Merely using other Raw declarations does not.
+
+The explicit managed `With_Properties` path uses the Linux/glibc dynamic
+linker (`-ldl`): `dlopen` with `RTLD_NOLOAD | RTLD_LAZY` takes a temporary
+reference to the already-linked `libOpenCL.so.1`; `dlsym` uses that handle,
+not `RTLD_DEFAULT`. The temporary reference is balanced with `dlclose`;
+the original dependency keeps the loader and its dependencies resident.
+The binding converts a non-null address to the pinned `CL_API_CALL`
+signature using a representation size check. As in Raw, the call takes two
+opaque handles, a thin const property-list pointer, and a thin writable
+status pointer and returns the queue identity by value. Linux x86-64 and
+AArch64 are the qualification targets for this indirect call; this is not
+a new target profile. See the [qualification record](qualification/opencl-compat-001.md).
+
 ## Counting and retrieving values
 
 - To count platforms/devices, pass `Num_Entries => 0`, a null list pointer,
@@ -149,10 +169,9 @@ checked against C `unsigned char` on each native qualification target.
 
 `CL_EVENT_CONTEXT`, `CL_COMMAND_USER`, and the wait error
 `CL_EXEC_STATUS_ERROR_FOR_EVENTS_IN_WAIT_LIST` date to 1.1; the Raw binding
-does not select user-event creation, mutation or callbacks. Events and the
-existing queue dependencies require the above symbols together with the
-queue package's existing creation imports (including the core 2.0 symbol).
-These are direct imports, not dynamically resolved optional calls.
+does not select user-event creation, mutation or callbacks. The event
+symbols above remain direct imports and do not depend on the optional
+core 2.0 queue constructor.
 
 `cl_event` is an opaque, aligned handle. Wait and enqueue counts use unsigned
 32-bit `cl_uint`; the list pointer is thin `access constant Event`, and the

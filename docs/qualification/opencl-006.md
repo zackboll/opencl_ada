@@ -1,5 +1,8 @@
 # OPENCL-006 qualification — managed command queues
 
+This record describes the original OPENCL-006 implementation. Its loader
+requirement was superseded by [OPENCL-COMPAT-001](opencl-compat-001.md).
+
 ## Baseline and coverage
 
 Baseline: merged `origin/main` `458f59f56b1ffb4389d0432fc0cca05f2a61b22b`,

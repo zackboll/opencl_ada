@@ -2,7 +2,7 @@
 with "opencl_ada";
 
 project Queue_Tests is
-   type Mode is ("abi", "mock", "live");
+   type Mode is ("abi", "mock", "live", "compat");
    Target : Mode := external ("QUEUE_TEST_MODE", "abi");
    for Object_Dir use "obj/" & Target;
    for Exec_Dir use "bin";
@@ -11,7 +11,7 @@ project Queue_Tests is
    case Target is
       when "abi" | "mock" =>
          for Languages use ("Ada", "C");
-      when "live" =>
+       when "live" | "compat" =>
          for Languages use ("Ada");
    end case;
 
@@ -31,9 +31,9 @@ project Queue_Tests is
             for Default_Switches ("Ada") use Queue_Wrappers;
          when "mock" =>
             for Default_Switches ("Ada") use Queue_Wrappers &
-              ("-pthread", "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clRetainContext",
+               ("-pthread", "-Wl,--wrap=dlopen", "-Wl,--wrap=dlsym", "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clRetainContext",
                "-Wl,--wrap=clReleaseContext", "-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetDeviceIDs");
-         when "live" =>
+          when "live" | "compat" =>
             null;
       end case;
    end Linker;
