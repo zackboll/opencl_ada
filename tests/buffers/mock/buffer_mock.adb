@@ -1,6 +1,7 @@
 --  SPDX-License-Identifier: Apache-2.0
 
 with Ada.Text_IO;
+with Device_Commands;
 with Interfaces.C;
 with OpenCL.Buffers;
 with OpenCL.Command_Queues;
@@ -431,4 +432,11 @@ begin
    Transfers; Done;
    Concurrent_Transfers;
    Ada.Text_IO.Put_Line ("PASS:" & Scenarios'Image & " deterministic buffer ownership, metadata and transfer scenarios");
+   declare
+      Commands : Natural := 0;
+   begin
+      Device_Commands.Run (Commands);
+      Device_Commands.Concurrent (Commands);
+      Ada.Text_IO.Put_Line ("PASS:" & Commands'Image & " deterministic synchronous copy and fill scenarios");
+   end;
 end Buffer_Mock;

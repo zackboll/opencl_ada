@@ -49,8 +49,8 @@ the exact integrated revision count as qualification.
 ## OpenCL 1.2 loader baseline
 
 Managed code links directly only to core OpenCL 1.2 or earlier exports. The
-1.2 floor comes from `clEnqueueMarkerWithWaitList` and
-`clEnqueueBarrierWithWaitList`. The generated Raw declarations remain intact:
+1.2 floor comes from `clEnqueueMarkerWithWaitList`,
+`clEnqueueBarrierWithWaitList` and `clEnqueueFillBuffer`. The generated Raw declarations remain intact:
 calling `OpenCL.Raw.Create_Command_Queue_With_Properties` directly still
 requires its core 2.0 export. Merely using other Raw declarations does not.
 
@@ -159,6 +159,39 @@ signedness/width, selectors and both event-pointer cases. It forwards offsets,
 allocation and transfer lengths above 32 bits but does not allocate that
 much storage. Managed `Byte_Array` component size, alignment and stride are
 checked against C `unsigned char` on each native qualification target.
+
+### Copy, fill, sub-buffers and rectangular transfers
+
+| Minimum OpenCL | Raw imports |
+| --- | --- |
+| 1.0 | `Enqueue_Copy_Buffer` |
+| 1.1 | `Create_Sub_Buffer`, `Enqueue_Read_Buffer_Rect`, `Enqueue_Write_Buffer_Rect`, `Enqueue_Copy_Buffer_Rect` |
+| 1.2 | `Enqueue_Fill_Buffer` |
+
+`Buffer_Region` is a C-convention record of two native `Size_T` fields,
+`Origin` then `Size`, with no padding. Pass `Region'Address` as
+`Create_Info` together with `Buffer_Create_Type_Region`. The origin must be a
+multiple of `CL_DEVICE_MEM_BASE_ADDR_ALIGN` (reported in **bits**). A
+successful sub-buffer owns one reference and its native attachment keeps the
+parent alive; `Mem_Associated_Memobject` and `Mem_Offset` identify it.
+
+`Enqueue_Fill_Buffer` takes the address of `Pattern_Size` pattern bytes,
+which the runtime copies during the call; offset and size must be multiples
+of the pattern size. `Enqueue_Copy_Buffer` takes source then destination.
+
+The rectangular imports take three thin `access constant Size_T` pointers,
+each addressing three contiguous native values: buffer (or source) origin,
+host (or destination) origin, and region. The first coordinate and region
+width are in **bytes**; the other two are rows and slices. Four row and
+slice pitches follow (zero selects the tight default), then the host
+address for read and write. The byte offset of `(x, y, z)` is
+`x + y * row_pitch + z * slice_pitch`.
+
+The [independent region oracle](../tests/buffers/abi/region_oracle.c)
+compares the `Buffer_Region` size, alignment and field offsets, the create
+type and all new constants, and one call to each import with distinct
+`size_t` values above 32 bits in every scalar, origin, region and pitch slot,
+exact pointer identity, two ordered events and writable event output.
 
 ## Event commands and metadata
 

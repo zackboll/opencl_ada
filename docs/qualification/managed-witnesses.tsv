@@ -34,6 +34,7 @@ Buffers|Create Close Finalize|buffer|Eight cycles check creation and explicit cl
 Buffers|Is_Open|buffer-open-unobserved|No explicit live observation of the buffer predicate across ownership transitions.
 Buffers|Borrow Size Flags Object_Type Reference_Count Associated_Context|buffer|Native queries through the borrowed buffer check exact metadata and parent identity.
 Buffers|Write Read|buffer|Blocking transfers check boundary bytes and preserve data; foreign queue is rejected.
+Buffers|Copy Fill|buffer-commands|OPENCL-015 buffer_live compares all eight fill widths, partial and same-buffer copies and six local rejections with CPU expectations and sentinels.
 
 Programs|Create_From_Source Close Finalize Is_Open|program|Successful and failed-source owners are exercised; failed-build owners also leave scope open on alternate cycles.
 Programs|Borrow Associated_Context Reference_Count Number_Of_Devices Associated_Devices|program|Inspect uses the borrowed handle for independent identity, count and device checks.

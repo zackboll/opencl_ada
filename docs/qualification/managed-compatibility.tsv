@@ -68,6 +68,8 @@ Buffers|Reference_Count|1.0|clGetMemObjectInfo|CL_MEM_REFERENCE_COUNT|-|buffer
 Buffers|Associated_Context|1.0|clGetMemObjectInfo|CL_MEM_CONTEXT|-|buffer
 Buffers|Write|1.0|clEnqueueWriteBuffer $range|-|valid-buffer-range|buffer
 Buffers|Read|1.0|clEnqueueReadBuffer $range|-|valid-buffer-range|buffer
+Buffers|Copy|1.0|clEnqueueCopyBuffer clFinish $range|-|valid-buffer-range|buffer-commands
+Buffers|Fill|1.2|clEnqueueFillBuffer clFinish $range|-|valid-buffer-range|buffer-commands
 Programs|Create_From_Source|1.0|clCreateProgramWithSource|-|-|program
 Programs|Close Finalize|1.0|clReleaseProgram|-|-|program
 Programs|Is_Open Borrow|-|-|-|-|program

@@ -408,6 +408,10 @@ cl_int CL_API_CALL clReleaseContext(cl_context c)
 REJECT(cl_context, clCreateContextFromType, (const cl_context_properties *, cl_device_type,
        void (CL_CALLBACK *)(const char *, const void *, size_t, void *), void *, cl_int *), NULL)
 REJECT(cl_int, clEnqueueBarrierWithWaitList, (cl_command_queue, cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)
+REJECT(cl_int, clEnqueueCopyBuffer, (cl_command_queue, cl_mem, cl_mem, size_t, size_t, size_t, cl_uint,
+       const cl_event *, cl_event *), CL_INVALID_OPERATION)
+REJECT(cl_int, clEnqueueFillBuffer, (cl_command_queue, cl_mem, const void *, size_t, size_t, size_t, cl_uint,
+       const cl_event *, cl_event *), CL_INVALID_OPERATION)
 REJECT(cl_int, clEnqueueMarkerWithWaitList, (cl_command_queue, cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)
 REJECT(cl_int, clFlush, (cl_command_queue), CL_INVALID_OPERATION)
 REJECT(cl_int, clGetContextInfo, (cl_context, cl_context_info, size_t, void *, size_t *), CL_INVALID_OPERATION)

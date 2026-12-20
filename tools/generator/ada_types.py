@@ -59,6 +59,25 @@ def lower_version_record(registry, definition):
 
 
 @dataclass(frozen=True)
+class SizeRecord:
+    fields: tuple[str, ...]
+
+
+def lower_size_record(registry, definition):
+    """Lower a record only if every member is exactly an unqualified size_t."""
+    name = definition.name
+    expected = policy.SIZE_RECORDS[name]
+    actual = tuple((f.name, f.type.base, f.type.array, f.type.pointers, f.type.const, f.type.kind)
+                   for f in definition.fields)
+    if definition.raw_members or actual != tuple((field, "size_t", None, 0, False, "object") for field in expected):
+        raise Unsupported(f"{name}: unexpected native size_t record members")
+    representation, _ = resolve(registry, "size_t")
+    if representation != NativeInteger(target.NATIVE_INTEGERS["size_t"]):
+        raise Unsupported(f"{name}: member is not the qualified native size_t")
+    return SizeRecord(expected)
+
+
+@dataclass(frozen=True)
 class LoweredDeclarator:
     dependency: str | None
     access: bool = False
@@ -106,6 +125,10 @@ def resolve(registry, name):
         if root.kind != "struct" or len(chain) != 1:
             raise Unsupported(f"{name}: expected a C struct definition")
         return lower_version_record(registry, root), chain
+    if name in policy.SIZE_RECORDS:
+        if root.kind != "struct" or len(chain) != 1:
+            raise Unsupported(f"{name}: expected a C struct definition")
+        return lower_size_record(registry, root), chain
     if root.kind != "basetype" or root.name not in INTEGERS.keys() | target.NATIVE_INTEGERS.keys() | {"intptr_t"}:
         raise Unsupported(f"{name}: no ABI mapping for {root.kind} {root.name}")
     # Keep the lowering precondition explicit for callers supplying an IR
@@ -162,6 +185,6 @@ def lower_declarator(registry, decl, *, result=False, source_pointer=None):
     representation, _ = resolve(registry, decl.base)
     if isinstance(representation, NativeFloat):
         raise Unsupported("floating-point command declarator")
-    if isinstance(representation, VersionRecord):
+    if isinstance(representation, (VersionRecord, SizeRecord)):
         raise Unsupported("record command declarator")
     return LoweredDeclarator(decl.base, access=decl.pointers == 1, const=decl.const)

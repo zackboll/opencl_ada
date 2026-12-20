@@ -2,7 +2,7 @@
 """Assemble the selected binding and return the identities actually emitted."""
 
 from . import commands, policy, target
-from .ada_types import NativeFloat, NativeInteger, Scalar, VersionRecord, resolve
+from .ada_types import NativeFloat, NativeInteger, Scalar, SizeRecord, VersionRecord, resolve
 from .constants import literal
 from .dependencies import order
 from .model import RegistryError
@@ -95,7 +95,72 @@ for direction, access in (("Read", "Writable destination"), ("Write", "Read-only
         "@param Event_Ret Optional writable event handle storage.",
         "@return The native OpenCL status.",
     ]
+MEMORY_DOCS["clCreateSubBuffer"] = [
+    "Create one owned sub-buffer reference on success (core 1.1). The native",
+    "sub-buffer keeps its parent alive; no separate Ada retain is implied.",
+    "@param Buffer A live parent buffer, not itself a sub-buffer.",
+    "@param Flags Native flags; access must be compatible with the parent.",
+    "@param Create_Type The layout of Create_Info, e.g. Buffer_Create_Type_Region.",
+    "@param Create_Info Address of a Buffer_Region for the region create type.",
+    "   Origin must be aligned to the device's CL_DEVICE_MEM_BASE_ADDR_ALIGN bits.",
+    "@param Errcode_Ret Optional writable status storage.",
+    "@return The sub-buffer handle, or null on failure.",
+]
+_WAIT_DOCS = ["@param Num_Events_In_Wait_List Length of the native wait list.",
+              "@param Event_Wait_List Null or access to the first contiguous event handle.",
+              "@param Event_Ret Optional writable event handle storage.",
+              "@return The native OpenCL status."]
+MEMORY_DOCS["clEnqueueCopyBuffer"] = [
+    "Enqueue a device copy between buffers (core 1.0). Overlapping regions of",
+    "one buffer are rejected natively with CL_MEM_COPY_OVERLAP.",
+    "@param Item A live native command queue.",
+    "@param Src_Buffer A live source buffer in the queue's context.",
+    "@param Dst_Buffer A live destination buffer in the queue's context.",
+    "@param Src_Offset Source byte offset.", "@param Dst_Offset Destination byte offset.",
+    "@param Size Number of bytes to copy.", *_WAIT_DOCS]
+MEMORY_DOCS["clEnqueueFillBuffer"] = [
+    "Enqueue a repeated-pattern device fill (core 1.2). The pattern bytes are",
+    "copied during the call; Offset and Size must be multiples of Pattern_Size.",
+    "@param Item A live native command queue.",
+    "@param Buffer A live buffer in the queue's context.",
+    "@param Pattern Address of Pattern_Size read-only bytes.",
+    "@param Pattern_Size One of 1, 2, 4, 8, 16, 32, 64 or 128 bytes.",
+    "@param Offset Byte offset of the filled region.",
+    "@param Size Number of bytes to fill.", *_WAIT_DOCS]
+_RECT_DOCS = ["Origins and Region address three contiguous native size_t values each.",
+              "Region is in bytes, rows and slices; zero pitches select the tight default."]
+for _direction, _access in (("Read", "Writable destination"), ("Write", "Read-only source")):
+    MEMORY_DOCS[f"clEnqueue{_direction}BufferRect"] = [
+        f"Enqueue a rectangular buffer {_direction.lower()} (core 1.1).", *_RECT_DOCS,
+        "@param Item A live native command queue.",
+        "@param Buffer A live buffer in the queue's context.",
+        f"@param Blocking_{_direction} CL_TRUE or CL_FALSE.",
+        "@param Buffer_Origin Byte, row and slice origin within the buffer.",
+        "@param Host_Origin Byte, row and slice origin within host memory.",
+        "@param Region Width in bytes, height in rows and depth in slices.",
+        "@param Buffer_Row_Pitch Buffer bytes per row, or zero.",
+        "@param Buffer_Slice_Pitch Buffer bytes per slice, or zero.",
+        "@param Host_Row_Pitch Host bytes per row, or zero.",
+        "@param Host_Slice_Pitch Host bytes per slice, or zero.",
+        f"@param Ptr {_access}; must remain valid until completion.", *_WAIT_DOCS]
+MEMORY_DOCS["clEnqueueCopyBufferRect"] = [
+    "Enqueue a rectangular device copy (core 1.1).", *_RECT_DOCS,
+    "@param Item A live native command queue.",
+    "@param Src_Buffer A live source buffer in the queue's context.",
+    "@param Dst_Buffer A live destination buffer in the queue's context.",
+    "@param Src_Origin Byte, row and slice origin within the source.",
+    "@param Dst_Origin Byte, row and slice origin within the destination.",
+    "@param Region Width in bytes, height in rows and depth in slices.",
+    "@param Src_Row_Pitch Source bytes per row, or zero.",
+    "@param Src_Slice_Pitch Source bytes per slice, or zero.",
+    "@param Dst_Row_Pitch Destination bytes per row, or zero.",
+    "@param Dst_Slice_Pitch Destination bytes per slice, or zero.", *_WAIT_DOCS]
+
 TYPE_COMMENTS = {
+    "cl_buffer_create_type": "Selector for the layout of sub-buffer creation information.",
+    "cl_buffer_region": "Sub-buffer origin and size in bytes, both native size_t (core 1.1).\n"
+                        "   --  @field Origin Byte offset in the parent, aligned to the device base alignment.\n"
+                        "   --  @field Size Positive byte length of the region.",
     "cl_context": "Opaque context identity. Copying this value does not retain it.",
     "intptr_t": "Native signed pointer-sized integer on the qualified GNAT/Linux ABI.",
     "cl_context_properties": "One native signed element of a context property list.",
@@ -247,6 +312,10 @@ def raw(registry, pins):
             if representation.scalar not in names:
                 raise RegistryError(f"{name}: select Ada mapping for {representation.scalar}")
             return (representation.scalar,)
+        if isinstance(representation, SizeRecord):
+            if "size_t" not in names:
+                raise RegistryError(f"{name}: select Ada mapping for size_t")
+            return ("size_t",)
         return tuple(dep for dep in chain[:-1] if dep in names)
 
     private = []
@@ -281,6 +350,16 @@ def raw(registry, pins):
                       f"      Name    : Interfaces.C.char_array (0 .. {representation.name_size - 1});",
                       "   end record with Convention => C;",
                       "   --  Native version and inline NUL-terminated C name buffer."]
+        elif isinstance(representation, SizeRecord):
+            if name in nulls:
+                raise RegistryError(f"{name}: null handle selected for a record type")
+            handles = False
+            fields = Namespace()
+            members = [fields.claim(field, candidate=field) for field in representation.fields]
+            width = max(len(member) for member in members)
+            lines += ["", f"   type {ada} is record",
+                      *(f"      {member:<{width}} : {names['size_t']};" for member in members),
+                      "   end record with Convention => C;"]
         else:
             if representation.target in seen_tags:
                 raise RegistryError(f"{name}: selected handles must have distinct C struct tags")

@@ -11,8 +11,9 @@ from Raw declaration coverage. In particular, both NDRange paths query
 `CL_PROGRAM_BINARY_TYPE` during preflight, so the managed dispatch floor is
 1.2 even though its enqueue command is from 1.0. Managed event wait lists
 query `CL_EVENT_CONTEXT` (1.1); marker and barrier submission use the 1.2
-wait-list entry points. The linked surface has 37 direct OpenCL imports,
-including those 1.2 entry points. An old device behind a compatible loader is
+wait-list entry points. The linked surface has 39 direct OpenCL imports,
+including those 1.2 entry points and the 1.2 `clEnqueueFillBuffer` used by
+`Buffers.Fill`. An old device behind a compatible loader is
 not the same as a loader that lacks them. A resolved modern queue symbol is
 not proof that a particular device supports the request; native errors are
 preserved and there is no implicit fallback.
@@ -28,7 +29,7 @@ preserved and there is no implicit fallback.
 | [`OpenCL.Discovery.Borrowing`](../src/opencl-discovery-borrowing.ads) | Exact raw `Borrow` overloads and `View` of a trusted raw device; no transfer or retain |
 | [`OpenCL.Contexts`](../src/opencl-contexts.ads) | Limited `Context`, `Create` overloads, `Close`, `Is_Open`, `Borrow`, `Reference_Count`, `Number_Of_Devices`, `Associated_Devices`, `Platform_Property`, and scalar result instances `Counts` and `Platforms` |
 | [`OpenCL.Command_Queues`](../src/opencl-command_queues.ads) | Limited queue owner, explicit legacy and property-based creation, four metadata queries, `Flush` and `Finish` |
-| [`OpenCL.Buffers`](../src/opencl-buffers.ads) | Limited buffer owner, five metadata queries, bounded host `Write` and `Read` |
+| [`OpenCL.Buffers`](../src/opencl-buffers.ads) | Limited buffer owner, five metadata queries, bounded host `Write` and `Read`, synchronous device `Copy` and `Fill` |
 | [`OpenCL.Programs`](../src/opencl-programs.ads) | Limited source program owner, four program metadata queries, synchronous `Build`, and three per-device build queries |
 | [`OpenCL.Kernels`](../src/opencl-kernels.ads) | Limited named kernel owner, six kernel information queries, and five explicit-device work-group queries |
 
@@ -293,6 +294,50 @@ native read error may leave some destination bytes changed. Synchronize owner
 creation, close and finalization against their use, and overlapping host
 storage access. Independent operations remain subject to the native runtime's
 threading and ordering contracts. See the [qualification record](qualification/opencl-007.md).
+
+## Managed buffer copy and fill
+
+`Copy` (core 1.0 `clEnqueueCopyBuffer`) and `Fill` (core 1.2
+`clEnqueueFillBuffer`) are synchronous device-side commands. Neither moves
+bytes through the host, and `Fill` is never emulated with host writes. Both
+take an explicit queue and buffer owners, and return a `Command_Result`:
+
+| Field | Meaning |
+| --- | --- |
+| `State` | `Not_Enqueued`, `Enqueue_Failed`, `Completed` or `Completion_Unknown` |
+| `Rejected_At` | The validation step that prevented enqueue, or `No_Rejection` |
+| `Validation` | Local rejection kind, or a preserved native metadata failure |
+| `Enqueue_Status` | Present exactly when enqueue was called, including success |
+| `Finish_Status` | Present exactly when `clFinish` was called, including success |
+
+Validation runs in `Command_Step` order: open owners, positive length,
+the pattern size (1, 2, 4, 8, 16, 32, 64 or 128 bytes) for `Fill`, `size_t`
+representability, offset and length alignment to the pattern for `Fill`,
+`Max_Transfer_Bytes`, same-owner overlap for `Copy`, each buffer's checked
+range (subtraction only; `Offset <= Size` first), the queue context, and each
+buffer context. Representability and the transfer cap return
+`Resource_Limit`; native query failures keep their exact status.
+
+After validation the command is enqueued once with no wait list or event.
+A native rejection is `Enqueue_Failed`; `Finish` is **not** called and no
+resubmission is attempted. Only an accepted command is followed by exactly
+one `clFinish` on the same queue: success is `Completed`, failure is
+`Completion_Unknown` with its exact status. In the latter case the command
+may still be in flight or may have completed; do not reuse the affected
+bytes, resubmit, or close the queue until it has been synchronized again.
+`Finish` waits for all earlier work on that queue, not just this command, and
+there is no timeout or cancellation. Out-of-order queues need dependencies
+established by the caller.
+
+Overlap is only detected for two regions of the **same owner**. Distinct
+owners can alias one native allocation (for example Raw sub-buffers of one
+parent); the runtime is then responsible and its status (such as
+`CL_MEM_COPY_OVERLAP`) is preserved in `Enqueue_Status`. Oclgrind 21.10 does
+not detect that aliased case; see the [qualification record](qualification/opencl-015.md).
+
+Sub-buffers (`Create_Sub_Buffer` with `Buffer_Region`) and rectangular
+reads, writes and copies are Raw only. Managed sub-buffer ownership and
+managed rectangular transfers are deferred.
 
 ## Managed nonblocking transfers
 

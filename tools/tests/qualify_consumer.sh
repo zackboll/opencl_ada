@@ -52,6 +52,15 @@ qualify_example() (
                     'Buffer, queue and context explicitly closed'; do
             printf '%s\n' "$output" | grep -Fq "$line"
         done
+    elif [ "$2" = opencl_buffer_operations ]; then
+        printf '%s\n' "$output" | grep -Fq '  Device: '
+        for line in '  Filled source with a 4-byte pattern and cleared the target' \
+                    '  Copied 20 bytes from source offset 8 to target offset 30' \
+                    '  All 64 target bytes match the independent host calculation' \
+                    '  Overlapping same-buffer copy rejected locally: OVERLAP' \
+                    'Buffer fill and copy verified; every owner explicitly closed'; do
+            printf '%s\n' "$output" | grep -Fxq "$line"
+        done
     elif [ "$2" = opencl_managed_program ]; then
         for line in '  Device: ' 'Synchronous CPU compilation succeeded' 'Deliberate compilation failure: OpenCL' \
                     'Compiler log (' 'Programs and context explicitly closed'; do
@@ -99,6 +108,7 @@ qualify_example "$root/examples/capabilities" opencl_capabilities
 qualify_example "$root/examples/contexts" opencl_managed_context
 qualify_example "$root/examples/queues" opencl_managed_queue
 qualify_example "$root/examples/buffers" opencl_managed_buffer
+qualify_example "$root/examples/buffer_operations" opencl_buffer_operations
 qualify_example "$root/examples/programs" opencl_managed_program
 qualify_example "$root/examples/kernels" opencl_managed_kernel
 qualify_example "$root/examples/arguments" opencl_managed_arguments
@@ -114,7 +124,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer buffer_operations:opencl_buffer_operations programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

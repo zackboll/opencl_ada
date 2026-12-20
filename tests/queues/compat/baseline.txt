@@ -6,6 +6,8 @@ clCreateContextFromType
 clCreateKernel
 clCreateProgramWithSource
 clEnqueueBarrierWithWaitList
+clEnqueueCopyBuffer
+clEnqueueFillBuffer
 clEnqueueMarkerWithWaitList
 clEnqueueNDRangeKernel
 clEnqueueReadBuffer

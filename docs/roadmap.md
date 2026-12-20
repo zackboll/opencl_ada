@@ -22,7 +22,8 @@ regression test for later generated declarations.
 | OPENCL-014 | Nonblocking host transfers | [Qualification](qualification/opencl-014.md) of staging ownership, deferred access, queue recovery and read isolation |
 | OPENCL-COMPAT-001 | Portable OpenCL 1.2 baseline and optional queue entry point | [Qualification](qualification/opencl-compat-001.md) of direct imports, legacy and modern loaders, and native ownership |
 | OPENCL-COMPAT-002 | Structured version and capability discovery | Separate API and qualification; not part of optional entry-point resolution |
-| OPENCL-015 | Initial release qualification and Alire crate preparation | Audit the complete managed workflow, public API, supported platforms and packaged examples |
+| OPENCL-015 | Generated buffer operations and managed synchronous copy/fill | [Qualification](qualification/opencl-015.md) of six generated buffer commands, `cl_buffer_region` layout, Raw sub-buffers and rectangular transfers, and validated synchronous `Copy`/`Fill` |
+| Later | Initial release qualification and Alire crate preparation | Audit the complete managed workflow, public API, supported platforms and packaged examples |
 | Later | Extended programs and arguments, images, samplers | Qualify each feature separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
 | Later | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |

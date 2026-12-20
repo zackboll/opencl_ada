@@ -7,7 +7,10 @@ from ctypes import CDLL
 if __name__ == "__main__":
     soname = "libOpenCL.so.1"
     loader = CDLL(soname)
+    # OPENCL-015: the managed Copy/Fill imports and the four Raw-only region commands.
     for symbol in ("clCreateBuffer", "clRetainMemObject", "clReleaseMemObject", "clGetMemObjectInfo",
-                   "clEnqueueReadBuffer", "clEnqueueWriteBuffer"):
+                   "clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueCopyBuffer", "clEnqueueFillBuffer",
+                   "clCreateSubBuffer", "clEnqueueReadBufferRect", "clEnqueueWriteBufferRect",
+                   "clEnqueueCopyBufferRect", "clFinish"):
         getattr(loader, symbol)
         print(f"PASS: {soname} exports {symbol}")

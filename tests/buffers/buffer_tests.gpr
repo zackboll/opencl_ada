@@ -25,12 +25,15 @@ project Buffer_Tests is
    Mem_Wrappers := ("-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clRetainMemObject",
                     "-Wl,--wrap=clReleaseMemObject", "-Wl,--wrap=clGetMemObjectInfo",
                     "-Wl,--wrap=clEnqueueReadBuffer", "-Wl,--wrap=clEnqueueWriteBuffer");
+   Region_Wrappers := ("-Wl,--wrap=clCreateSubBuffer", "-Wl,--wrap=clEnqueueCopyBuffer",
+                       "-Wl,--wrap=clEnqueueFillBuffer", "-Wl,--wrap=clEnqueueReadBufferRect",
+                       "-Wl,--wrap=clEnqueueWriteBufferRect", "-Wl,--wrap=clEnqueueCopyBufferRect");
    package Linker is
       case Target is
          when "abi" =>
-            for Default_Switches ("Ada") use Mem_Wrappers;
+            for Default_Switches ("Ada") use Mem_Wrappers & Region_Wrappers;
          when "mock" =>
-            for Default_Switches ("Ada") use Mem_Wrappers &
+            for Default_Switches ("Ada") use Mem_Wrappers & Region_Wrappers &
               ("-pthread", "-Wl,--wrap=clCreateContextFromType", "-Wl,--wrap=clRetainContext",
                "-Wl,--wrap=clReleaseContext", "-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetDeviceIDs",
                "-Wl,--wrap=clCreateCommandQueue", "-Wl,--wrap=clRetainCommandQueue",

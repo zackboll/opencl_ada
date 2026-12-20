@@ -168,4 +168,161 @@ package body OpenCL.Buffers is
                           (if Host'Length = 0 then System.Null_Address else Host (Host'First)'Address),
                           Max_Transfer_Bytes, Budget);
    end Read;
+
+   --  Synchronous device commands ------------------------------------------
+
+   Validated : constant Command_Result :=
+     (State => Not_Enqueued, Rejected_At => No_Rejection,
+      Validation => (Kind => R.Success, Status => <>), others => <>);
+
+   function Reject
+     (Step : Command_Step; Kind : R.Failure_Kind := R.Invalid_Argument;
+      Status : R.Runtime_Status := (Present => False)) return Command_Result is
+     ((State => Not_Enqueued, Rejected_At => Step, Validation => (Kind, Status), others => <>));
+
+   --  Full-width modular byte counts: compare differences, never sums.
+   function Overlaps (First, Second, Length : D.Byte_Count) return Boolean is
+     (if First <= Second then Second - First < Length else First - Second < Length);
+
+   function Check_Range
+     (Owner : Buffer; Offset, Length : CL.Size_T; Step : Command_Step; Budget : D.Limits)
+      return Command_Result
+   is
+      Extent : constant Sizes.Result := Size (Owner, Budget);
+   begin
+      if Extent.Kind /= R.Success then
+         return Reject (Step, Extent.Kind, Extent.Status);
+      elsif Offset > Extent.Value or else Length > Extent.Value - Offset then
+         return Reject (Step);
+      end if;
+      return Validated;
+   end Check_Range;
+
+   function Check_Context
+     (Owner : Buffer; Expected : CL.Context; Step : Command_Step; Budget : D.Limits) return Command_Result
+   is
+      Actual : constant Context_Identities.Result := Associated_Context (Owner, Budget);
+   begin
+      if Actual.Kind /= R.Success then
+         return Reject (Step, Actual.Kind, Actual.Status);
+      elsif Actual.Value /= Expected then
+         return Reject (Step);
+      end if;
+      return Validated;
+   end Check_Context;
+
+   --  Query the queue context, then each buffer's context against it.
+   function Check_Contexts
+     (Queue : Q.Command_Queue; Source : Buffer; Destination : Buffer; Copying : Boolean; Budget : D.Limits)
+      return Command_Result
+   is
+      Parent : constant Q.Context_Identities.Result := Q.Associated_Context (Queue, Budget);
+      Result : Command_Result;
+   begin
+      if Parent.Kind /= R.Success then
+         return Reject (Queue_Context, Parent.Kind, Parent.Status);
+      end if;
+      if Copying then
+         Result := Check_Context (Source, Parent.Value, Source_Context, Budget);
+         if Result.Validation.Kind /= R.Success then
+            return Result;
+         end if;
+      end if;
+      return Check_Context (Destination, Parent.Value, Destination_Context, Budget);
+   end Check_Contexts;
+
+   --  Record an enqueue status; synchronize only an accepted command.
+   procedure Complete (Queue : Q.Command_Queue; Code : CL.Int; Result : in out Command_Result) is
+   begin
+      Result.Enqueue_Status := (True, Code);
+      if Code /= CL.Success then
+         Result.State := Enqueue_Failed;
+         return;
+      end if;
+      declare
+         Completion : constant CL.Int := CL.Finish (Q.Borrow (Queue));
+      begin
+         Result.Finish_Status := (True, Completion);
+         Result.State := (if Completion = CL.Success then Completed else Completion_Unknown);
+      end;
+   end Complete;
+
+   procedure Copy
+     (Queue : Q.Command_Queue; Source, Destination : Buffer;
+      Source_Offset, Destination_Offset, Length : D.Byte_Count;
+      Result : out Command_Result;
+      Max_Transfer_Bytes : D.Native_Size := Default_Max_Transfer_Bytes; Budget : D.Limits := D.Default_Limits)
+   is
+   begin
+      if not Q.Is_Open (Queue) or else not Is_Open (Source) or else not Is_Open (Destination) then
+         Result := Reject (Owners);
+      elsif Length = 0 then
+         Result := Reject (Zero_Length);
+      elsif not Fits_Native (Source_Offset) or else not Fits_Native (Destination_Offset)
+        or else not Fits_Native (Length)
+      then
+         Result := Reject (Representation, R.Resource_Limit);
+      elsif Length > D.Byte_Count (Max_Transfer_Bytes) then
+         Result := Reject (Transfer_Limit, R.Resource_Limit);
+      elsif Source.ID = Destination.ID and then Overlaps (Source_Offset, Destination_Offset, Length) then
+         Result := Reject (Overlap);
+      else
+         declare
+            From  : constant CL.Size_T := CL.Size_T (Source_Offset);
+            To    : constant CL.Size_T := CL.Size_T (Destination_Offset);
+            Count : constant CL.Size_T := CL.Size_T (Length);
+         begin
+            Result := Check_Range (Source, From, Count, Source_Range, Budget);
+            if Result.Validation.Kind = R.Success then
+               Result := Check_Range (Destination, To, Count, Destination_Range, Budget);
+            end if;
+            if Result.Validation.Kind = R.Success then
+               Result := Check_Contexts (Queue, Source, Destination, True, Budget);
+            end if;
+            if Result.Validation.Kind = R.Success then
+               Complete (Queue, CL.Enqueue_Copy_Buffer
+                           (Q.Borrow (Queue), Source.ID, Destination.ID, From, To, Count, 0, null, null),
+                         Result);
+            end if;
+         end;
+      end if;
+   end Copy;
+
+   procedure Fill
+     (Queue : Q.Command_Queue; Owner : Buffer; Pattern : aliased in Byte_Array;
+      Offset, Length : D.Byte_Count; Result : out Command_Result;
+      Max_Transfer_Bytes : D.Native_Size := Default_Max_Transfer_Bytes; Budget : D.Limits := D.Default_Limits)
+   is
+      Width : constant D.Byte_Count := Pattern'Length;
+   begin
+      if not Q.Is_Open (Queue) or else not Is_Open (Owner) then
+         Result := Reject (Owners);
+      elsif Length = 0 then
+         Result := Reject (Zero_Length);
+      elsif Width not in 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 then
+         Result := Reject (Pattern_Size);
+      elsif not Fits_Native (Offset) or else not Fits_Native (Length) then
+         Result := Reject (Representation, R.Resource_Limit);
+      elsif Offset mod Width /= 0 or else Length mod Width /= 0 then
+         Result := Reject (Alignment);
+      elsif Length > D.Byte_Count (Max_Transfer_Bytes) then
+         Result := Reject (Transfer_Limit, R.Resource_Limit);
+      else
+         declare
+            Start : constant CL.Size_T := CL.Size_T (Offset);
+            Count : constant CL.Size_T := CL.Size_T (Length);
+         begin
+            Result := Check_Range (Owner, Start, Count, Destination_Range, Budget);
+            if Result.Validation.Kind = R.Success then
+               Result := Check_Contexts (Queue, Owner, Owner, False, Budget);
+            end if;
+            if Result.Validation.Kind = R.Success then
+               Complete (Queue, CL.Enqueue_Fill_Buffer
+                           (Q.Borrow (Queue), Owner.ID, Pattern (Pattern'First)'Address, CL.Size_T (Width),
+                            Start, Count, 0, null, null),
+                         Result);
+            end if;
+         end;
+      end if;
+   end Fill;
 end OpenCL.Buffers;

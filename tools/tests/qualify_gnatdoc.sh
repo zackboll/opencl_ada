@@ -33,6 +33,13 @@ for entity in Default_Max_Transfer_Bytes Byte_Array Associated_Context Reference
     grep -Fqi "$entity" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes the managed buffer API'
+for entity in Copy Fill Command_State Command_Step Command_Result Completion_Unknown Enqueue_Status Finish_Status; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'never emulated' 'Overlap is detected only' 'clFinish'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes synchronous buffer copy and fill'
 for package in OpenCL.Discovery.Versions OpenCL.Discovery.Platforms OpenCL.Discovery.Devices; do
     page=$(grep -ilF "<h1>$package</h1>" "$out"/*.html)
     case "$package" in
