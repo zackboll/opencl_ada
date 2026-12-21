@@ -65,6 +65,9 @@ timeout -k 5 45 "$scratch/opencl12_native"
 cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
     tests/qualification/opencl12_buffers.c -lOpenCL -o "$scratch/opencl12_buffers"
 timeout -k 5 45 "$scratch/opencl12_buffers"
+cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
+    tests/qualification/opencl12_mapping.c -lOpenCL -o "$scratch/opencl12_mapping"
+timeout -k 5 45 "$scratch/opencl12_mapping"
 
 live() (
     dir=$1; stem=$2; mode=$3; shift 3

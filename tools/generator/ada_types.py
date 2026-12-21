@@ -152,7 +152,10 @@ def resolve(registry, name):
     return Scalar(scalar.bits, scalar.signed, alignment), chain
 
 
-def lower_declarator(registry, decl, *, result=False, source_pointer=None):
+def lower_declarator(registry, decl, *, result=False, source_pointer=None, address_result=False):
+    """Lower one declarator. address_result admits exactly an unqualified
+    `void *` result (rendered as System.Address); any other pointer result,
+    including `const void *` or a typed pointer, stays unsupported."""
     if decl is None:
         raise RegistryError("missing command return type")
     if decl.kind != "object":
@@ -163,7 +166,8 @@ def lower_declarator(registry, decl, *, result=False, source_pointer=None):
         raise Unsupported("source pointer array requires const char **")
     if decl.pointers > 1 and source_pointer is None:
         raise Unsupported("pointer-to-pointer declarator")
-    if result and decl.pointers:
+    if result and decl.pointers and not (
+            address_result and (decl.base, decl.pointers, decl.const) == ("void", 1, False)):
         raise Unsupported("pointer result")
     if decl.const and not decl.pointers:
         raise Unsupported("const-qualified declarator")

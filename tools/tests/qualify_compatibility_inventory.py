@@ -19,7 +19,9 @@ class InventoryFixtures(unittest.TestCase):
 
     def test_positive(self):
         inventory = validate(self.managed, self.evidence)
-        self.assertEqual(len(inventory), 160)
+        self.assertEqual(len(inventory), 173)
+        self.assertIn("clRetainMemObject", inventory["Buffers.Mapping.Map#1"]["commands"])
+        self.assertEqual(inventory["Buffers.Mapping.Unmap"]["minimum_core"], "1.0")
         self.assertEqual(inventory["Buffers.Fill"]["minimum_core"], "1.2")
         self.assertIn("clFinish", inventory["Buffers.Copy"]["commands"])
         self.assertIn("CL_PROGRAM_BINARY_TYPE", inventory["Execution.Run"]["selectors"])
@@ -130,6 +132,33 @@ class InventoryFixtures(unittest.TestCase):
             validate(self.managed, self.changed(
                 self.evidence, "buffer-commands|NOT_EXECUTED|NOT_EXECUTED|buffer_live/buffer_live",
                 "buffer-commands|PASS|PASS|buffer_live/buffer_live"))
+
+    def test_opencl016_mapping_controls(self):
+        mapping = ("Buffers.Mapping|Map#1 Map#2|1.0|clEnqueueMapBuffer clRetainMemObject clRetainCommandQueue "
+                   "clReleaseMemObject clReleaseCommandQueue $range|-|valid-buffer-range|buffer-mapping")
+        for old, new, diagnostic in (
+            (mapping, mapping.replace("|1.0|", "|1.2|"), r"inconsistent core minimum: Buffers\.Mapping"),
+            (mapping, mapping.replace(" clRetainMemObject", ""),
+             r"audited native dependency mismatch: Buffers\.Mapping\.Map#1/commands"),
+            (mapping, mapping.replace(" clRetainCommandQueue", ""),
+             r"audited native dependency mismatch: Buffers\.Mapping\.Map#1/commands"),
+            ("Buffers.Mapping|Synchronize|1.0|clFinish clGetEventInfo|",
+             "Buffers.Mapping|Synchronize|1.0|clGetEventInfo|",
+             r"audited native dependency mismatch: Buffers\.Mapping\.Synchronize/commands"),
+            ("Buffers.Mapping|Unmap|1.0|clEnqueueUnmapMemObject|-|-|buffer-mapping",
+             "Buffers.Mapping|Unmap|1.0|clEnqueueUnmapMemObject|-|-|buffer",
+             r"operation-specific evidence mismatch: Buffers\.Mapping\.Unmap"),
+            ("Buffers.Mapping|Read Write|-|-|-|-|buffer-mapping\n", "",
+             r"missing=\['Buffers\.Mapping\.Read', 'Buffers\.Mapping\.Write'\]"),
+        ):
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, diagnostic):
+                validate(self.changed(self.managed, old, new), self.evidence)
+        # Neither a mock nor a well-formed PASS claim promotes the new profile.
+        for new in ("buffer-mapping|PASS|PASS|buffer_map/buffer_live", "buffer-mapping|PASS|PASS|buffer_live/buffer_live"):
+            with self.subTest(new=new), self.assertRaisesRegex(
+                    ValueError, "unsupported promotion or non-live witness: buffer-mapping"):
+                validate(self.managed, self.changed(
+                    self.evidence, "buffer-mapping|NOT_EXECUTED|NOT_EXECUTED|buffer_live/buffer_live", new))
 
     def test_r1_alias_erasure(self):
         with patch.dict(DEPENDENCIES, {"$range": DEPENDENCIES["$range"].replace(" CL_MEM_CONTEXT", "")}):

@@ -70,6 +70,13 @@ Buffers|Write|1.0|clEnqueueWriteBuffer $range|-|valid-buffer-range|buffer
 Buffers|Read|1.0|clEnqueueReadBuffer $range|-|valid-buffer-range|buffer
 Buffers|Copy|1.0|clEnqueueCopyBuffer clFinish $range|-|valid-buffer-range|buffer-commands
 Buffers|Fill|1.2|clEnqueueFillBuffer clFinish $range|-|valid-buffer-range|buffer-commands
+Buffers.Mapping|Map#1 Map#2|1.0|clEnqueueMapBuffer clRetainMemObject clRetainCommandQueue clReleaseMemObject clReleaseCommandQueue $range|-|valid-buffer-range|buffer-mapping
+Buffers.Mapping|Is_Mapped Length Access_Mode State Status|-|-|-|-|buffer-mapping
+Buffers.Mapping|Read Write|-|-|-|-|buffer-mapping
+Buffers.Mapping|Unmap|1.0|clEnqueueUnmapMemObject|-|-|buffer-mapping
+Buffers.Mapping|Synchronize|1.0|clFinish clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-|buffer-mapping
+Buffers.Mapping|Close|1.0|clReleaseEvent clReleaseMemObject clReleaseCommandQueue|-|-|buffer-mapping
+Buffers.Mapping|Finalize|1.0|clEnqueueUnmapMemObject clFinish clGetEventInfo clReleaseEvent clReleaseMemObject clReleaseCommandQueue|CL_EVENT_COMMAND_EXECUTION_STATUS|-|buffer-mapping
 Programs|Create_From_Source|1.0|clCreateProgramWithSource|-|-|program
 Programs|Close Finalize|1.0|clReleaseProgram|-|-|program
 Programs|Is_Open Borrow|-|-|-|-|program

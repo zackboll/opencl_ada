@@ -115,6 +115,8 @@ package OpenCL.Raw is
    --  Sub-buffer origin and size in bytes, both native size_t (core 1.1).
    --  @field Origin Byte offset in the parent, aligned to the device base alignment.
    --  @field Size Positive byte length of the region.
+   type Map_Flags is new Interfaces.Unsigned_64;
+   --  Full-width unsigned map flag bitfield (core 1.0).
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -314,6 +316,13 @@ package OpenCL.Raw is
    Command_Write_Buffer_Rect : constant Command_Type := 16#1202#;
    Command_Copy_Buffer_Rect : constant Command_Type := 16#1203#;
    Command_Fill_Buffer : constant Command_Type := 16#1207#;
+   Map_Read : constant Map_Flags := 16#1#;
+   Map_Write : constant Map_Flags := 16#2#;
+   Map_Write_Invalidate_Region : constant Map_Flags := 16#4#;
+   Mem_Map_Count : constant Mem_Info := 16#1104#;
+   Map_Failure : constant Int := -12;
+   Command_Map_Buffer : constant Command_Type := 16#11FB#;
+   Command_Unmap_Mem_Object : constant Command_Type := 16#11FD#;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -984,6 +993,52 @@ package OpenCL.Raw is
    --  @param Src_Slice_Pitch Source bytes per slice, or zero.
    --  @param Dst_Row_Pitch Destination bytes per row, or zero.
    --  @param Dst_Slice_Pitch Destination bytes per slice, or zero.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Map_Buffer
+     (Item                    : Command_Queue;
+      Buffer                  : Mem;
+      Blocking_Map            : Bool;
+      Flags                   : Map_Flags;
+      Offset                  : Size_T;
+      Size                    : Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event;
+      Errcode_Ret             : access Int) return System.Address
+     with Import, Convention => C, External_Name => "clEnqueueMapBuffer";
+   --  Enqueue a buffer map (core 1.0) and return the mapped host address. A
+   --  blocking map returns after the region is accessible; a nonblocking map's
+   --  address must not be used until the map command completes. Access stops
+   --  once a matching unmap is enqueued. The result is null on failure.
+   --  @param Item A live host command queue.
+   --  @param Buffer A live buffer in the queue's context.
+   --  @param Blocking_Map CL_TRUE or CL_FALSE.
+   --  @param Flags Map_Read, Map_Write, both, or Map_Write_Invalidate_Region alone.
+   --  @param Offset Byte offset of the mapped region.
+   --  @param Size Positive number of bytes to map.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return The mapped host address, or System.Null_Address on failure.
+
+   function Enqueue_Unmap_Mem_Object
+     (Item                    : Command_Queue;
+      Memory                  : Mem;
+      Mapped_Ptr              : System.Address;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueUnmapMemObject";
+   --  Enqueue an unmap (core 1.0) of an address returned by a map of Memory.
+   --  Success means the command was accepted, not that the unmap completed.
+   --  @param Item A live host command queue.
+   --  @param Memory The mapped live memory object in the queue's context.
+   --  @param Mapped_Ptr The exact address returned by the matching map.
    --  @param Num_Events_In_Wait_List Length of the native wait list.
    --  @param Event_Wait_List Null or access to the first contiguous event handle.
    --  @param Event_Ret Optional writable event handle storage.

@@ -32,10 +32,16 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clEnqueueFillBuffer": "Enqueue_Fill_Buffer",
             "clEnqueueReadBufferRect": "Enqueue_Read_Buffer_Rect",
             "clEnqueueWriteBufferRect": "Enqueue_Write_Buffer_Rect",
-            "clEnqueueCopyBufferRect": "Enqueue_Copy_Buffer_Rect"}
+            "clEnqueueCopyBufferRect": "Enqueue_Copy_Buffer_Rect",
+            "clEnqueueMapBuffer": "Enqueue_Map_Buffer",
+            "clEnqueueUnmapMemObject": "Enqueue_Unmap_Mem_Object"}
 # Buffer commands that enqueue work: same queue and event-output naming.
 BUFFER_ENQUEUES = ("clEnqueueCopyBuffer", "clEnqueueFillBuffer", "clEnqueueReadBufferRect",
-                   "clEnqueueWriteBufferRect", "clEnqueueCopyBufferRect")
+                   "clEnqueueWriteBufferRect", "clEnqueueCopyBufferRect",
+                   "clEnqueueMapBuffer", "clEnqueueUnmapMemObject")
+# Commands whose result is exactly an unqualified `void *` host address. The
+# lowering still checks the declarator; every other pointer result is rejected.
+POINTER_RESULTS = frozenset({"clEnqueueMapBuffer"})
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
@@ -55,7 +61,8 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_event_info": "Event_Info", "cl_command_type": "Command_Type", "cl_profiling_info": "Profiling_Info",
          "cl_version": "Version_Number", "cl_version_khr": "Version_Number_KHR",
          "cl_name_version": "Name_Version", "cl_name_version_khr": "Name_Version_KHR",
-         "cl_buffer_create_type": "Buffer_Create_Type", "cl_buffer_region": "Buffer_Region"}
+         "cl_buffer_create_type": "Buffer_Create_Type", "cl_buffer_region": "Buffer_Region",
+         "cl_map_flags": "Map_Flags"}
 
 # Exact record shapes qualified against cl.h and cl_ext.h. The lowering takes
 # member spelling, ordering, scalar representation and extent from the registry.
@@ -98,6 +105,9 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                   ("clRetainMemObject", "clReleaseMemObject", "clGetMemObjectInfo")},
                ("clCreateSubBuffer", "buffer_create_type"): "Create_Type",
                ("clCreateSubBuffer", "buffer_create_info"): "Create_Info",
+               # The default formal would collide with the Map_Flags subtype mark.
+               ("clEnqueueMapBuffer", "map_flags"): "Flags",
+               ("clEnqueueUnmapMemObject", "memobj"): "Memory",
                **{(name, "event"): "Event_Ret" for name in
                    ("clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel",
                     "clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList", *BUFFER_ENQUEUES)},
@@ -286,6 +296,13 @@ CONSTANTS = {
     "CL_COMMAND_WRITE_BUFFER_RECT": ("Command_Write_Buffer_Rect", "cl_command_type"),
     "CL_COMMAND_COPY_BUFFER_RECT": ("Command_Copy_Buffer_Rect", "cl_command_type"),
     "CL_COMMAND_FILL_BUFFER": ("Command_Fill_Buffer", "cl_command_type"),
+    "CL_MAP_READ": ("Map_Read", "cl_map_flags"),
+    "CL_MAP_WRITE": ("Map_Write", "cl_map_flags"),
+    "CL_MAP_WRITE_INVALIDATE_REGION": ("Map_Write_Invalidate_Region", "cl_map_flags"),
+    "CL_MEM_MAP_COUNT": ("Mem_Map_Count", "cl_mem_info"),
+    "CL_MAP_FAILURE": ("Map_Failure", "cl_int"),
+    "CL_COMMAND_MAP_BUFFER": ("Command_Map_Buffer", "cl_command_type"),
+    "CL_COMMAND_UNMAP_MEM_OBJECT": ("Command_Unmap_Mem_Object", "cl_command_type"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

@@ -8,9 +8,11 @@ clCreateProgramWithSource
 clEnqueueBarrierWithWaitList
 clEnqueueCopyBuffer
 clEnqueueFillBuffer
+clEnqueueMapBuffer
 clEnqueueMarkerWithWaitList
 clEnqueueNDRangeKernel
 clEnqueueReadBuffer
+clEnqueueUnmapMemObject
 clEnqueueWriteBuffer
 clFinish
 clFlush

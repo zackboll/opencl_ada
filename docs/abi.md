@@ -50,7 +50,8 @@ the exact integrated revision count as qualification.
 
 Managed code links directly only to core OpenCL 1.2 or earlier exports. The
 1.2 floor comes from `clEnqueueMarkerWithWaitList`,
-`clEnqueueBarrierWithWaitList` and `clEnqueueFillBuffer`. The generated Raw declarations remain intact:
+`clEnqueueBarrierWithWaitList` and `clEnqueueFillBuffer`; the mapping imports
+`clEnqueueMapBuffer` and `clEnqueueUnmapMemObject` are core 1.0. The generated Raw declarations remain intact:
 calling `OpenCL.Raw.Create_Command_Queue_With_Properties` directly still
 requires its core 2.0 export. Merely using other Raw declarations does not.
 
@@ -192,6 +193,29 @@ compares the `Buffer_Region` size, alignment and field offsets, the create
 type and all new constants, and one call to each import with distinct
 `size_t` values above 32 bits in every scalar, origin, region and pitch slot,
 exact pointer identity, two ordered events and writable event output.
+
+### Buffer mapping
+
+| Minimum OpenCL | Raw imports and constants |
+| --- | --- |
+| 1.0 | `Enqueue_Map_Buffer`, `Enqueue_Unmap_Mem_Object`, `Map_Flags`, `Map_Read`, `Map_Write`, `Mem_Map_Count`, `Map_Failure`, `Command_Map_Buffer`, `Command_Unmap_Mem_Object` |
+| 1.2 | `Map_Write_Invalidate_Region` |
+
+`Enqueue_Map_Buffer` is the only generated import with a pointer result. The
+generator admits exactly an unqualified `void *` result for commands listed
+in `policy.POINTER_RESULTS` and renders it as `System.Address`; `const void *`,
+typed and double-pointer results stay unsupported, and `clEnqueueMapImage`
+remains unsupported. `Map_Flags` is a distinct full-width 64-bit bitfield.
+`Errcode_Ret` and `Event_Ret` are writable thin pointers, and offset and size
+are native `Size_T`. Pass the address returned by the map unchanged as
+`Mapped_Ptr`.
+
+The [independent map oracle](../tests/buffers/abi/map_oracle.c) statically
+asserts both wrapped prototypes against `cl.h`, compares the flag and
+pointer layouts and all seven new constants, and checks flag values with a
+bit above 62, `size_t` offsets and sizes above 32 bits, nullable wait lists,
+event and status outputs, the returned pointer, a null result with
+`CL_MAP_FAILURE`, and exact pointer identity on unmap.
 
 ## Event commands and metadata
 

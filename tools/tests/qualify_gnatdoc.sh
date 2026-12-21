@@ -40,6 +40,16 @@ for phrase in 'never emulated' 'Overlap is detected only' 'clFinish'; do
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes synchronous buffer copy and fill'
+page=$(grep -ilF '<h1>OpenCL.Buffers.Mapping</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Mapped_Region Map Is_Mapped Length Access_Mode Read Write Unmap Synchronize Close \
+              Map_Mode Region_State Map_Result Unmap_Result Synchronization_Result Cleanup_Result; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'FINALIZATION MAY BLOCK INDEFINITELY' 'never resubmitted' 'immediately' 'deliberately abandoned'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes managed buffer mapping'
 for package in OpenCL.Discovery.Versions OpenCL.Discovery.Platforms OpenCL.Discovery.Devices; do
     page=$(grep -ilF "<h1>$package</h1>" "$out"/*.html)
     case "$package" in

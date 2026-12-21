@@ -880,3 +880,81 @@ class PinnedRegistryTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn(name, emitted["enum"])
                 self.assertIn(line, ada)
+
+    # OPENCL-016: buffer mapping.
+
+    def test_map_command_signatures_and_membership(self):
+        event = ["UInt", "access constant Event", "access Event"]
+        for name, formals, result, lowered in (
+            ("clEnqueueMapBuffer",
+             ["command_queue", "buffer", "blocking_map", "map_flags", "offset", "size",
+              "num_events_in_wait_list", "event_wait_list", "event", "errcode_ret"],
+             "System.Address",
+             ["Command_Queue", "Mem", "Bool", "Map_Flags", "Size_T", "Size_T", *event, "access Int"]),
+            ("clEnqueueUnmapMemObject",
+             ["command_queue", "memobj", "mapped_ptr", "num_events_in_wait_list", "event_wait_list", "event"],
+             "Int", ["Command_Queue", "Mem", "System.Address", *event]),
+        ):
+            with self.subTest(name=name):
+                cmd = self.api.commands[name]
+                self.assertEqual([p.name for p in cmd.parameters], formals)
+                self.assertIn(("suffix", "CL_API_SUFFIX__VERSION_1_0"), cmd.annotations)
+                self.assertEqual([m.owner for m in self.api.memberships["command", name]
+                                  if m.kind == "feature" and m.action == "require"], ["CL_VERSION_1_0"])
+                lowered_result, args = commands.lower(self.api, cmd)
+                self.assertEqual(lowered_result.render(policy.TYPES), result)
+                self.assertEqual([a.render(policy.TYPES) for a in args], lowered)
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertIn("      Flags                   : Map_Flags;\n", ada)
+        self.assertIn("      Errcode_Ret             : access Int) return System.Address\n"
+                      '     with Import, Convention => C, External_Name => "clEnqueueMapBuffer";', ada)
+        self.assertIn("      Memory                  : Mem;\n      Mapped_Ptr              : System.Address;\n", ada)
+        self.assertEqual(emitted["command"]["clEnqueueUnmapMemObject"], "Enqueue_Unmap_Mem_Object")
+
+    def test_map_pointer_qualifiers(self):
+        mapped = self.api.commands["clEnqueueMapBuffer"].result
+        self.assertEqual((mapped.base, mapped.pointers, mapped.const), ("void", 1, False))
+        unmap = self.api.commands["clEnqueueUnmapMemObject"].parameters[2]
+        self.assertEqual((unmap.name, unmap.type.base, unmap.type.pointers, unmap.type.const),
+                         ("mapped_ptr", "void", 1, False))
+        errcode = self.api.commands["clEnqueueMapBuffer"].parameters[-1]
+        self.assertEqual((errcode.type.base, errcode.type.pointers, errcode.type.const), ("cl_int", 1, False))
+
+    def test_pointer_result_exception_is_narrow(self):
+        cmd = self.api.commands["clEnqueueMapBuffer"]
+        # Not selected: still rejected even with the exact void * form.
+        with patch.object(policy, "POINTER_RESULTS", frozenset()), \
+                self.assertRaisesRegex(Unsupported, "pointer result"):
+            commands.lower(self.api, cmd)
+        # Selected, but a qualified, typed, or double pointer result is rejected.
+        for kwargs, diagnostic in (({"const": True}, "pointer result"),
+                                   ({"base": "cl_int"}, "pointer result"),
+                                   ({"pointers": 2}, "pointer-to-pointer")):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(Unsupported, diagnostic):
+                commands.lower(self.api, replace(cmd, result=replace(cmd.result, **kwargs)))
+        # Image mapping keeps its void * result unsupported.
+        with self.assertRaisesRegex(Unsupported, "pointer result"):
+            commands.dependencies(self.api, self.api.commands["clEnqueueMapImage"])
+        with patch.object(policy, "POINTER_RESULTS", frozenset({"clEnqueueMapBuffer", "clEnqueueMapImage"})), \
+                self.assertRaisesRegex(RegistryError, "address result selected for an unselected command"):
+            emit.raw(self.api, self.pins)
+
+    def test_map_flags_and_constants(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertEqual(emitted["type"]["cl_map_flags"], "Map_Flags")
+        self.assertIn("   type Map_Flags is new Interfaces.Unsigned_64;", ada)
+        for name, line in (("CL_MAP_READ", "Map_Read : constant Map_Flags := 16#1#;"),
+                           ("CL_MAP_WRITE", "Map_Write : constant Map_Flags := 16#2#;"),
+                           ("CL_MAP_WRITE_INVALIDATE_REGION",
+                            "Map_Write_Invalidate_Region : constant Map_Flags := 16#4#;"),
+                           ("CL_MEM_MAP_COUNT", "Mem_Map_Count : constant Mem_Info := 16#1104#;"),
+                           ("CL_MAP_FAILURE", "Map_Failure : constant Int := -12;"),
+                           ("CL_COMMAND_MAP_BUFFER", "Command_Map_Buffer : constant Command_Type := 16#11FB#;"),
+                           ("CL_COMMAND_UNMAP_MEM_OBJECT",
+                            "Command_Unmap_Mem_Object : constant Command_Type := 16#11FD#;")):
+            with self.subTest(name=name):
+                self.assertIn(name, emitted["enum"])
+                self.assertIn(line, ada)
+        # CL_MAP_WRITE_INVALIDATE_REGION is required by the 1.2 feature, not 1.0.
+        self.assertEqual([m.owner for m in self.api.memberships["enum", "CL_MAP_WRITE_INVALIDATE_REGION"]
+                          if m.kind == "feature" and m.action == "require"], ["CL_VERSION_1_2"])

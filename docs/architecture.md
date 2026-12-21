@@ -30,6 +30,7 @@ preserved and there is no implicit fallback.
 | [`OpenCL.Contexts`](../src/opencl-contexts.ads) | Limited `Context`, `Create` overloads, `Close`, `Is_Open`, `Borrow`, `Reference_Count`, `Number_Of_Devices`, `Associated_Devices`, `Platform_Property`, and scalar result instances `Counts` and `Platforms` |
 | [`OpenCL.Command_Queues`](../src/opencl-command_queues.ads) | Limited queue owner, explicit legacy and property-based creation, four metadata queries, `Flush` and `Finish` |
 | [`OpenCL.Buffers`](../src/opencl-buffers.ads) | Limited buffer owner, five metadata queries, bounded host `Write` and `Read`, synchronous device `Copy` and `Fill` |
+| [`OpenCL.Buffers.Mapping`](../src/opencl-buffers-mapping.ads) | Limited `Mapped_Region` owner: blocking `Map` (mode and flag-mask forms), `Is_Mapped`, `Length`, `Access_Mode`, `State`, `Status`, bounded `Read` and `Write`, `Unmap`, `Synchronize`, `Close` |
 | [`OpenCL.Programs`](../src/opencl-programs.ads) | Limited source program owner, four program metadata queries, synchronous `Build`, and three per-device build queries |
 | [`OpenCL.Kernels`](../src/opencl-kernels.ads) | Limited named kernel owner, six kernel information queries, and five explicit-device work-group queries |
 
@@ -338,6 +339,104 @@ not detect that aliased case; see the [qualification record](qualification/openc
 Sub-buffers (`Create_Sub_Buffer` with `Buffer_Region`) and rectangular
 reads, writes and copies are Raw only. Managed sub-buffer ownership and
 managed rectangular transfers are deferred.
+
+## Managed mapped regions
+
+[`OpenCL.Buffers.Mapping`](../src/opencl-buffers-mapping.ads) gives bounded
+host access to one **blocking** mapping (`clEnqueueMapBuffer`, core 1.0;
+`Write_Invalidate` uses a core 1.2 flag). The mapped address is never
+exposed: `Read` and `Write` copy between the region and Ada `Byte_Array`
+values, checking the state, the access mode, `Offset <= Length`,
+`Bytes <= Length - Offset` (no sum is formed) and a per-call
+`Max_Access_Bytes`. Mapping is not claimed to be zero-copy, pinned or faster
+than `Buffers.Read`/`Write`.
+
+| `Map_Mode` | Native flags | `Read` | `Write` |
+| --- | --- | --- | --- |
+| `Read_Only` | `CL_MAP_READ` | yes | refused |
+| `Write_Only` | `CL_MAP_WRITE` | refused | yes |
+| `Read_Write` | `CL_MAP_READ \| CL_MAP_WRITE` | yes | yes |
+| `Write_Invalidate` | `CL_MAP_WRITE_INVALIDATE_REGION` | refused (contents unspecified) | yes |
+
+The flag-mask `Map` overload accepts exactly these four masks; zero, unknown
+bits and any combination of `CL_MAP_WRITE_INVALIDATE_REGION` with
+`CL_MAP_READ` or `CL_MAP_WRITE` are rejected at `Flags` before any native
+call. Validation then checks a positive length, `size_t` and host-offset
+representability, `Max_Map_Bytes`, the checked buffer range, and the queue
+and buffer contexts (native statuses preserved), in `Map_Step` order.
+
+### References and lifetime
+
+Before mapping, the region retains the buffer and then the queue
+(`clRetainMemObject`, `clRetainCommandQueue`). A failed queue retain rolls
+back the buffer retain; a failed rollback leaves exactly that reference as
+`Cleanup_Debt`. The region stores only native handles it owns, never an Ada
+access to the original owners, which may then be closed or finalized while
+the region stays usable. The buffer reference is needed until the unmap has
+completed and the queue reference until then too, since the unmap and the
+recovery `clFinish` use it.
+
+### State machine
+
+| State | Host access | Operations |
+| --- | --- | --- |
+| `Empty` | none | `Map`; `Close` is a no-op |
+| `Mapped` | by mode | `Read`, `Write`, `Unmap`; `Close` refuses |
+| `Unmap_Pending` | **none** | `Synchronize`; `Close` refuses |
+| `Unmapped` | none | `Close` |
+| `Failed` | none | `Close` (if the mapping state is unknown, the buffer reference is abandoned; the event and queue references are released) |
+| `Cleanup_Debt` | none | `Close` retries exactly the failed releases |
+
+- **Map.** `clEnqueueMapBuffer` is called once with `CL_TRUE`, no wait list
+  and no event. Success requires `CL_SUCCESS` and a non-null address. A
+  specified failure (non-success, null) rolls both references back. Success
+  with null, failure with a non-null address, or an unwritten status is
+  `Inconsistent`: the address is never adopted, the region is `Failed`, and
+  the buffer reference is never released because a mapping may exist.
+- **Unmap.** `clEnqueueUnmapMemObject` is called once on the retained queue
+  with the exact mapped address and an event output. A failure without an
+  event creates no command, so the region stays `Mapped` and the caller may
+  call `Unmap` again. Any acceptance ends host access **before** the call
+  returns, and the region becomes `Unmap_Pending`; it is never submitted
+  again. Success without an event, or a failure that writes an event, is
+  reported as `Inconsistent`; that event is never adopted or released.
+- **Synchronize.** One `clFinish` on the retained queue (it waits for all
+  earlier work on that queue), then one `CL_EVENT_COMMAND_EXECUTION_STATUS`
+  query. `CL_COMPLETE` gives `Unmapped`. A negative status (failed unmap
+  command) or a nonterminal status after a successful `Finish`, or no event,
+  gives `Failed` with the mapping state unknown. A failed `Finish` or status
+  query keeps `Unmap_Pending`, so unrelated synchronization failures can be
+  recovered by calling `Synchronize` again. A status query is never treated
+  as host synchronization on its own.
+- **Close and finalization.** `Close` never blocks or waits; it refuses
+  `Mapped` and `Unmap_Pending`. Finalization of a `Mapped` region submits its
+  single unmap; an `Unmap_Pending` region is synchronized once (one
+  `clFinish`, then one status query). Then one of three cleanups applies:
+
+  | Outcome | State left | Unmap event | Buffer | Queue |
+  | --- | --- | --- | --- | --- |
+  | `CL_COMPLETE` after a successful `Finish` | `Unmapped`, then `Close` | released | released | released |
+  | Unresolved: unmap rejected, failed `Finish` or failed status query | `Mapped` or `Unmap_Pending` | abandoned if owned | abandoned | abandoned |
+  | Mapping state unknown: after a successful `Finish`, a failed unmap command, a nonterminal status or no event; or a contradictory map | `Failed`, then `Close` | released if owned | **abandoned** | released |
+
+  In the unresolved case, finalization cannot clean up safely, so it
+  abandons every reference the region still holds. In the unknown case,
+  `clFinish` has already returned and the region is `Failed`, as after an
+  explicit `Synchronize`. `Close` then deliberately abandons only the buffer
+  reference, because no specified operation can prove that the mapping
+  ended, and releases the references that are independently safe to release.
+  A failed release at scope exit leaks that reference. Exceptions are
+  contained; any reference not yet released when one occurs is abandoned.
+  **Finalization can block indefinitely** in `clFinish`; use explicit
+  `Unmap`, `Synchronize` and `Close` to observe every outcome.
+
+`CL_MEM_MAP_COUNT` is generated for diagnostics only. The specification
+states the returned count is immediately stale, so it is never used to
+decide state. While a region is mapped for writing, no enqueued command may
+access the buffer, its sub-buffers or parent; while mapped for reading, none
+may write them. The binding does not detect conflicting commands or
+overlapping maps between owners. See the [qualification record](qualification/opencl-016.md)
+for the specification audit.
 
 ## Managed nonblocking transfers
 

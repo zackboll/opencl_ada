@@ -155,9 +155,33 @@ MEMORY_DOCS["clEnqueueCopyBufferRect"] = [
     "@param Src_Slice_Pitch Source bytes per slice, or zero.",
     "@param Dst_Row_Pitch Destination bytes per row, or zero.",
     "@param Dst_Slice_Pitch Destination bytes per slice, or zero.", *_WAIT_DOCS]
+MEMORY_DOCS["clEnqueueMapBuffer"] = [
+    "Enqueue a buffer map (core 1.0) and return the mapped host address. A",
+    "blocking map returns after the region is accessible; a nonblocking map's",
+    "address must not be used until the map command completes. Access stops",
+    "once a matching unmap is enqueued. The result is null on failure.",
+    "@param Item A live host command queue.",
+    "@param Buffer A live buffer in the queue's context.",
+    "@param Blocking_Map CL_TRUE or CL_FALSE.",
+    "@param Flags Map_Read, Map_Write, both, or Map_Write_Invalidate_Region alone.",
+    "@param Offset Byte offset of the mapped region.",
+    "@param Size Positive number of bytes to map.",
+    "@param Num_Events_In_Wait_List Length of the native wait list.",
+    "@param Event_Wait_List Null or access to the first contiguous event handle.",
+    "@param Event_Ret Optional writable event handle storage.",
+    "@param Errcode_Ret Optional writable status storage.",
+    "@return The mapped host address, or System.Null_Address on failure.",
+]
+MEMORY_DOCS["clEnqueueUnmapMemObject"] = [
+    "Enqueue an unmap (core 1.0) of an address returned by a map of Memory.",
+    "Success means the command was accepted, not that the unmap completed.",
+    "@param Item A live host command queue.",
+    "@param Memory The mapped live memory object in the queue's context.",
+    "@param Mapped_Ptr The exact address returned by the matching map.", *_WAIT_DOCS]
 
 TYPE_COMMENTS = {
     "cl_buffer_create_type": "Selector for the layout of sub-buffer creation information.",
+    "cl_map_flags": "Full-width unsigned map flag bitfield (core 1.0).",
     "cl_buffer_region": "Sub-buffer origin and size in bytes, both native size_t (core 1.1).\n"
                         "   --  @field Origin Byte offset in the parent, aligned to the device base alignment.\n"
                         "   --  @field Size Positive byte length of the region.",
@@ -260,6 +284,8 @@ def raw(registry, pins):
     for name, (_, c_type) in policy.CONSTANTS.items():
         if c_type not in policy.TYPES:
             raise RegistryError(f"{name}: select Ada mapping for {c_type}")
+    if policy.POINTER_RESULTS - policy.COMMANDS.keys():
+        raise RegistryError("address result selected for an unselected command")
     if policy.NULL_HANDLES.keys() - policy.TYPES.keys():
         raise RegistryError("null handle selected without an Ada type mapping")
     if policy.PROPERTY_KEYS.keys() - policy.CONSTANTS.keys():
