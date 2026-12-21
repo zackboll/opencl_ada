@@ -1,0 +1,11 @@
+name = "opencl_buffer_operations"
+description = "Standalone synchronous OpenCL buffer fill and copy example"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_buffer_operations"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

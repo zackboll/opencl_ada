@@ -19,7 +19,9 @@ class InventoryFixtures(unittest.TestCase):
 
     def test_positive(self):
         inventory = validate(self.managed, self.evidence)
-        self.assertEqual(len(inventory), 158)
+        self.assertEqual(len(inventory), 160)
+        self.assertEqual(inventory["Buffers.Fill"]["minimum_core"], "1.2")
+        self.assertIn("clFinish", inventory["Buffers.Copy"]["commands"])
         self.assertIn("CL_PROGRAM_BINARY_TYPE", inventory["Execution.Run"]["selectors"])
         self.assertIn("CL_EVENT_CONTEXT", inventory["Events.Transfers.Enqueue_Read"]["selectors"])
         self.assertEqual(len(inventory["Execution.Run"]["qualification"]), 6)
@@ -102,6 +104,32 @@ class InventoryFixtures(unittest.TestCase):
         ):
             with self.subTest(old=old), self.assertRaisesRegex(ValueError, diagnostic):
                 validate(self.changed(self.managed, old, new), self.evidence)
+
+    def test_opencl015_buffer_command_controls(self):
+        for old, new, diagnostic in (
+            ("Buffers|Fill|1.2|", "Buffers|Fill|1.0|", r"inconsistent core minimum: Buffers\.Fill"),
+            ("Buffers|Copy|1.0|clEnqueueCopyBuffer clFinish $range",
+             "Buffers|Copy|1.0|clEnqueueCopyBuffer $range",
+             r"audited native dependency mismatch: Buffers\.Copy/commands"),
+            ("clFinish $range|-|valid-buffer-range|buffer-commands\nBuffers|Fill",
+             "clFinish $range|-|valid-buffer-range|buffer\nBuffers|Fill",
+             r"operation-specific evidence mismatch: Buffers\.Copy"),
+        ):
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, diagnostic):
+                validate(self.changed(self.managed, old, new), self.evidence)
+        # Promoting the new profile from mocks or from runs that predate it.
+        for old, new, diagnostic in (
+            ("buffer-commands|NOT_EXECUTED|NOT_EXECUTED|buffer_live/buffer_live",
+             "buffer-commands|PASS|PASS|buffer_mock/buffer_live", "unsupported promotion or non-live witness"),
+        ):
+            with self.subTest(old=old), self.assertRaisesRegex(ValueError, diagnostic):
+                validate(self.managed, self.changed(self.evidence, old, new))
+        # The SIM_LIVE/POCL_LIVE allowlists deliberately omit buffer-commands,
+        # so even an otherwise well-formed PASS claim cannot be promoted.
+        with self.assertRaisesRegex(ValueError, "unsupported promotion or non-live witness: buffer-commands"):
+            validate(self.managed, self.changed(
+                self.evidence, "buffer-commands|NOT_EXECUTED|NOT_EXECUTED|buffer_live/buffer_live",
+                "buffer-commands|PASS|PASS|buffer_live/buffer_live"))
 
     def test_r1_alias_erasure(self):
         with patch.dict(DEPENDENCIES, {"$range": DEPENDENCIES["$range"].replace(" CL_MEM_CONTEXT", "")}):

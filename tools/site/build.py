@@ -90,7 +90,10 @@ def render_examples(source, info):
             excerpt = ('<details><summary>Read the Ada excerpt</summary>'
                        f'<pre tabindex="0"><code>{escape(chr(10).join(lines[start:end]))}</code></pre></details>')
             reference += f"#L{start + 1}-L{end}"
-        record = source_url(info, f'docs/qualification/opencl-{example["milestone"]:03}.md')
+        milestone = example["milestone"]
+        # Numbered milestones are opencl-NNN; named ones (e.g. "compat-002") are explicit.
+        record = source_url(info, f'docs/qualification/opencl-{milestone:03}.md' if isinstance(milestone, int)
+                            else f'docs/qualification/opencl-{milestone}.md')
         contract = (source_url(info, "docs/architecture.md") + "#" + example["contract"]
                     if example["contract"] else source_url(info, "docs/abi.md"))
         sections.append(f'''<section class="example" aria-labelledby="{key}">
@@ -227,7 +230,7 @@ def build(output):
         home = template.substitute(version=escape(info["version"]), license=source_url(info, "LICENSE"),
                                    raw_api=f"api/{raw_api}", architecture=source_url(info, "docs/architecture.md"),
                                    abi=source_url(info, "docs/abi.md"), roadmap=source_url(info, "docs/roadmap.md"),
-                                   qualification=source_url(info, "docs/qualification/opencl-014.md"),
+                                   qualification=source_url(info, "docs/qualification/opencl-015.md"),
                                    repo=REPO, issues=REPO + "/issues")
         write(output / "index.html", shell_page("Documentation", home, info, "Home"))
         (output / "examples").mkdir()

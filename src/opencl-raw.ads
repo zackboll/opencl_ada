@@ -105,6 +105,16 @@ package OpenCL.Raw is
       Name    : Interfaces.C.char_array (0 .. 63);
    end record with Convention => C;
    --  Native version and inline NUL-terminated C name buffer.
+   type Buffer_Create_Type is new Interfaces.Unsigned_32;
+   --  Selector for the layout of sub-buffer creation information.
+
+   type Buffer_Region is record
+      Origin : Size_T;
+      Size   : Size_T;
+   end record with Convention => C;
+   --  Sub-buffer origin and size in bytes, both native size_t (core 1.1).
+   --  @field Origin Byte offset in the parent, aligned to the device base alignment.
+   --  @field Size Positive byte length of the region.
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -294,6 +304,16 @@ package OpenCL.Raw is
    Version_Major_Bits_KHR : constant UInt := 10;
    Version_Minor_Bits_KHR : constant UInt := 10;
    Version_Patch_Bits_KHR : constant UInt := 12;
+   Mem_Copy_Overlap : constant Int := -8;
+   Mem_Associated_Memobject : constant Mem_Info := 16#1107#;
+   Mem_Offset : constant Mem_Info := 16#1108#;
+   Device_Mem_Base_Addr_Align : constant Device_Info := 16#1019#;
+   Buffer_Create_Type_Region : constant Buffer_Create_Type := 16#1220#;
+   Command_Copy_Buffer : constant Command_Type := 16#11F5#;
+   Command_Read_Buffer_Rect : constant Command_Type := 16#1201#;
+   Command_Write_Buffer_Rect : constant Command_Type := 16#1202#;
+   Command_Copy_Buffer_Rect : constant Command_Type := 16#1203#;
+   Command_Fill_Buffer : constant Command_Type := 16#1207#;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -799,6 +819,174 @@ package OpenCL.Raw is
    --  @param Num_Events_In_Wait_List Length of the native wait list.
    --  @param Event_Wait_List Null or access to the first contiguous event handle.
    --  @param Event_Ret Optional writable storage for the resulting owned event.
+   --  @return The native OpenCL status.
+
+   function Create_Sub_Buffer
+     (Buffer      : Mem;
+      Flags       : Mem_Flags;
+      Create_Type : Buffer_Create_Type;
+      Create_Info : System.Address;
+      Errcode_Ret : access Int) return Mem
+     with Import, Convention => C, External_Name => "clCreateSubBuffer";
+   --  Create one owned sub-buffer reference on success (core 1.1). The native
+   --  sub-buffer keeps its parent alive; no separate Ada retain is implied.
+   --  @param Buffer A live parent buffer, not itself a sub-buffer.
+   --  @param Flags Native flags; access must be compatible with the parent.
+   --  @param Create_Type The layout of Create_Info, e.g. Buffer_Create_Type_Region.
+   --  @param Create_Info Address of a Buffer_Region for the region create type.
+   --     Origin must be aligned to the device's CL_DEVICE_MEM_BASE_ADDR_ALIGN bits.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return The sub-buffer handle, or null on failure.
+
+   function Enqueue_Copy_Buffer
+     (Item                    : Command_Queue;
+      Src_Buffer              : Mem;
+      Dst_Buffer              : Mem;
+      Src_Offset              : Size_T;
+      Dst_Offset              : Size_T;
+      Size                    : Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueCopyBuffer";
+   --  Enqueue a device copy between buffers (core 1.0). Overlapping regions of
+   --  one buffer are rejected natively with CL_MEM_COPY_OVERLAP.
+   --  @param Item A live native command queue.
+   --  @param Src_Buffer A live source buffer in the queue's context.
+   --  @param Dst_Buffer A live destination buffer in the queue's context.
+   --  @param Src_Offset Source byte offset.
+   --  @param Dst_Offset Destination byte offset.
+   --  @param Size Number of bytes to copy.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Fill_Buffer
+     (Item                    : Command_Queue;
+      Buffer                  : Mem;
+      Pattern                 : System.Address;
+      Pattern_Size            : Size_T;
+      Offset                  : Size_T;
+      Size                    : Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueFillBuffer";
+   --  Enqueue a repeated-pattern device fill (core 1.2). The pattern bytes are
+   --  copied during the call; Offset and Size must be multiples of Pattern_Size.
+   --  @param Item A live native command queue.
+   --  @param Buffer A live buffer in the queue's context.
+   --  @param Pattern Address of Pattern_Size read-only bytes.
+   --  @param Pattern_Size One of 1, 2, 4, 8, 16, 32, 64 or 128 bytes.
+   --  @param Offset Byte offset of the filled region.
+   --  @param Size Number of bytes to fill.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Read_Buffer_Rect
+     (Item                    : Command_Queue;
+      Buffer                  : Mem;
+      Blocking_Read           : Bool;
+      Buffer_Origin           : access constant Size_T;
+      Host_Origin             : access constant Size_T;
+      Region                  : access constant Size_T;
+      Buffer_Row_Pitch        : Size_T;
+      Buffer_Slice_Pitch      : Size_T;
+      Host_Row_Pitch          : Size_T;
+      Host_Slice_Pitch        : Size_T;
+      Ptr                     : System.Address;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueReadBufferRect";
+   --  Enqueue a rectangular buffer read (core 1.1).
+   --  Origins and Region address three contiguous native size_t values each.
+   --  Region is in bytes, rows and slices; zero pitches select the tight default.
+   --  @param Item A live native command queue.
+   --  @param Buffer A live buffer in the queue's context.
+   --  @param Blocking_Read CL_TRUE or CL_FALSE.
+   --  @param Buffer_Origin Byte, row and slice origin within the buffer.
+   --  @param Host_Origin Byte, row and slice origin within host memory.
+   --  @param Region Width in bytes, height in rows and depth in slices.
+   --  @param Buffer_Row_Pitch Buffer bytes per row, or zero.
+   --  @param Buffer_Slice_Pitch Buffer bytes per slice, or zero.
+   --  @param Host_Row_Pitch Host bytes per row, or zero.
+   --  @param Host_Slice_Pitch Host bytes per slice, or zero.
+   --  @param Ptr Writable destination; must remain valid until completion.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Write_Buffer_Rect
+     (Item                    : Command_Queue;
+      Buffer                  : Mem;
+      Blocking_Write          : Bool;
+      Buffer_Origin           : access constant Size_T;
+      Host_Origin             : access constant Size_T;
+      Region                  : access constant Size_T;
+      Buffer_Row_Pitch        : Size_T;
+      Buffer_Slice_Pitch      : Size_T;
+      Host_Row_Pitch          : Size_T;
+      Host_Slice_Pitch        : Size_T;
+      Ptr                     : System.Address;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueWriteBufferRect";
+   --  Enqueue a rectangular buffer write (core 1.1).
+   --  Origins and Region address three contiguous native size_t values each.
+   --  Region is in bytes, rows and slices; zero pitches select the tight default.
+   --  @param Item A live native command queue.
+   --  @param Buffer A live buffer in the queue's context.
+   --  @param Blocking_Write CL_TRUE or CL_FALSE.
+   --  @param Buffer_Origin Byte, row and slice origin within the buffer.
+   --  @param Host_Origin Byte, row and slice origin within host memory.
+   --  @param Region Width in bytes, height in rows and depth in slices.
+   --  @param Buffer_Row_Pitch Buffer bytes per row, or zero.
+   --  @param Buffer_Slice_Pitch Buffer bytes per slice, or zero.
+   --  @param Host_Row_Pitch Host bytes per row, or zero.
+   --  @param Host_Slice_Pitch Host bytes per slice, or zero.
+   --  @param Ptr Read-only source; must remain valid until completion.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Copy_Buffer_Rect
+     (Item                    : Command_Queue;
+      Src_Buffer              : Mem;
+      Dst_Buffer              : Mem;
+      Src_Origin              : access constant Size_T;
+      Dst_Origin              : access constant Size_T;
+      Region                  : access constant Size_T;
+      Src_Row_Pitch           : Size_T;
+      Src_Slice_Pitch         : Size_T;
+      Dst_Row_Pitch           : Size_T;
+      Dst_Slice_Pitch         : Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueCopyBufferRect";
+   --  Enqueue a rectangular device copy (core 1.1).
+   --  Origins and Region address three contiguous native size_t values each.
+   --  Region is in bytes, rows and slices; zero pitches select the tight default.
+   --  @param Item A live native command queue.
+   --  @param Src_Buffer A live source buffer in the queue's context.
+   --  @param Dst_Buffer A live destination buffer in the queue's context.
+   --  @param Src_Origin Byte, row and slice origin within the source.
+   --  @param Dst_Origin Byte, row and slice origin within the destination.
+   --  @param Region Width in bytes, height in rows and depth in slices.
+   --  @param Src_Row_Pitch Source bytes per row, or zero.
+   --  @param Src_Slice_Pitch Source bytes per slice, or zero.
+   --  @param Dst_Row_Pitch Destination bytes per row, or zero.
+   --  @param Dst_Slice_Pitch Destination bytes per slice, or zero.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
    --  @return The native OpenCL status.
 
 private

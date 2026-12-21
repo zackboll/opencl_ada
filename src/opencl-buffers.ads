@@ -145,6 +145,95 @@ package OpenCL.Buffers is
    --  @param Max_Transfer_Bytes Maximum bytes for this call (zero disables transfers).
    --  @param Budget Bounds each validation information query, not transfer bytes.
 
+   --  Synchronous device-side operations. Each validates locally and through
+   --  native metadata, enqueues one native command without events, and only
+   --  if the enqueue was accepted calls clFinish once on the same queue.
+   --  Finish waits for all prior work on that queue, not just this command,
+   --  and can block indefinitely. There is no Flush, retry, resubmission,
+   --  timeout or cancellation, and no asynchronous form is provided.
+
+   type Command_State is (Not_Enqueued, Enqueue_Failed, Completed, Completion_Unknown);
+   --  Phase reached by a synchronous buffer command.
+   --  @enum Not_Enqueued Validation rejected the request; no command was enqueued.
+   --  @enum Enqueue_Failed Native enqueue returned an error; Finish was not called.
+   --  @enum Completed Enqueue was accepted and the following clFinish succeeded.
+   --  @enum Completion_Unknown Enqueue was accepted but clFinish failed. The
+   --        command may still be running or may have finished; do not reuse the
+   --        affected bytes or resubmit until the queue is synchronized again.
+
+   type Command_Step is
+     (No_Rejection, Owners, Zero_Length, Pattern_Size, Representation, Alignment,
+      Transfer_Limit, Overlap, Source_Range, Destination_Range, Queue_Context,
+      Source_Context, Destination_Context);
+   --  Validation step that rejected the request, in evaluation order.
+   --  @enum No_Rejection Validation succeeded.
+   --  @enum Owners A queue or buffer owner was closed.
+   --  @enum Zero_Length The byte count was zero.
+   --  @enum Pattern_Size The fill pattern length is not a native pattern size.
+   --  @enum Representation An offset or length does not fit native size_t.
+   --  @enum Alignment A fill offset or length is not a multiple of the pattern size.
+   --  @enum Transfer_Limit The byte count exceeds Max_Transfer_Bytes.
+   --  @enum Overlap A copy within one buffer owner has overlapping regions.
+   --  @enum Source_Range The source size query failed or the range exceeds it.
+   --  @enum Destination_Range The destination size query failed or the range exceeds it.
+   --  @enum Queue_Context The queue context query failed.
+   --  @enum Source_Context The source context query failed or differs from the queue's.
+   --  @enum Destination_Context The destination context query failed or differs.
+
+   type Command_Result is record
+      State          : Command_State := Not_Enqueued;
+      Rejected_At    : Command_Step := No_Rejection;
+      Validation     : Results.Outcome;
+      Enqueue_Status : Results.Runtime_Status;
+      Finish_Status  : Results.Runtime_Status;
+   end record;
+   --  Enqueue and completion statuses are kept separately and are present
+   --  only when the corresponding native call was made, including success.
+   --  @field State Phase reached; only Completed means the bytes are ready.
+   --  @field Rejected_At Validation step that prevented enqueue, or No_Rejection.
+   --  @field Validation Local rejection, preserved native query failure, or success.
+   --  @field Enqueue_Status Exact native enqueue status, if enqueue was called.
+   --  @field Finish_Status Exact native clFinish status, if Finish was called.
+
+   procedure Copy
+     (Queue : Command_Queues.Command_Queue; Source, Destination : Buffer;
+      Source_Offset, Destination_Offset, Length : Discovery.Byte_Count;
+      Result : out Command_Result;
+      Max_Transfer_Bytes : Discovery.Native_Size := Default_Max_Transfer_Bytes;
+      Budget : Discovery.Limits := Discovery.Default_Limits);
+   --  Copy bytes between device buffers with clEnqueueCopyBuffer (core 1.0),
+   --  then clFinish. All three owners stay owned by the caller.
+   --  Overlap is detected only between regions of the same native buffer
+   --  owner. Distinct owners whose storage aliases (for example sub-buffers
+   --  of one parent created through Raw) are not detected; the native status,
+   --  such as CL_MEM_COPY_OVERLAP, is then preserved in Enqueue_Status.
+   --  @param Queue Open queue in the same native context as both buffers.
+   --  @param Source Open source buffer owner.
+   --  @param Destination Open destination buffer owner; may be Source.
+   --  @param Source_Offset Byte offset in Source.
+   --  @param Destination_Offset Byte offset in Destination.
+   --  @param Length Positive byte count, checked against both buffer sizes.
+   --  @param Result Validation, enqueue and completion outcomes.
+   --  @param Max_Transfer_Bytes Maximum bytes for this call (zero disables copies).
+   --  @param Budget Bounds each validation information query.
+
+   procedure Fill
+     (Queue : Command_Queues.Command_Queue; Owner : Buffer; Pattern : aliased in Byte_Array;
+      Offset, Length : Discovery.Byte_Count; Result : out Command_Result;
+      Max_Transfer_Bytes : Discovery.Native_Size := Default_Max_Transfer_Bytes;
+      Budget : Discovery.Limits := Discovery.Default_Limits);
+   --  Fill a region by repeating Pattern with native clEnqueueFillBuffer
+   --  (core 1.2), then clFinish. The pattern is never emulated with host
+   --  writes. The native call copies the pattern bytes before returning.
+   --  @param Queue Open queue in the same native context as Owner.
+   --  @param Owner Open destination buffer owner.
+   --  @param Pattern 1, 2, 4, 8, 16, 32, 64 or 128 bytes, in native byte order.
+   --  @param Offset Byte offset, a multiple of Pattern'Length.
+   --  @param Length Positive byte count, a multiple of Pattern'Length.
+   --  @param Result Validation, enqueue and completion outcomes.
+   --  @param Max_Transfer_Bytes Maximum bytes for this call (zero disables fills).
+   --  @param Budget Bounds each validation information query.
+
 private
    type Buffer is new Ada.Finalization.Limited_Controlled with record
       ID : Raw.Mem := Raw.Null_Mem;

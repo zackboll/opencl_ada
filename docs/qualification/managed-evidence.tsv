@@ -11,6 +11,7 @@ queue-scope|PASS|PASS|buffer_live/buffer_live|Exercises unwinding open legacy qu
 modern-queue|NOT_SUPPORTED|PASS|queue_live/queue_live|Only the legacy constructor is in this 1.2 profile; an exported loader trampoline is not device support.
 buffer|PASS|PASS|buffer_live/buffer_live|-
 buffer-open-unobserved|NOT_EXECUTED|NOT_EXECUTED|-/-|Used in live operations, but no independent buffer owner predicate assertion.
+buffer-commands|NOT_EXECUTED|NOT_EXECUTED|buffer_live/buffer_live|Added after the retained COMPAT-003 runs; OPENCL-015 local PoCL and Oclgrind results are in opencl-015.md and are not promoted into these runs.
 program|PASS|PASS|program_live/program_live|-
 kernel|PASS|PASS|kernel_live/kernel_live|Built-program operation paths only; negative cases have a separate disposition.
 kernel-attributes|FAIL|PASS|opencl12_native/kernel_live|The final simulator C probe reproduces invalid attributed bytes. The targeted Ada live run skips that case; empty attributes pass.

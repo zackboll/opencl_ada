@@ -10,6 +10,7 @@ with OpenCL.Discovery.Devices;
 with OpenCL.Discovery.Platforms;
 with OpenCL.Raw;
 with OpenCL.Results;
+with Region_Live;
 with System;
 
 procedure Buffer_Live is
@@ -21,8 +22,11 @@ procedure Buffer_Live is
    package R renames OpenCL.Results;
    use type B.Byte_Array, CL.Context, CL.Int, CL.Mem_Flags, CL.Mem_Object_Type, CL.Size_T, D.Count, R.Outcome_Kind;
 
-   Legacy_Only : constant Boolean := Ada.Command_Line.Argument_Count = 1 and then
-     Ada.Command_Line.Argument (1) = "--legacy-only";
+   function Flag (Name : String) return Boolean is
+     (for some I in 1 .. Ada.Command_Line.Argument_Count => Ada.Command_Line.Argument (I) = Name);
+   Legacy_Only : constant Boolean := Flag ("--legacy-only");
+   --  Assert the two source-confirmed Oclgrind 21.10 deviations exactly.
+   Oclgrind_21_10 : constant Boolean := Flag ("--oclgrind-21.10");
 
    procedure Check (Label : String; Result : R.Outcome) is
    begin
@@ -123,7 +127,8 @@ procedure Buffer_Live is
 
    Platforms : constant D.Platforms.Lists.Result := D.Platforms.Enumerate;
 begin
-   pragma Assert (Ada.Command_Line.Argument_Count = 0 or else Legacy_Only, "unexpected buffer test argument");
+   pragma Assert (Ada.Command_Line.Argument_Count = Boolean'Pos (Legacy_Only) + Boolean'Pos (Oclgrind_21_10),
+                  "unexpected buffer test argument");
    Check ("platform discovery", (Platforms.Kind, Platforms.Status));
    for Platform of Platforms.Value loop
       declare
@@ -151,6 +156,10 @@ begin
                end loop;
             end;
             Ada.Text_IO.Put_Line ("PASS: PoCL 8 buffer cycles (4 explicit closure, 4 finalization), metadata and bytes");
+            Region_Live.Managed_Commands (Platform, Devices.Value (1), Oclgrind_21_10);
+            Ada.Text_IO.Put_Line ("PASS: managed synchronous copy and fill match independent CPU expectations");
+            Region_Live.Raw_Regions (Platform, Devices.Value (1), Oclgrind_21_10);
+            Ada.Text_IO.Put_Line ("PASS: Raw sub-buffers and rectangular transfers match the independent CPU model");
             return;
          end if;
       end;

@@ -1,5 +1,5 @@
 <h1>Working examples</h1>
-<p class="lede">Thirteen independent Alire consumers, from inspecting a device to running a nonblocking command graph.</p>
+<p class="lede">Fourteen independent Alire consumers, from inspecting a device to running a nonblocking command graph.</p>
 <p>Run these commands from the checkout root after <a href="../#getting-started">installing the prerequisites</a>. The commands select the PoCL CPU ICD explicitly. Some examples require a CPU device, profiling support, or a source compiler.</p>
 <nav class="on-page" aria-label="On this page">
   <ul class="link-list">

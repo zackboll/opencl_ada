@@ -4,6 +4,7 @@ with Ada.Text_IO;
 with Interfaces.C;
 with OpenCL.Buffers;
 with OpenCL.Raw;
+with Region_ABI;
 with System;
 with System.Storage_Elements;
 
@@ -99,4 +100,5 @@ begin
    pragma Assert (Output = Event (2), "read output event");
    Done;
    Ada.Text_IO.Put_Line ("PASS: buffer ABI: 4 layout/constant/null probes and 14 wrapped calls across all six symbols");
+   Region_ABI;
 end Buffer_ABI;

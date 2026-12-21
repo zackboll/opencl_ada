@@ -67,6 +67,8 @@ Buffers|Reference_Count|1.0|clGetMemObjectInfo|CL_MEM_REFERENCE_COUNT|-
 Buffers|Associated_Context|1.0|clGetMemObjectInfo|CL_MEM_CONTEXT|-
 Buffers|Write|1.0|clEnqueueWriteBuffer clGetMemObjectInfo clGetCommandQueueInfo|CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT|valid-buffer-range
 Buffers|Read|1.0|clEnqueueReadBuffer clGetMemObjectInfo clGetCommandQueueInfo|CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT|valid-buffer-range
+Buffers|Copy|1.0|clEnqueueCopyBuffer clFinish clGetMemObjectInfo clGetCommandQueueInfo|CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT|valid-buffer-range
+Buffers|Fill|1.2|clEnqueueFillBuffer clFinish clGetMemObjectInfo clGetCommandQueueInfo|CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT|valid-buffer-range
 
 Programs|Create_From_Source|1.0|clCreateProgramWithSource|-|-
 Programs|Close Finalize|1.0|clReleaseProgram|-|-

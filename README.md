@@ -5,7 +5,8 @@
 An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
 development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
-and nonblocking host transfers, source programs with synchronous compilation and bounded
+and nonblocking host transfers, synchronous device-side buffer copy and fill,
+source programs with synchronous compilation and bounded
 diagnostics, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
 explicit kernel, marker and barrier dependencies, per-command completion and
@@ -167,6 +168,24 @@ timeout or cancellation guarantee, and a failed native read may modify `Host`.
 Synchronize owner creation, closure and finalization with their use and
 synchronize overlapping host storage access. See the
 [managed contracts](docs/architecture.md#managed-buffers-and-blocking-transfers).
+
+The [buffer operations example](examples/buffer_operations/src/opencl_buffer_operations.adb)
+fills one buffer with a repeated 4-byte pattern and clears another, copies a
+partial region between them on the device, reads the result back and checks
+all 64 bytes against an independent host calculation. `Copy` and `Fill`
+validate owners, lengths, checked ranges, contexts, same-owner overlap and
+(for `Fill`) a 1–128-byte power-of-two pattern with aligned offset and
+length. Each enqueues once and calls `Finish` only if the runtime accepted
+the command; `Result.State` is `Completed` only when both succeeded, and the
+exact enqueue and completion statuses are returned separately. `Fill` uses
+the native OpenCL 1.2 `clEnqueueFillBuffer`; there is no host emulation.
+Aliasing between distinct owners (for example Raw sub-buffers of one
+parent) is not detected locally. Sub-buffers and rectangular transfers are
+Raw-only. See the [qualification record](docs/qualification/opencl-015.md).
+
+```sh
+(cd examples/buffer_operations && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+```
 
 The [managed program example](examples/programs/src/opencl_managed_program.adb)
 creates two programs from Ada strings, closes the original context owner,

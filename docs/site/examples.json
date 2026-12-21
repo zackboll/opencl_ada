@@ -7,7 +7,7 @@
     "excerpt": ["   Platforms : constant P.Lists.Result := P.Enumerate;", "end OpenCL_Typed_Discovery;"]
   },
   {
-    "id": "capabilities", "title": "Inspect runtime and OpenCL C capabilities", "milestone": 15,
+    "id": "capabilities", "title": "Inspect runtime and OpenCL C capabilities", "milestone": "compat-002",
     "contract": "structured-runtime-and-compiler-capabilities",
     "description": "Inspect platform and device runtime versions, OpenCL C compiler versions, extensions, and optional feature macros without inferring support from the runtime version.",
     "note": "Legacy text has no patch. An unavailable inventory is not an available list without a match."
@@ -35,6 +35,13 @@
     "contract": "managed-buffers-and-blocking-transfers",
     "description": "Allocate a managed buffer, write and read aliased byte arrays, and verify a partial update. The queue and buffer must share a native context; Read_Only and Write_Only describe kernel access, not host transfer direction.",
     "note": "The host offset and length are bytes. These native transfers are blocking; a failed read may still modify the destination. Synchronize overlapping access to host storage."
+  },
+  {
+    "id": "buffer_operations", "title": "Fill and copy buffers on the device", "milestone": 15,
+    "contract": "managed-buffer-copy-and-fill",
+    "description": "Fill a buffer with a repeated 4-byte pattern and clear another using native clEnqueueFillBuffer, copy a partial region between them on the device, then read back and check all 64 bytes against an independent host calculation.",
+    "note": "Each call validates locally, enqueues once and finishes the queue only if the command was accepted. Completed requires both phases to succeed; Completion_Unknown means do not reuse the bytes or resubmit until the queue is synchronized again. Overlap is detected only within one owner, not between aliased sub-buffers.",
+    "excerpt": ["      --  Native fills: a repeated 4-byte stripe on the device, no host writes.", "      --  Same-buffer overlap is rejected locally, before any native call."]
   },
   {
     "id": "programs", "title": "Build OpenCL C from source", "milestone": 8,

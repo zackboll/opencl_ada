@@ -62,6 +62,9 @@ printf '%s\n' 'PASS: verified isolated OpenCL 1.2 simulator identity'
 cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
     tests/qualification/opencl12_native.c -lOpenCL -o "$scratch/opencl12_native"
 timeout -k 5 45 "$scratch/opencl12_native"
+cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
+    tests/qualification/opencl12_buffers.c -lOpenCL -o "$scratch/opencl12_buffers"
+timeout -k 5 45 "$scratch/opencl12_buffers"
 
 live() (
     dir=$1; stem=$2; mode=$3; shift 3
@@ -73,7 +76,7 @@ live() (
 live discovery discovery DISCOVERY
 live contexts context CONTEXT
 live queues queue QUEUE --legacy-only
-live buffers buffer BUFFER --legacy-only
+live buffers buffer BUFFER --legacy-only --oclgrind-21.10
 live programs program PROGRAM
 live kernels kernel KERNEL --oclgrind-21.10
 live arguments argument ARGUMENT

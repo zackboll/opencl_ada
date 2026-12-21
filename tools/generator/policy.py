@@ -27,7 +27,15 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clGetEventInfo": "Get_Event_Info", "clWaitForEvents": "Wait_For_Events",
             "clGetEventProfilingInfo": "Get_Event_Profiling_Info",
             "clEnqueueMarkerWithWaitList": "Enqueue_Marker_With_Wait_List",
-            "clEnqueueBarrierWithWaitList": "Enqueue_Barrier_With_Wait_List"}
+            "clEnqueueBarrierWithWaitList": "Enqueue_Barrier_With_Wait_List",
+            "clCreateSubBuffer": "Create_Sub_Buffer", "clEnqueueCopyBuffer": "Enqueue_Copy_Buffer",
+            "clEnqueueFillBuffer": "Enqueue_Fill_Buffer",
+            "clEnqueueReadBufferRect": "Enqueue_Read_Buffer_Rect",
+            "clEnqueueWriteBufferRect": "Enqueue_Write_Buffer_Rect",
+            "clEnqueueCopyBufferRect": "Enqueue_Copy_Buffer_Rect"}
+# Buffer commands that enqueue work: same queue and event-output naming.
+BUFFER_ENQUEUES = ("clEnqueueCopyBuffer", "clEnqueueFillBuffer", "clEnqueueReadBufferRect",
+                   "clEnqueueWriteBufferRect", "clEnqueueCopyBufferRect")
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
@@ -46,7 +54,8 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_program_binary_type": "Program_Binary_Type", "cl_device_fp_config": "Device_FP_Config",
          "cl_event_info": "Event_Info", "cl_command_type": "Command_Type", "cl_profiling_info": "Profiling_Info",
          "cl_version": "Version_Number", "cl_version_khr": "Version_Number_KHR",
-         "cl_name_version": "Name_Version", "cl_name_version_khr": "Name_Version_KHR"}
+         "cl_name_version": "Name_Version", "cl_name_version_khr": "Name_Version_KHR",
+         "cl_buffer_create_type": "Buffer_Create_Type", "cl_buffer_region": "Buffer_Region"}
 
 # Exact record shapes qualified against cl.h and cl_ext.h. The lowering takes
 # member spelling, ordering, scalar representation and extent from the registry.
@@ -54,6 +63,10 @@ VERSION_RECORDS = {
     "cl_name_version": ("cl_version", "CL_NAME_VERSION_MAX_NAME_SIZE"),
     "cl_name_version_khr": ("cl_version_khr", "CL_NAME_VERSION_MAX_NAME_SIZE_KHR"),
 }
+# Records whose members are exactly these native size_t fields, in this order.
+# Field order, spelling and representation are still checked against the
+# registry; the C ABI probes check size, alignment and offsets against cl.h.
+SIZE_RECORDS = {"cl_buffer_region": ("origin", "size")}
 # Only these exact scalar typedefs (not their aliases or pointer forms) are qualified.
 FLOAT_TYPEDEFS = {"cl_float": ("float", 4, "Interfaces.C.C_float"),
                   "cl_double": ("double", 8, "Interfaces.C.double")}
@@ -83,9 +96,12 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                    "clGetProgramBuildInfo")},
                **{(name, "memobj"): "Item" for name in
                   ("clRetainMemObject", "clReleaseMemObject", "clGetMemObjectInfo")},
+               ("clCreateSubBuffer", "buffer_create_type"): "Create_Type",
+               ("clCreateSubBuffer", "buffer_create_info"): "Create_Info",
                **{(name, "event"): "Event_Ret" for name in
                    ("clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel",
-                    "clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList")},
+                    "clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList", *BUFFER_ENQUEUES)},
+               **{(name, "command_queue"): "Item" for name in BUFFER_ENQUEUES},
                **{(name, "event"): "Item" for name in
                    ("clRetainEvent", "clReleaseEvent", "clGetEventInfo", "clGetEventProfilingInfo")},
                **{(name, "command_queue"): "Item" for name in
@@ -260,6 +276,16 @@ CONSTANTS = {
     "CL_VERSION_MAJOR_BITS_KHR": ("Version_Major_Bits_KHR", "cl_uint"),
     "CL_VERSION_MINOR_BITS_KHR": ("Version_Minor_Bits_KHR", "cl_uint"),
     "CL_VERSION_PATCH_BITS_KHR": ("Version_Patch_Bits_KHR", "cl_uint"),
+    "CL_MEM_COPY_OVERLAP": ("Mem_Copy_Overlap", "cl_int"),
+    "CL_MEM_ASSOCIATED_MEMOBJECT": ("Mem_Associated_Memobject", "cl_mem_info"),
+    "CL_MEM_OFFSET": ("Mem_Offset", "cl_mem_info"),
+    "CL_DEVICE_MEM_BASE_ADDR_ALIGN": ("Device_Mem_Base_Addr_Align", "cl_device_info"),
+    "CL_BUFFER_CREATE_TYPE_REGION": ("Buffer_Create_Type_Region", "cl_buffer_create_type"),
+    "CL_COMMAND_COPY_BUFFER": ("Command_Copy_Buffer", "cl_command_type"),
+    "CL_COMMAND_READ_BUFFER_RECT": ("Command_Read_Buffer_Rect", "cl_command_type"),
+    "CL_COMMAND_WRITE_BUFFER_RECT": ("Command_Write_Buffer_Rect", "cl_command_type"),
+    "CL_COMMAND_COPY_BUFFER_RECT": ("Command_Copy_Buffer_Rect", "cl_command_type"),
+    "CL_COMMAND_FILL_BUFFER": ("Command_Fill_Buffer", "cl_command_type"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

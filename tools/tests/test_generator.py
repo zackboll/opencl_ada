@@ -806,3 +806,77 @@ class PinnedRegistryTests(unittest.TestCase):
         api = registry.parse(changed, external_types=policy.EXTERNAL_TYPES)
         with self.assertRaisesRegex(RegistryError, "clCreateContext: select Ada mappings for uint64_t"):
             emit.raw(api, self.pins)
+    # OPENCL-015: buffer copy, fill, sub-buffer and rectangular commands.
+
+    def test_buffer_command_signatures_and_membership(self):
+        size, event = "Size_T", ["UInt", "access constant Event", "access Event"]
+        rect = ["access constant Size_T"] * 3 + [size] * 4
+        for name, formals, lowered, version in (
+            ("clCreateSubBuffer", ["buffer", "flags", "buffer_create_type", "buffer_create_info", "errcode_ret"],
+             ["Mem", "Mem_Flags", "Buffer_Create_Type", "System.Address", "access Int"], "1_1"),
+            ("clEnqueueCopyBuffer", None, ["Command_Queue", "Mem", "Mem", size, size, size, *event], "1_0"),
+            ("clEnqueueFillBuffer", None, ["Command_Queue", "Mem", "System.Address", size, size, size, *event], "1_2"),
+            ("clEnqueueReadBufferRect", None, ["Command_Queue", "Mem", "Bool", *rect, "System.Address", *event], "1_1"),
+            ("clEnqueueWriteBufferRect", None, ["Command_Queue", "Mem", "Bool", *rect, "System.Address", *event], "1_1"),
+            ("clEnqueueCopyBufferRect", None, ["Command_Queue", "Mem", "Mem", *rect, *event], "1_1"),
+        ):
+            with self.subTest(name=name):
+                cmd = self.api.commands[name]
+                self.assertIn(name, policy.COMMANDS)
+                if formals:
+                    self.assertEqual([p.name for p in cmd.parameters], formals)
+                self.assertIn(("suffix", "CL_API_SUFFIX__VERSION_" + version), cmd.annotations)
+                self.assertEqual([m.owner for m in self.api.memberships["command", name]
+                                  if m.kind == "feature" and m.action == "require"], ["CL_VERSION_" + version])
+                result, args = commands.lower(self.api, cmd)
+                self.assertEqual(result.render(policy.TYPES), "Mem" if name == "clCreateSubBuffer" else "Int")
+                self.assertEqual([a.render(policy.TYPES) for a in args], lowered)
+
+    def test_buffer_command_pointer_qualifiers(self):
+        fill = self.api.commands["clEnqueueFillBuffer"].parameters
+        self.assertEqual((fill[2].name, fill[2].type.base, fill[2].type.const), ("pattern", "void", True))
+        for name, host_const in (("clEnqueueReadBufferRect", False), ("clEnqueueWriteBufferRect", True)):
+            params = self.api.commands[name].parameters
+            self.assertEqual([p.type.const for p in params[3:6]], [True] * 3)
+            self.assertEqual(params[10].name, "ptr")
+            self.assertEqual(params[10].type.const, host_const)
+
+    def test_buffer_region_record(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertEqual(emitted["type"]["cl_buffer_region"], "Buffer_Region")
+        self.assertIn("   type Buffer_Region is record\n      Origin : Size_T;\n      Size   : Size_T;\n"
+                      "   end record with Convention => C;", ada)
+        self.assertIn("type Buffer_Create_Type is new Interfaces.Unsigned_32;", ada)
+        self.assertRegex(ada, r"Buffer_Create_Type_Region : constant Buffer_Create_Type := (?:4640|16#1220#);")
+        self.assertLess(ada.index("subtype Size_T is"), ada.index("type Buffer_Region is record"))
+
+    def test_buffer_region_rejects_unqualified_members(self):
+        types = dict(self.api.types)
+        region = types["cl_buffer_region"]
+        origin, size = region.fields
+        for fields, label in (((size, origin), "reordered"), ((origin,), "missing"),
+                              ((origin, replace(size, type=replace(size.type, base="cl_uint"))), "narrowed"),
+                              ((origin, replace(size, type=replace(size.type, pointers=1))), "pointer"),
+                              ((origin, replace(size, name="length")), "renamed")):
+            types["cl_buffer_region"] = replace(region, fields=fields)
+            with self.subTest(label=label), self.assertRaisesRegex(Unsupported, "unexpected native size_t record"):
+                emit.raw(replace(self.api, types=types), self.pins)
+
+    def test_buffer_region_is_not_a_command_declarator(self):
+        cmd = self.api.commands["clCreateSubBuffer"]
+        info = cmd.parameters[3]
+        typed = replace(info, type=replace(info.type, base="cl_buffer_region"))
+        with self.assertRaisesRegex(Unsupported, "record command declarator"):
+            commands.lower(self.api, replace(cmd, parameters=(*cmd.parameters[:3], typed, cmd.parameters[4])))
+
+    def test_buffer_constants_and_selectors(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        for name, line in (("CL_MEM_COPY_OVERLAP", "Mem_Copy_Overlap : constant Int := -8;"),
+                           ("CL_MEM_ASSOCIATED_MEMOBJECT", "Mem_Associated_Memobject : constant Mem_Info := 16#1107#;"),
+                           ("CL_MEM_OFFSET", "Mem_Offset : constant Mem_Info := 16#1108#;"),
+                           ("CL_DEVICE_MEM_BASE_ADDR_ALIGN",
+                            "Device_Mem_Base_Addr_Align : constant Device_Info := 16#1019#;"),
+                           ("CL_COMMAND_FILL_BUFFER", "Command_Fill_Buffer : constant Command_Type := 16#1207#;")):
+            with self.subTest(name=name):
+                self.assertIn(name, emitted["enum"])
+                self.assertIn(line, ada)
