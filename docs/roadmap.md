@@ -24,8 +24,9 @@ regression test for later generated declarations.
 | OPENCL-COMPAT-002 | Structured version and capability discovery | Separate API and qualification; not part of optional entry-point resolution |
 | OPENCL-015 | Generated buffer operations and managed synchronous copy/fill | [Qualification](qualification/opencl-015.md) of six generated buffer commands, `cl_buffer_region` layout, Raw sub-buffers and rectangular transfers, and validated synchronous `Copy`/`Fill` |
 | OPENCL-016 | Generated buffer mapping and managed mapped-region lifetime | [Qualification](qualification/opencl-016.md) of `clEnqueueMapBuffer`/`clEnqueueUnmapMemObject`, bounded blocking `Buffers.Mapping` regions with independent references, and the unmap state machine |
+| OPENCL-017 | Generated image bindings and managed 2D images | [Qualification](qualification/opencl-017.md) of seven image commands including both deprecated 1.0 constructors, `cl_image_format`/`cl_image_desc` layouts, capability and format discovery, a reviewed format policy and blocking tightly packed transfers |
 | Later | Initial release qualification and Alire crate preparation | Audit the complete managed workflow, public API, supported platforms and packaged examples |
-| Later | Extended programs and arguments, images, samplers | Qualify each feature separately |
+| Later | Extended programs and arguments, further image operations, samplers | Qualify each feature separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
 | Later | Documentation and release | Build GNATdoc, check examples and verify a clean Alire installation |
 
@@ -80,3 +81,9 @@ OPENCL-016 adds blocking managed mapping only. Nonblocking managed mapping,
 image and SVM mapping, unrestricted persistent host pointers, managed
 sub-buffers, workers, cancellation and production timeouts remain out of
 scope. No zero-copy, pinning or performance claim is made.
+
+OPENCL-017 adds managed ordinary 2D images with blocking tightly packed
+transfers. Managed 1D, 3D and array images, image-buffer associations, image
+copy and fill, image/buffer copies, image mapping, managed pitched and
+nonblocking image transfers, samplers, managed image kernel arguments, and
+OpenCL 2.x/3.x optional image additions remain deferred.

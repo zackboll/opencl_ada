@@ -48,6 +48,9 @@ class TypeDef:
     fields: tuple[Parameter, ...] = ()
     constants: tuple[str, ...] = ()
     raw_members: tuple[str, ...] = ()
+    # Zero-based member positions of raw_members within the complete member
+    # list; marked fields keep their relative order in `fields`.
+    raw_positions: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)

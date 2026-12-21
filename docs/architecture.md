@@ -11,9 +11,11 @@ from Raw declaration coverage. In particular, both NDRange paths query
 `CL_PROGRAM_BINARY_TYPE` during preflight, so the managed dispatch floor is
 1.2 even though its enqueue command is from 1.0. Managed event wait lists
 query `CL_EVENT_CONTEXT` (1.1); marker and barrier submission use the 1.2
-wait-list entry points. The linked surface has 39 direct OpenCL imports,
-including those 1.2 entry points and the 1.2 `clEnqueueFillBuffer` used by
-`Buffers.Fill`. An old device behind a compatible loader is
+wait-list entry points. The linked surface has 46 direct OpenCL imports,
+including those 1.2 entry points, the 1.2 `clEnqueueFillBuffer` used by
+`Buffers.Fill` and the 1.2 `clCreateImage` used by `Images.Create_2D`.
+Images are additionally an optional *device capability*: no core version,
+including 3.x, implies `CL_DEVICE_IMAGE_SUPPORT`. An old device behind a compatible loader is
 not the same as a loader that lacks them. A resolved modern queue symbol is
 not proof that a particular device supports the request; native errors are
 preserved and there is no implicit fallback.
@@ -31,6 +33,7 @@ preserved and there is no implicit fallback.
 | [`OpenCL.Command_Queues`](../src/opencl-command_queues.ads) | Limited queue owner, explicit legacy and property-based creation, four metadata queries, `Flush` and `Finish` |
 | [`OpenCL.Buffers`](../src/opencl-buffers.ads) | Limited buffer owner, five metadata queries, bounded host `Write` and `Read`, synchronous device `Copy` and `Fill` |
 | [`OpenCL.Buffers.Mapping`](../src/opencl-buffers-mapping.ads) | Limited `Mapped_Region` owner: blocking `Map` (mode and flag-mask forms), `Is_Mapped`, `Length`, `Access_Mode`, `State`, `Status`, bounded `Read` and `Write`, `Unmap`, `Synchronize`, `Close` |
+| [`OpenCL.Images`](../src/opencl-images.ads) | Limited 2D `Image` owner: `Create_2D`, `Close`, `Is_Open`, `Borrow`, six metadata queries; `Supports_Images`, `Max_2D_Size`, `Supported_Formats`; reviewed `Managed_Format` policy; blocking tightly packed `Write` and `Read` |
 | [`OpenCL.Programs`](../src/opencl-programs.ads) | Limited source program owner, four program metadata queries, synchronous `Build`, and three per-device build queries |
 | [`OpenCL.Kernels`](../src/opencl-kernels.ads) | Limited named kernel owner, six kernel information queries, and five explicit-device work-group queries |
 
@@ -518,6 +521,86 @@ if needed. If unresolved, plain access and queue fields deliberately leak;
 only the event component attempts release. Release failures can also leak
 references. No orphan registry or hidden task exists. See the
 [qualification record](qualification/opencl-014.md) for evidence and limitations.
+
+## Managed images
+
+[`OpenCL.Images`](../src/opencl-images.ads) owns one native 2D image reference
+and performs bounded blocking transfers of tightly packed rectangles. Image
+support is optional per device; the API never infers it from a version, from
+the presence of image entry points or constants, or from another device.
+
+### Capability and format discovery
+
+`Supports_Images` queries `CL_DEVICE_IMAGE_SUPPORT` and rejects any `cl_bool`
+other than `CL_FALSE` or `CL_TRUE`. `Max_2D_Size` returns the device's
+`CL_DEVICE_IMAGE2D_MAX_WIDTH` and `..._HEIGHT`; they are meaningful only when
+images are supported. `Supported_Formats` calls `clGetSupportedImageFormats`
+for an explicit image type and kernel access mode. It first requests the
+count, then fills exactly that capacity:
+
+- Zero is a successful empty list, as specified when no device supports images.
+- An unwritten count is `Inconsistent_Response`. Counts above
+  `Max_Information_Bytes / sizeof (cl_image_format)` are `Resource_Limit`,
+  checked before any allocation; allocation failure is also `Resource_Limit`.
+- A grown count is retried up to `Max_Attempts`, then `Retry_Exhausted`. A
+  shrunk count returns the written prefix. An entry left unwritten (a zero
+  channel order or data type, values never allocated) is `Inconsistent_Response`.
+- Native failures keep their exact status. Unknown channel orders and data
+  types are preserved numerically, not rejected.
+
+The list is the **union** over all devices in the context, so a listed format
+does not prove that every device of a multi-device context supports it, and a
+constant declared in `OpenCL.Raw` does not prove support at all.
+
+### Ownership
+
+`Create_2D` calls only `clCreateImage` (core 1.2): image type
+`CL_MEM_OBJECT_IMAGE2D`, the given width, height and format, the kernel access
+flag for `Read_Write`, `Read_Only` or `Write_Only`, and otherwise zero:
+no host pointer or host-memory flags, no pitches, array size, depth, mipmaps,
+samples or memory object. It never falls back to `clCreateImage2D`. Zero
+dimensions and a closed context are rejected locally; device maxima and format
+support are checked natively and their exact statuses are preserved. As for
+buffers, an unwritten status or a contradictory handle/status pair is never
+adopted. `Close` releases once and keeps the reference after a failed release
+so it can be retried; finalization makes one best-effort attempt and contains
+exceptions. No context retain is taken: the native image keeps its context
+alive, so an image remains usable after its context owner closes.
+
+### Managed format policy and transfers
+
+`Managed_Format` lists four reviewed formats with an unambiguous byte layout:
+`R`/`UNSIGNED_INT8` (1 byte), `RGBA`/`UNSIGNED_INT8` and `RGBA`/`UNORM_INT8`
+(4 bytes, R G B A) and `RGBA`/`FLOAT` (16 bytes). `Managed_Element_Size`
+returns zero for every other format, including packed (`UNORM_SHORT_565`,
+`UNORM_INT_101010`), padded (`RGBx`) and unknown ones; transfers on them are
+rejected as `Unsupported_Format` without any native transfer.
+
+`Write` and `Read` take pixel origin `X, Y`, region `Width, Height` and a host
+`Byte_Array` holding exactly `Width * Height * element size` bytes, rows top to
+bottom with no padding. Validation, in this order, stops at the first failure
+and reports it in `Transfer_Result.Rejected_At`:
+
+1. Open queue and image owners; positive width and height.
+2. The native `CL_IMAGE_FORMAT` must be a managed format, and the native
+   `CL_IMAGE_ELEMENT_SIZE` must equal the policy size (`Element_Size_Mismatch`).
+3. `Width * element` and its product with `Height` are checked by division
+   before being formed; then the transfer cap and the exact host length.
+4. `X <= image width` and `Width <= image width - X` (likewise for Y), using
+   the native width and height, so no sum can wrap.
+5. The queue's and image's native contexts must be identical.
+
+Only then is one blocking `clEnqueueReadImage` or `clEnqueueWriteImage` issued,
+with origin `(X, Y, 0)`, region `(Width, Height, 1)`, row pitch
+`Width * element`, slice pitch 0, and no events. There are no hidden host
+allocations, conversions or reinterpretations. `Completed` means the native
+call returned `CL_SUCCESS`; `Transfer_Failed` preserves the exact status and,
+as for blocking buffer reads, a failed read may already have modified `Host`.
+
+Raw keeps explicit row and slice pitches, both deprecated 1.0 constructors,
+all image types and formats. Managed 1D, 3D and array images, pitched or
+nonblocking transfers, image copy, fill and map, image/buffer copies and
+samplers are not provided. See the [qualification record](qualification/opencl-017.md).
 
 ## Managed source programs
 

@@ -78,6 +78,49 @@ def lower_size_record(registry, definition):
 
 
 @dataclass(frozen=True)
+class FieldRecord:
+    """An exact reviewed record. Each member is (namespace key, Ada override
+    or None, C type); the optional union member is a single handle field."""
+    members: tuple[tuple[str, str | None, str], ...]
+
+
+def lower_field_record(registry, definition):
+    """Lower only the exact reviewed shape; every deviation is unsupported."""
+    name = definition.name
+    expected = policy.FIELD_RECORDS[name]
+    actual = tuple((f.name, f.type.base, f.type.array, f.type.pointers, f.type.const, f.type.kind)
+                   for f in definition.fields)
+    if actual != tuple((field, c_type, None, 0, False, "object") for field, c_type in expected):
+        raise Unsupported(f"{name}: unexpected record members")
+    union = policy.RECORD_UNIONS.get(name)
+    if union is None:
+        if definition.raw_members:
+            raise Unsupported(f"{name}: unexpected unnamed record member")
+        tail = ()
+    else:
+        spelling, ada_name, alternative, _ = union
+        # The union must be exactly the reviewed text, and the final member.
+        if definition.raw_members != (spelling,) or definition.raw_positions != (len(expected),):
+            raise Unsupported(f"{name}: unexpected union member or position")
+        tail = ((f"union {name}", ada_name, alternative),)
+    members = (*((field, None, c_type) for field, c_type in expected), *tail)
+    for field, _, c_type in members:
+        representation, chain = resolve(registry, c_type)
+        if isinstance(representation, Scalar):
+            if representation.bits not in (32, 64) or representation.alignment not in (
+                    None, target.INTEGER_ALIGNMENT[representation.bits]):
+                raise Unsupported(f"{name}.{field}: unqualified fixed-width member")
+        elif isinstance(representation, NativeInteger):
+            if representation.signed_pointer or chain[0] != "size_t":
+                raise Unsupported(f"{name}.{field}: unqualified native member")
+        elif not (getattr(representation, "kind", None) == "handle" and len(chain) == 1):
+            raise Unsupported(f"{name}.{field}: no qualified record member mapping for {c_type}")
+    if union is not None and getattr(resolve(registry, union[2])[0], "kind", None) != "handle":
+        raise Unsupported(f"{name}: union alternatives are not one opaque handle type")
+    return FieldRecord(members)
+
+
+@dataclass(frozen=True)
 class LoweredDeclarator:
     dependency: str | None
     access: bool = False
@@ -129,6 +172,10 @@ def resolve(registry, name):
         if root.kind != "struct" or len(chain) != 1:
             raise Unsupported(f"{name}: expected a C struct definition")
         return lower_size_record(registry, root), chain
+    if name in policy.FIELD_RECORDS:
+        if root.kind != "struct" or len(chain) != 1:
+            raise Unsupported(f"{name}: expected a C struct definition")
+        return lower_field_record(registry, root), chain
     if root.kind != "basetype" or root.name not in INTEGERS.keys() | target.NATIVE_INTEGERS.keys() | {"intptr_t"}:
         raise Unsupported(f"{name}: no ABI mapping for {root.kind} {root.name}")
     # Keep the lowering precondition explicit for callers supplying an IR
@@ -190,5 +237,8 @@ def lower_declarator(registry, decl, *, result=False, source_pointer=None, addre
     if isinstance(representation, NativeFloat):
         raise Unsupported("floating-point command declarator")
     if isinstance(representation, (VersionRecord, SizeRecord)):
+        raise Unsupported("record command declarator")
+    if isinstance(representation, FieldRecord) and (result or decl.pointers != 1):
+        # Only a thin pointer to a reviewed record; never a by-value record.
         raise Unsupported("record command declarator")
     return LoweredDeclarator(decl.base, access=decl.pointers == 1, const=decl.const)

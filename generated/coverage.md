@@ -8,20 +8,20 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 42 | 17 | 7 | 42/55 | 132/314 |
-| 1.1 | 8 | 4 | 4 | 0 | 1/1 | 12/32 |
-| 1.2 | 15 | 3 | 9 | 3 | 1/9 | 8/91 |
+| 1.0 | 66 | 48 | 14 | 4 | 46/55 | 179/314 |
+| 1.1 | 8 | 4 | 4 | 0 | 1/1 | 15/32 |
+| 1.2 | 15 | 4 | 9 | 2 | 2/9 | 19/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
-| 3.0 | 3 | 0 | 2 | 1 | 2/13 | 10/35 |
+| 3.0 | 3 | 0 | 3 | 0 | 2/13 | 10/35 |
 | 3.1 | 1 | 0 | 1 | 0 | 0/2 | 0/16 |
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 50 | 149 | 53 |
-| Types | 249 | 51 | 126 | 72 |
-| Constants | 1334 | 172 | 1093 | 69 |
+| Commands | 252 | 57 | 149 | 46 |
+| Types | 249 | 56 | 123 | 70 |
+| Constants | 1334 | 233 | 1032 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -36,6 +36,9 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clCreateCommandQueueWithProperties` → `OpenCL.Raw.Create_Command_Queue_With_Properties` (CL_VERSION_2_0)
 - `clCreateContext` → `OpenCL.Raw.Create_Context` (CL_VERSION_1_0)
 - `clCreateContextFromType` → `OpenCL.Raw.Create_Context_From_Type` (CL_VERSION_1_0)
+- `clCreateImage` → `OpenCL.Raw.Create_Image` (CL_VERSION_1_2)
+- `clCreateImage2D` → `OpenCL.Raw.Create_Image_2D` (CL_VERSION_1_0)
+- `clCreateImage3D` → `OpenCL.Raw.Create_Image_3D` (CL_VERSION_1_0)
 - `clCreateKernel` → `OpenCL.Raw.Create_Kernel` (CL_VERSION_1_0)
 - `clCreateProgramWithSource` → `OpenCL.Raw.Create_Program_With_Source` (CL_VERSION_1_0)
 - `clCreateSubBuffer` → `OpenCL.Raw.Create_Sub_Buffer` (CL_VERSION_1_1)
@@ -48,9 +51,11 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clEnqueueNDRangeKernel` → `OpenCL.Raw.Enqueue_ND_Range_Kernel` (CL_VERSION_1_0)
 - `clEnqueueReadBuffer` → `OpenCL.Raw.Enqueue_Read_Buffer` (CL_VERSION_1_0)
 - `clEnqueueReadBufferRect` → `OpenCL.Raw.Enqueue_Read_Buffer_Rect` (CL_VERSION_1_1)
+- `clEnqueueReadImage` → `OpenCL.Raw.Enqueue_Read_Image` (CL_VERSION_1_0)
 - `clEnqueueUnmapMemObject` → `OpenCL.Raw.Enqueue_Unmap_Mem_Object` (CL_VERSION_1_0)
 - `clEnqueueWriteBuffer` → `OpenCL.Raw.Enqueue_Write_Buffer` (CL_VERSION_1_0)
 - `clEnqueueWriteBufferRect` → `OpenCL.Raw.Enqueue_Write_Buffer_Rect` (CL_VERSION_1_1)
+- `clEnqueueWriteImage` → `OpenCL.Raw.Enqueue_Write_Image` (CL_VERSION_1_0)
 - `clFinish` → `OpenCL.Raw.Finish` (CL_VERSION_1_0)
 - `clFlush` → `OpenCL.Raw.Flush` (CL_VERSION_1_0)
 - `clGetCommandQueueInfo` → `OpenCL.Raw.Get_Command_Queue_Info` (CL_VERSION_1_0)
@@ -59,6 +64,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetDeviceInfo` → `OpenCL.Raw.Get_Device_Info` (CL_VERSION_1_0)
 - `clGetEventInfo` → `OpenCL.Raw.Get_Event_Info` (CL_VERSION_1_0)
 - `clGetEventProfilingInfo` → `OpenCL.Raw.Get_Event_Profiling_Info` (CL_VERSION_1_0)
+- `clGetImageInfo` → `OpenCL.Raw.Get_Image_Info` (CL_VERSION_1_0)
 - `clGetKernelInfo` → `OpenCL.Raw.Get_Kernel_Info` (CL_VERSION_1_0)
 - `clGetKernelWorkGroupInfo` → `OpenCL.Raw.Get_Kernel_Work_Group_Info` (CL_VERSION_1_0)
 - `clGetMemObjectInfo` → `OpenCL.Raw.Get_Mem_Object_Info` (CL_VERSION_1_0)
@@ -66,6 +72,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetPlatformInfo` → `OpenCL.Raw.Get_Platform_Info` (CL_VERSION_1_0)
 - `clGetProgramBuildInfo` → `OpenCL.Raw.Get_Program_Build_Info` (CL_VERSION_1_0)
 - `clGetProgramInfo` → `OpenCL.Raw.Get_Program_Info` (CL_VERSION_1_0)
+- `clGetSupportedImageFormats` → `OpenCL.Raw.Get_Supported_Image_Formats` (CL_VERSION_1_0)
 - `clReleaseCommandQueue` → `OpenCL.Raw.Release_Command_Queue` (CL_VERSION_1_0)
 - `clReleaseContext` → `OpenCL.Raw.Release_Context` (CL_VERSION_1_0)
 - `clReleaseEvent` → `OpenCL.Raw.Release_Event` (CL_VERSION_1_0)

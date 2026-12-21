@@ -184,6 +184,7 @@ def type_definition(node, fields=()):
             raise RegistryError(f"{name}: duplicate {category} field")
         constants = tuple(sorted({words(e.text) for e in node.findall("member/enum")}))
         raw = tuple(source(m) for m in members if m.find("name") is None)
+        raw_positions = tuple(i for i, m in enumerate(members) if m.find("name") is None)
         # Unlike marked members, the one anonymous union in cl.xml contains
         # plain C text. Keep the complete spelling and collect its simple
         # field types without assigning a layout or emitting it.
@@ -200,7 +201,8 @@ def type_definition(node, fields=()):
                 union_deps.add(item[1])
                 field_names.add(item[2])
             deps = tuple(sorted(set(deps) | union_deps))
-        return TypeDef(name, category, text, deps, fields=fields, constants=constants, raw_members=raw)
+        return TypeDef(name, category, text, deps, fields=fields, constants=constants, raw_members=raw,
+                       raw_positions=raw_positions)
     if category == "define" and text.startswith("typedef "):
         marker = node.find("type")
         if markers == ("type", "name"):

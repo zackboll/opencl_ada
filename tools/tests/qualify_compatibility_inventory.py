@@ -19,7 +19,9 @@ class InventoryFixtures(unittest.TestCase):
 
     def test_positive(self):
         inventory = validate(self.managed, self.evidence)
-        self.assertEqual(len(inventory), 173)
+        self.assertEqual(len(inventory), 191)
+        self.assertEqual(inventory["Images.Create_2D"]["minimum_core"], "1.2")
+        self.assertIn("image-support", inventory["Images.Read"]["requirements"])
         self.assertIn("clRetainMemObject", inventory["Buffers.Mapping.Map#1"]["commands"])
         self.assertEqual(inventory["Buffers.Mapping.Unmap"]["minimum_core"], "1.0")
         self.assertEqual(inventory["Buffers.Fill"]["minimum_core"], "1.2")
@@ -159,6 +161,41 @@ class InventoryFixtures(unittest.TestCase):
                     ValueError, "unsupported promotion or non-live witness: buffer-mapping"):
                 validate(self.managed, self.changed(
                     self.evidence, "buffer-mapping|NOT_EXECUTED|NOT_EXECUTED|buffer_live/buffer_live", new))
+
+    def test_opencl017_image_controls(self):
+        create = "Images|Create_2D|1.2|clCreateImage|-|image-support|image"
+        write = ("Images|Write|1.0|clEnqueueWriteImage clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|"
+                 "CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_CONTEXT CL_QUEUE_CONTEXT|"
+                 "image-support managed-format|image")
+        for old, new, diagnostic in (
+            # clCreateImage is core 1.2: a 1.0 claim is a version-floor error.
+            (create, create.replace("|1.2|", "|1.0|"), r"inconsistent core minimum: Images\.Create_2D"),
+            # Silent fallback to a legacy constructor is an audited-contract mismatch.
+            (create, create.replace("clCreateImage|", "clCreateImage clCreateImage2D|"),
+             r"audited native dependency mismatch: Images\.Create_2D/commands"),
+            # Dropping the capability requirement or the element-size selector.
+            (create, create.replace("|image-support|", "|-|"),
+             r"audited native dependency mismatch: Images\.Create_2D/requirements"),
+            (write, write.replace(" CL_IMAGE_ELEMENT_SIZE", ""),
+             r"audited native dependency mismatch: Images\.Write/selectors"),
+            (write, write.replace(" CL_MEM_CONTEXT", ""),
+             r"audited native dependency mismatch: Images\.Write/selectors"),
+            # The capability requirement cannot be witnessed by a version-only profile.
+            (create, create.replace("-|image-support|image", "-|image-support|discovery"),
+             r"image-support requires a capability-checked witness"),
+            ("Images|Supported_Formats|1.0|clGetSupportedImageFormats|-|-|image-capability\n", "",
+             r"missing=\['Images\.Supported_Formats'\]"),
+        ):
+            with self.subTest(new=new), self.assertRaisesRegex(ValueError, diagnostic):
+                validate(self.changed(self.managed, old, new), self.evidence)
+        # No new image profile is promoted by these local runs or by a mock.
+        for profile, ref in (("image", "image_live/image_live"), ("image-capability", "image_live/image_live"),
+                             ("image", "image_mock/image_live")):
+            line = next(l for l in self.evidence.splitlines() if l.startswith(profile + "|"))
+            promoted = f"{profile}|PASS|PASS|{ref}|-"
+            with self.subTest(profile=profile, ref=ref), self.assertRaisesRegex(
+                    ValueError, f"unsupported promotion or non-live witness: {profile}"):
+                validate(self.managed, self.changed(self.evidence, line, promoted))
 
     def test_r1_alias_erasure(self):
         with patch.dict(DEPENDENCIES, {"$range": DEPENDENCIES["$range"].replace(" CL_MEM_CONTEXT", "")}):

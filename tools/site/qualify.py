@@ -31,6 +31,8 @@ CONTRACTS = {
     "OpenCL.Buffers": ("synchronize overlapping access to host storage", "best-effort"),
     "OpenCL.Buffers.Mapping": ("is never treated as host", "never resubmitted",
                                "MAY BLOCK INDEFINITELY", "deliberately abandoned", "not claimed to"),
+    "OpenCL.Images": ("optional device capability", "not implied by", "not proof", "best-effort",
+                      "may have modified"),
     "OpenCL.Programs": ("failed release leaves the owner open for retry", "May block for an implementation-dependent duration"),
     "OpenCL.Kernels": ("release failure", "cleanup", "synchronize"),
     "OpenCL.Execution": ("Finish can wait indefinitely", "any original native query error"),

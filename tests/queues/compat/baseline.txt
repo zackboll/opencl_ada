@@ -3,6 +3,7 @@ clCreateBuffer
 clCreateCommandQueue
 clCreateContext
 clCreateContextFromType
+clCreateImage
 clCreateKernel
 clCreateProgramWithSource
 clEnqueueBarrierWithWaitList
@@ -12,8 +13,10 @@ clEnqueueMapBuffer
 clEnqueueMarkerWithWaitList
 clEnqueueNDRangeKernel
 clEnqueueReadBuffer
+clEnqueueReadImage
 clEnqueueUnmapMemObject
 clEnqueueWriteBuffer
+clEnqueueWriteImage
 clFinish
 clFlush
 clGetCommandQueueInfo
@@ -22,6 +25,7 @@ clGetDeviceIDs
 clGetDeviceInfo
 clGetEventInfo
 clGetEventProfilingInfo
+clGetImageInfo
 clGetKernelInfo
 clGetKernelWorkGroupInfo
 clGetMemObjectInfo
@@ -29,6 +33,7 @@ clGetPlatformIDs
 clGetPlatformInfo
 clGetProgramBuildInfo
 clGetProgramInfo
+clGetSupportedImageFormats
 clReleaseCommandQueue
 clReleaseContext
 clReleaseEvent

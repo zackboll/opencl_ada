@@ -75,6 +75,23 @@ Buffers.Mapping|Unmap|1.0|clEnqueueUnmapMemObject|-|-
 Buffers.Mapping|Synchronize|1.0|clFinish clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
 Buffers.Mapping|Close|1.0|clReleaseEvent clReleaseMemObject clReleaseCommandQueue|-|-
 Buffers.Mapping|Finalize|1.0|clEnqueueUnmapMemObject clFinish clGetEventInfo clReleaseEvent clReleaseMemObject clReleaseCommandQueue|CL_EVENT_COMMAND_EXECUTION_STATUS|-
+Images|Supports_Images|1.0|clGetDeviceInfo|CL_DEVICE_IMAGE_SUPPORT|-
+Images|Max_2D_Size|1.0|clGetDeviceInfo|CL_DEVICE_IMAGE2D_MAX_WIDTH CL_DEVICE_IMAGE2D_MAX_HEIGHT|-
+Images|Supported_Formats|1.0|clGetSupportedImageFormats|-|-
+Images|To_Format Managed_Element_Size|-|-|-|-
+Images|Create_2D|1.2|clCreateImage|-|image-support
+Images|Close|1.0|clReleaseMemObject|-|-
+Images|Finalize|1.0|clReleaseMemObject|-|-
+Images|Is_Open|-|-|-|-
+Images|Borrow|-|-|-|-
+Images|Width|1.0|clGetImageInfo|CL_IMAGE_WIDTH|image-support
+Images|Height|1.0|clGetImageInfo|CL_IMAGE_HEIGHT|image-support
+Images|Format|1.0|clGetImageInfo|CL_IMAGE_FORMAT|image-support
+Images|Element_Size|1.0|clGetImageInfo|CL_IMAGE_ELEMENT_SIZE|image-support
+Images|Reference_Count|1.0|clGetMemObjectInfo|CL_MEM_REFERENCE_COUNT|-
+Images|Associated_Context|1.0|clGetMemObjectInfo|CL_MEM_CONTEXT|-
+Images|Write|1.0|clEnqueueWriteImage clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format
+Images|Read|1.0|clEnqueueReadImage clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format
 
 Programs|Create_From_Source|1.0|clCreateProgramWithSource|-|-
 Programs|Close Finalize|1.0|clReleaseProgram|-|-

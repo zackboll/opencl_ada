@@ -117,6 +117,46 @@ package OpenCL.Raw is
    --  @field Size Positive byte length of the region.
    type Map_Flags is new Interfaces.Unsigned_64;
    --  Full-width unsigned map flag bitfield (core 1.0).
+   type Channel_Order is new Interfaces.Unsigned_32;
+   --  Native image channel order, including values unknown to this binding.
+   type Channel_Type is new Interfaces.Unsigned_32;
+   --  Native image channel data type, including values unknown to this binding.
+   type Image_Info is new Interfaces.Unsigned_32;
+   --  Selector for the type and layout of image information.
+
+   type Image_Format is record
+      Image_Channel_Order     : Channel_Order;
+      Image_Channel_Data_Type : Channel_Type;
+   end record with Convention => C;
+   --  Image channel order and data type (core 1.0).
+   --  @field Image_Channel_Order Native cl_channel_order value.
+   --  @field Image_Channel_Data_Type Native cl_channel_type value.
+
+   type Image_Desc is record
+      Image_Type        : Mem_Object_Type;
+      Image_Width       : Size_T;
+      Image_Height      : Size_T;
+      Image_Depth       : Size_T;
+      Image_Array_Size  : Size_T;
+      Image_Row_Pitch   : Size_T;
+      Image_Slice_Pitch : Size_T;
+      Num_Mip_Levels    : UInt;
+      Num_Samples       : UInt;
+      Mem_Object        : Mem;
+   end record;
+   --  Image type and dimensions for Create_Image (core 1.2). The pinned cl.h
+   --  declares the final member as `buffer`, or as an anonymous union of
+   --  `buffer` and `mem_object` (OpenCL 2.0); every form is one cl_mem.
+   --  @field Image_Type An image Mem_Object_Type value.
+   --  @field Image_Width Width in pixels.
+   --  @field Image_Height Height in pixels (2D, 2D array and 3D images).
+   --  @field Image_Depth Depth in pixels (3D images).
+   --  @field Image_Array_Size Number of images (image arrays).
+   --  @field Image_Row_Pitch Row pitch in bytes; zero without a host pointer.
+   --  @field Image_Slice_Pitch Slice pitch in bytes; zero without a host pointer.
+   --  @field Num_Mip_Levels Must be zero in core OpenCL.
+   --  @field Num_Samples Must be zero.
+   --  @field Mem_Object Null, or the buffer or image providing storage.
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -323,6 +363,67 @@ package OpenCL.Raw is
    Map_Failure : constant Int := -12;
    Command_Map_Buffer : constant Command_Type := 16#11FB#;
    Command_Unmap_Mem_Object : constant Command_Type := 16#11FD#;
+   Order_R : constant Channel_Order := 16#10B0#;
+   Order_A : constant Channel_Order := 16#10B1#;
+   Order_RG : constant Channel_Order := 16#10B2#;
+   Order_RA : constant Channel_Order := 16#10B3#;
+   Order_RGB : constant Channel_Order := 16#10B4#;
+   Order_RGBA : constant Channel_Order := 16#10B5#;
+   Order_BGRA : constant Channel_Order := 16#10B6#;
+   Order_ARGB : constant Channel_Order := 16#10B7#;
+   Order_Intensity : constant Channel_Order := 16#10B8#;
+   Order_Luminance : constant Channel_Order := 16#10B9#;
+   Order_Rx : constant Channel_Order := 16#10BA#;
+   Order_RGx : constant Channel_Order := 16#10BB#;
+   Order_RGBx : constant Channel_Order := 16#10BC#;
+   Snorm_Int8 : constant Channel_Type := 16#10D0#;
+   Snorm_Int16 : constant Channel_Type := 16#10D1#;
+   Unorm_Int8 : constant Channel_Type := 16#10D2#;
+   Unorm_Int16 : constant Channel_Type := 16#10D3#;
+   Unorm_Short_565 : constant Channel_Type := 16#10D4#;
+   Unorm_Short_555 : constant Channel_Type := 16#10D5#;
+   Unorm_Int_101010 : constant Channel_Type := 16#10D6#;
+   Signed_Int8 : constant Channel_Type := 16#10D7#;
+   Signed_Int16 : constant Channel_Type := 16#10D8#;
+   Signed_Int32 : constant Channel_Type := 16#10D9#;
+   Unsigned_Int8 : constant Channel_Type := 16#10DA#;
+   Unsigned_Int16 : constant Channel_Type := 16#10DB#;
+   Unsigned_Int32 : constant Channel_Type := 16#10DC#;
+   Half_Float : constant Channel_Type := 16#10DD#;
+   Float_Channel : constant Channel_Type := 16#10DE#;
+   Mem_Object_Image2D : constant Mem_Object_Type := 16#10F1#;
+   Mem_Object_Image3D : constant Mem_Object_Type := 16#10F2#;
+   Mem_Object_Image2D_Array : constant Mem_Object_Type := 16#10F3#;
+   Mem_Object_Image1D : constant Mem_Object_Type := 16#10F4#;
+   Mem_Object_Image1D_Array : constant Mem_Object_Type := 16#10F5#;
+   Mem_Object_Image1D_Buffer : constant Mem_Object_Type := 16#10F6#;
+   Image_Format_Info : constant Image_Info := 16#1110#;
+   Image_Element_Size : constant Image_Info := 16#1111#;
+   Image_Row_Pitch : constant Image_Info := 16#1112#;
+   Image_Slice_Pitch : constant Image_Info := 16#1113#;
+   Image_Width : constant Image_Info := 16#1114#;
+   Image_Height : constant Image_Info := 16#1115#;
+   Image_Depth : constant Image_Info := 16#1116#;
+   Image_Array_Size : constant Image_Info := 16#1117#;
+   Image_Buffer : constant Image_Info := 16#1118#;
+   Image_Num_Mip_Levels : constant Image_Info := 16#1119#;
+   Image_Num_Samples : constant Image_Info := 16#111A#;
+   Device_Image_Support : constant Device_Info := 16#1016#;
+   Device_Image2D_Max_Width : constant Device_Info := 16#1011#;
+   Device_Image2D_Max_Height : constant Device_Info := 16#1012#;
+   Device_Image3D_Max_Width : constant Device_Info := 16#1013#;
+   Device_Image3D_Max_Height : constant Device_Info := 16#1014#;
+   Device_Image3D_Max_Depth : constant Device_Info := 16#1015#;
+   Device_Image_Max_Buffer_Size : constant Device_Info := 16#1040#;
+   Device_Image_Max_Array_Size : constant Device_Info := 16#1041#;
+   Device_Max_Read_Image_Args : constant Device_Info := 16#100E#;
+   Device_Max_Write_Image_Args : constant Device_Info := 16#100F#;
+   Image_Format_Not_Supported : constant Int := -10;
+   Invalid_Image_Format_Descriptor : constant Int := -39;
+   Invalid_Image_Size : constant Int := -40;
+   Invalid_Image_Descriptor : constant Int := -65;
+   Command_Read_Image : constant Command_Type := 16#11F6#;
+   Command_Write_Image : constant Command_Type := 16#11F7#;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -1044,6 +1145,174 @@ package OpenCL.Raw is
    --  @param Event_Ret Optional writable event handle storage.
    --  @return The native OpenCL status.
 
+   function Create_Image
+     (On_Context  : Context;
+      Flags       : Mem_Flags;
+      Format      : access constant Image_Format;
+      Descriptor  : access constant Image_Desc;
+      Host_Ptr    : System.Address;
+      Errcode_Ret : access Int) return Mem
+     with Import, Convention => C, External_Name => "clCreateImage";
+   --  Create an image object (core 1.2). Fails with CL_INVALID_OPERATION if no
+   --  device in the context supports images; a version report is not proof.
+   --  @param On_Context The native parent context.
+   --  @param Flags Native memory flags; zero selects CL_MEM_READ_WRITE.
+   --  @param Format Address of one Image_Format, read during the call.
+   --  @param Descriptor Address of one Image_Desc; Num_Mip_Levels and Num_Samples
+   --     must be zero and Mem_Object null except for image-from-memory types.
+   --  @param Host_Ptr Null, or host storage only with USE_HOST_PTR or COPY_HOST_PTR.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return One owned image reference, or Null_Mem on failure.
+
+   function Create_Image_2D
+     (On_Context      : Context;
+      Flags           : Mem_Flags;
+      Format          : access constant Image_Format;
+      Image_Width     : Size_T;
+      Image_Height    : Size_T;
+      Image_Row_Pitch : Size_T;
+      Host_Ptr        : System.Address;
+      Errcode_Ret     : access Int) return Mem
+     with Import, Convention => C, External_Name => "clCreateImage2D";
+   --  Create a 2D image (OpenCL 1.0; deprecated by 1.2 in favor of Create_Image).
+   --  @param On_Context The native parent context.
+   --  @param Flags Native memory flags; zero selects CL_MEM_READ_WRITE.
+   --  @param Format Address of one Image_Format, read during the call.
+   --  @param Image_Width Width in pixels, at least 1.
+   --  @param Image_Height Height in pixels, at least 1.
+   --  @param Image_Row_Pitch Zero when Host_Ptr is null; otherwise zero or a
+   --     multiple of the element size at least width times element size.
+   --  @param Host_Ptr Null, or host storage only with USE_HOST_PTR or COPY_HOST_PTR.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return One owned image reference, or Null_Mem on failure.
+
+   function Create_Image_3D
+     (On_Context        : Context;
+      Flags             : Mem_Flags;
+      Format            : access constant Image_Format;
+      Image_Width       : Size_T;
+      Image_Height      : Size_T;
+      Image_Depth       : Size_T;
+      Image_Row_Pitch   : Size_T;
+      Image_Slice_Pitch : Size_T;
+      Host_Ptr          : System.Address;
+      Errcode_Ret       : access Int) return Mem
+     with Import, Convention => C, External_Name => "clCreateImage3D";
+   --  Create a 3D image (OpenCL 1.0; deprecated by 1.2 in favor of Create_Image).
+   --  @param On_Context The native parent context.
+   --  @param Flags Native memory flags; zero selects CL_MEM_READ_WRITE.
+   --  @param Format Address of one Image_Format, read during the call.
+   --  @param Image_Width Width in pixels, at least 1.
+   --  @param Image_Height Height in pixels, at least 1.
+   --  @param Image_Depth Depth in pixels, greater than 1.
+   --  @param Image_Row_Pitch Zero when Host_Ptr is null; else zero or a valid row pitch.
+   --  @param Image_Slice_Pitch Zero when Host_Ptr is null; else zero or a multiple
+   --     of the row pitch at least row pitch times height.
+   --  @param Host_Ptr Null, or host storage only with USE_HOST_PTR or COPY_HOST_PTR.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return One owned image reference, or Null_Mem on failure.
+
+   function Get_Supported_Image_Formats
+     (On_Context        : Context;
+      Flags             : Mem_Flags;
+      Image_Type        : Mem_Object_Type;
+      Num_Entries       : UInt;
+      Image_Formats     : access Image_Format;
+      Num_Image_Formats : access UInt) return Int
+     with Import, Convention => C, External_Name => "clGetSupportedImageFormats";
+   --  List the union of formats supported by all devices in the context for
+   --  one image type and access mode (core 1.0). Presence does not prove that
+   --  every device in a multi-device context supports the format. The list is
+   --  empty when no device supports images.
+   --  @param On_Context The native context.
+   --  @param Flags Kernel access to query, e.g. CL_MEM_READ_WRITE.
+   --  @param Image_Type An image Mem_Object_Type value.
+   --  @param Num_Entries Capacity of Image_Formats; zero for a count query.
+   --  @param Image_Formats Null, or access to the first of Num_Entries records.
+   --  @param Num_Image_Formats Optional writable total count.
+   --  @return The native OpenCL status.
+
+   function Get_Image_Info
+     (Item                 : Mem;
+      Param_Name           : Image_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetImageInfo";
+   --  Image-specific metadata query (core 1.0). CL_IMAGE_FORMAT returns one
+   --  Image_Format; the size and pitch selectors return native size_t.
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+   --  @param Item A live native image.
+   --  @param Param_Name Selector determining the native value layout.
+   --  @param Param_Value_Size Capacity in bytes (zero for a size query).
+   --  @param Param_Value Writable aligned storage or System.Null_Address.
+   --  @param Param_Value_Size_Ret Optional writable byte count.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Read_Image
+     (Item                    : Command_Queue;
+      Image                   : Mem;
+      Blocking_Read           : Bool;
+      Origin                  : access constant Size_T;
+      Region                  : access constant Size_T;
+      Row_Pitch               : Size_T;
+      Slice_Pitch             : Size_T;
+      Ptr                     : System.Address;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueReadImage";
+   --  Enqueue an image read (core 1.0). Origin and Region each address
+   --  three contiguous native size_t values, in pixels (and slices or layers).
+   --  For a 2D image Origin (2) must be 0 and Region (2) must be 1.
+   --  A blocking call returns only after host memory may be reused or read.
+   --  @param Item A live host command queue in the image's context.
+   --  @param Image A live image.
+   --  @param Blocking_Read CL_TRUE or CL_FALSE.
+   --  @param Origin Pixel origin X, Y, Z (or array index).
+   --  @param Region Width, height and depth in pixels; none may be zero.
+   --  @param Row_Pitch Host bytes per row, or zero for width times element size.
+   --  @param Slice_Pitch Host bytes per slice; must be zero for 1D and 2D images.
+   --  @param Ptr Writable destination; must remain valid until completion.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Write_Image
+     (Item                    : Command_Queue;
+      Image                   : Mem;
+      Blocking_Write          : Bool;
+      Origin                  : access constant Size_T;
+      Region                  : access constant Size_T;
+      Input_Row_Pitch         : Size_T;
+      Input_Slice_Pitch       : Size_T;
+      Ptr                     : System.Address;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueWriteImage";
+   --  Enqueue an image write (core 1.0). Origin and Region each address
+   --  three contiguous native size_t values, in pixels (and slices or layers).
+   --  For a 2D image Origin (2) must be 0 and Region (2) must be 1.
+   --  A blocking call returns only after host memory may be reused or read.
+   --  @param Item A live host command queue in the image's context.
+   --  @param Image A live image.
+   --  @param Blocking_Write CL_TRUE or CL_FALSE.
+   --  @param Origin Pixel origin X, Y, Z (or array index).
+   --  @param Region Width, height and depth in pixels; none may be zero.
+   --  @param Input_Row_Pitch Host bytes per row, or zero for width times element size.
+   --  @param Input_Slice_Pitch Host bytes per slice; must be zero for 1D and 2D images.
+   --  @param Ptr Read-only source; must remain valid until completion.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
 private
    type Platform_ID is new System.Address;
    type Device_ID is new System.Address;
@@ -1061,4 +1330,5 @@ private
    Null_Event : constant Event := Event (System.Null_Address);
    Null_Program : constant Program := Program (System.Null_Address);
    Null_Kernel : constant Kernel := Kernel (System.Null_Address);
+   pragma Convention (C, Image_Desc);
 end OpenCL.Raw;

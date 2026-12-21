@@ -34,11 +34,18 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clEnqueueWriteBufferRect": "Enqueue_Write_Buffer_Rect",
             "clEnqueueCopyBufferRect": "Enqueue_Copy_Buffer_Rect",
             "clEnqueueMapBuffer": "Enqueue_Map_Buffer",
-            "clEnqueueUnmapMemObject": "Enqueue_Unmap_Mem_Object"}
-# Buffer commands that enqueue work: same queue and event-output naming.
+            "clEnqueueUnmapMemObject": "Enqueue_Unmap_Mem_Object",
+            # OPENCL-017: image objects, including both deprecated 1.0 constructors.
+            "clCreateImage": "Create_Image", "clCreateImage2D": "Create_Image_2D",
+            "clCreateImage3D": "Create_Image_3D", "clGetSupportedImageFormats": "Get_Supported_Image_Formats",
+            "clGetImageInfo": "Get_Image_Info", "clEnqueueReadImage": "Enqueue_Read_Image",
+            "clEnqueueWriteImage": "Enqueue_Write_Image"}
+# Buffer and image commands that enqueue work: same queue and event-output naming.
 BUFFER_ENQUEUES = ("clEnqueueCopyBuffer", "clEnqueueFillBuffer", "clEnqueueReadBufferRect",
                    "clEnqueueWriteBufferRect", "clEnqueueCopyBufferRect",
-                   "clEnqueueMapBuffer", "clEnqueueUnmapMemObject")
+                   "clEnqueueMapBuffer", "clEnqueueUnmapMemObject",
+                   "clEnqueueReadImage", "clEnqueueWriteImage")
+IMAGE_CONSTRUCTORS = ("clCreateImage", "clCreateImage2D", "clCreateImage3D")
 # Commands whose result is exactly an unqualified `void *` host address. The
 # lowering still checks the declarator; every other pointer result is rejected.
 POINTER_RESULTS = frozenset({"clEnqueueMapBuffer"})
@@ -62,7 +69,9 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_version": "Version_Number", "cl_version_khr": "Version_Number_KHR",
          "cl_name_version": "Name_Version", "cl_name_version_khr": "Name_Version_KHR",
          "cl_buffer_create_type": "Buffer_Create_Type", "cl_buffer_region": "Buffer_Region",
-         "cl_map_flags": "Map_Flags"}
+         "cl_map_flags": "Map_Flags",
+         "cl_channel_order": "Channel_Order", "cl_channel_type": "Channel_Type",
+         "cl_image_info": "Image_Info", "cl_image_format": "Image_Format", "cl_image_desc": "Image_Desc"}
 
 # Exact record shapes qualified against cl.h and cl_ext.h. The lowering takes
 # member spelling, ordering, scalar representation and extent from the registry.
@@ -74,6 +83,26 @@ VERSION_RECORDS = {
 # Field order, spelling and representation are still checked against the
 # registry; the C ABI probes check size, alignment and offsets against cl.h.
 SIZE_RECORDS = {"cl_buffer_region": ("origin", "size")}
+# Exact reviewed record shapes (OPENCL-017), not a general C structure
+# translator. Every marked member must match this spelling, order and declared
+# type, and lower to a qualified fixed-width integer, native size_t or opaque
+# handle. Field names are the registry spellings. The C ABI probes compare
+# size, alignment and every offset with the pinned cl.h.
+FIELD_RECORDS = {
+    "cl_image_format": (("image_channel_order", "cl_channel_order"),
+                        ("image_channel_data_type", "cl_channel_type")),
+    "cl_image_desc": (("image_type", "cl_mem_object_type"), ("image_width", "size_t"),
+                      ("image_height", "size_t"), ("image_depth", "size_t"), ("image_array_size", "size_t"),
+                      ("image_row_pitch", "size_t"), ("image_slice_pitch", "size_t"),
+                      ("num_mip_levels", "cl_uint"), ("num_samples", "cl_uint")),
+}
+# The one admitted text-only member: the exact registry spelling of an
+# anonymous union whose alternatives all have the same handle type, so a single
+# field of that type is layout-identical. cl.h spells it as a lone `buffer`
+# member before OpenCL 2.0 or without anonymous unions. (record, spelling,
+# Ada field name, alternative type, alternative names)
+RECORD_UNIONS = {"cl_image_desc": ("union { cl_mem buffer; cl_mem mem_object; }", "Mem_Object", "cl_mem",
+                                   ("buffer", "mem_object"))}
 # Only these exact scalar typedefs (not their aliases or pointer forms) are qualified.
 FLOAT_TYPEDEFS = {"cl_float": ("float", 4, "Interfaces.C.C_float"),
                   "cl_double": ("double", 8, "Interfaces.C.double")}
@@ -108,6 +137,12 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                # The default formal would collide with the Map_Flags subtype mark.
                ("clEnqueueMapBuffer", "map_flags"): "Flags",
                ("clEnqueueUnmapMemObject", "memobj"): "Memory",
+               # Image formals that would hide the Image_Format and Image_Desc subtype marks.
+               **{(name, "context"): "On_Context" for name in
+                  (*IMAGE_CONSTRUCTORS, "clGetSupportedImageFormats")},
+               **{(name, "image_format"): "Format" for name in IMAGE_CONSTRUCTORS},
+               ("clCreateImage", "image_desc"): "Descriptor",
+               ("clGetImageInfo", "image"): "Item",
                **{(name, "event"): "Event_Ret" for name in
                    ("clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel",
                     "clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList", *BUFFER_ENQUEUES)},
@@ -303,6 +338,70 @@ CONSTANTS = {
     "CL_MAP_FAILURE": ("Map_Failure", "cl_int"),
     "CL_COMMAND_MAP_BUFFER": ("Command_Map_Buffer", "cl_command_type"),
     "CL_COMMAND_UNMAP_MEM_OBJECT": ("Command_Unmap_Mem_Object", "cl_command_type"),
+    # OPENCL-017: core 1.0-1.2 image declarations only (no 2.x sRGB, depth or ABGR).
+    "CL_R": ("Order_R", "cl_channel_order"),
+    "CL_A": ("Order_A", "cl_channel_order"),
+    "CL_RG": ("Order_RG", "cl_channel_order"),
+    "CL_RA": ("Order_RA", "cl_channel_order"),
+    "CL_RGB": ("Order_RGB", "cl_channel_order"),
+    "CL_RGBA": ("Order_RGBA", "cl_channel_order"),
+    "CL_BGRA": ("Order_BGRA", "cl_channel_order"),
+    "CL_ARGB": ("Order_ARGB", "cl_channel_order"),
+    "CL_INTENSITY": ("Order_Intensity", "cl_channel_order"),
+    "CL_LUMINANCE": ("Order_Luminance", "cl_channel_order"),
+    "CL_Rx": ("Order_Rx", "cl_channel_order"),
+    "CL_RGx": ("Order_RGx", "cl_channel_order"),
+    "CL_RGBx": ("Order_RGBx", "cl_channel_order"),
+    "CL_SNORM_INT8": ("Snorm_Int8", "cl_channel_type"),
+    "CL_SNORM_INT16": ("Snorm_Int16", "cl_channel_type"),
+    "CL_UNORM_INT8": ("Unorm_Int8", "cl_channel_type"),
+    "CL_UNORM_INT16": ("Unorm_Int16", "cl_channel_type"),
+    "CL_UNORM_SHORT_565": ("Unorm_Short_565", "cl_channel_type"),
+    "CL_UNORM_SHORT_555": ("Unorm_Short_555", "cl_channel_type"),
+    "CL_UNORM_INT_101010": ("Unorm_Int_101010", "cl_channel_type"),
+    "CL_SIGNED_INT8": ("Signed_Int8", "cl_channel_type"),
+    "CL_SIGNED_INT16": ("Signed_Int16", "cl_channel_type"),
+    "CL_SIGNED_INT32": ("Signed_Int32", "cl_channel_type"),
+    "CL_UNSIGNED_INT8": ("Unsigned_Int8", "cl_channel_type"),
+    "CL_UNSIGNED_INT16": ("Unsigned_Int16", "cl_channel_type"),
+    "CL_UNSIGNED_INT32": ("Unsigned_Int32", "cl_channel_type"),
+    "CL_HALF_FLOAT": ("Half_Float", "cl_channel_type"),
+    # The default spelling would collide with the Float scalar subtype mark.
+    "CL_FLOAT": ("Float_Channel", "cl_channel_type"),
+    "CL_MEM_OBJECT_IMAGE2D": ("Mem_Object_Image2D", "cl_mem_object_type"),
+    "CL_MEM_OBJECT_IMAGE3D": ("Mem_Object_Image3D", "cl_mem_object_type"),
+    "CL_MEM_OBJECT_IMAGE2D_ARRAY": ("Mem_Object_Image2D_Array", "cl_mem_object_type"),
+    "CL_MEM_OBJECT_IMAGE1D": ("Mem_Object_Image1D", "cl_mem_object_type"),
+    "CL_MEM_OBJECT_IMAGE1D_ARRAY": ("Mem_Object_Image1D_Array", "cl_mem_object_type"),
+    "CL_MEM_OBJECT_IMAGE1D_BUFFER": ("Mem_Object_Image1D_Buffer", "cl_mem_object_type"),
+    # The default spelling would collide with the Image_Format record subtype mark.
+    "CL_IMAGE_FORMAT": ("Image_Format_Info", "cl_image_info"),
+    "CL_IMAGE_ELEMENT_SIZE": ("Image_Element_Size", "cl_image_info"),
+    "CL_IMAGE_ROW_PITCH": ("Image_Row_Pitch", "cl_image_info"),
+    "CL_IMAGE_SLICE_PITCH": ("Image_Slice_Pitch", "cl_image_info"),
+    "CL_IMAGE_WIDTH": ("Image_Width", "cl_image_info"),
+    "CL_IMAGE_HEIGHT": ("Image_Height", "cl_image_info"),
+    "CL_IMAGE_DEPTH": ("Image_Depth", "cl_image_info"),
+    "CL_IMAGE_ARRAY_SIZE": ("Image_Array_Size", "cl_image_info"),
+    "CL_IMAGE_BUFFER": ("Image_Buffer", "cl_image_info"),
+    "CL_IMAGE_NUM_MIP_LEVELS": ("Image_Num_Mip_Levels", "cl_image_info"),
+    "CL_IMAGE_NUM_SAMPLES": ("Image_Num_Samples", "cl_image_info"),
+    "CL_DEVICE_IMAGE_SUPPORT": ("Device_Image_Support", "cl_device_info"),
+    "CL_DEVICE_IMAGE2D_MAX_WIDTH": ("Device_Image2D_Max_Width", "cl_device_info"),
+    "CL_DEVICE_IMAGE2D_MAX_HEIGHT": ("Device_Image2D_Max_Height", "cl_device_info"),
+    "CL_DEVICE_IMAGE3D_MAX_WIDTH": ("Device_Image3D_Max_Width", "cl_device_info"),
+    "CL_DEVICE_IMAGE3D_MAX_HEIGHT": ("Device_Image3D_Max_Height", "cl_device_info"),
+    "CL_DEVICE_IMAGE3D_MAX_DEPTH": ("Device_Image3D_Max_Depth", "cl_device_info"),
+    "CL_DEVICE_IMAGE_MAX_BUFFER_SIZE": ("Device_Image_Max_Buffer_Size", "cl_device_info"),
+    "CL_DEVICE_IMAGE_MAX_ARRAY_SIZE": ("Device_Image_Max_Array_Size", "cl_device_info"),
+    "CL_DEVICE_MAX_READ_IMAGE_ARGS": ("Device_Max_Read_Image_Args", "cl_device_info"),
+    "CL_DEVICE_MAX_WRITE_IMAGE_ARGS": ("Device_Max_Write_Image_Args", "cl_device_info"),
+    "CL_IMAGE_FORMAT_NOT_SUPPORTED": ("Image_Format_Not_Supported", "cl_int"),
+    "CL_INVALID_IMAGE_FORMAT_DESCRIPTOR": ("Invalid_Image_Format_Descriptor", "cl_int"),
+    "CL_INVALID_IMAGE_SIZE": ("Invalid_Image_Size", "cl_int"),
+    "CL_INVALID_IMAGE_DESCRIPTOR": ("Invalid_Image_Descriptor", "cl_int"),
+    "CL_COMMAND_READ_IMAGE": ("Command_Read_Image", "cl_command_type"),
+    "CL_COMMAND_WRITE_IMAGE": ("Command_Write_Image", "cl_command_type"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

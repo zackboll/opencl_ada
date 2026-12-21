@@ -422,6 +422,15 @@ REJECT(cl_int, clGetEventProfilingInfo, (cl_event, cl_profiling_info, size_t, vo
 REJECT(cl_int, clGetPlatformInfo, (cl_platform_id, cl_platform_info, size_t, void *, size_t *), CL_INVALID_OPERATION)
 REJECT(cl_int, clEnqueueUnmapMemObject, (cl_command_queue, cl_mem, void *, cl_uint, const cl_event *, cl_event *),
        CL_INVALID_OPERATION)
+REJECT(cl_mem, clCreateImage, (cl_context, cl_mem_flags, const cl_image_format *, const cl_image_desc *, void *,
+       cl_int *), NULL)
+REJECT(cl_int, clGetSupportedImageFormats, (cl_context, cl_mem_flags, cl_mem_object_type, cl_uint, cl_image_format *,
+       cl_uint *), CL_INVALID_OPERATION)
+REJECT(cl_int, clGetImageInfo, (cl_mem, cl_image_info, size_t, void *, size_t *), CL_INVALID_OPERATION)
+REJECT(cl_int, clEnqueueReadImage, (cl_command_queue, cl_mem, cl_bool, const size_t *, const size_t *, size_t, size_t,
+       void *, cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)
+REJECT(cl_int, clEnqueueWriteImage, (cl_command_queue, cl_mem, cl_bool, const size_t *, const size_t *, size_t, size_t,
+       const void *, cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)
 REJECT(cl_int, clReleaseEvent, (cl_event), CL_INVALID_OPERATION)
 REJECT(cl_int, clRetainCommandQueue, (cl_command_queue), CL_INVALID_OPERATION)
 REJECT(cl_int, clWaitForEvents, (cl_uint, const cl_event *), CL_INVALID_OPERATION)
