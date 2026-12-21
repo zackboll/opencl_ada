@@ -412,12 +412,16 @@ REJECT(cl_int, clEnqueueCopyBuffer, (cl_command_queue, cl_mem, cl_mem, size_t, s
        const cl_event *, cl_event *), CL_INVALID_OPERATION)
 REJECT(cl_int, clEnqueueFillBuffer, (cl_command_queue, cl_mem, const void *, size_t, size_t, size_t, cl_uint,
        const cl_event *, cl_event *), CL_INVALID_OPERATION)
+REJECT(void *, clEnqueueMapBuffer, (cl_command_queue, cl_mem, cl_bool, cl_map_flags, size_t, size_t, cl_uint,
+       const cl_event *, cl_event *, cl_int *), NULL)
 REJECT(cl_int, clEnqueueMarkerWithWaitList, (cl_command_queue, cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)
 REJECT(cl_int, clFlush, (cl_command_queue), CL_INVALID_OPERATION)
 REJECT(cl_int, clGetContextInfo, (cl_context, cl_context_info, size_t, void *, size_t *), CL_INVALID_OPERATION)
 REJECT(cl_int, clGetEventInfo, (cl_event, cl_event_info, size_t, void *, size_t *), CL_INVALID_OPERATION)
 REJECT(cl_int, clGetEventProfilingInfo, (cl_event, cl_profiling_info, size_t, void *, size_t *), CL_INVALID_OPERATION)
 REJECT(cl_int, clGetPlatformInfo, (cl_platform_id, cl_platform_info, size_t, void *, size_t *), CL_INVALID_OPERATION)
+REJECT(cl_int, clEnqueueUnmapMemObject, (cl_command_queue, cl_mem, void *, cl_uint, const cl_event *, cl_event *),
+       CL_INVALID_OPERATION)
 REJECT(cl_int, clReleaseEvent, (cl_event), CL_INVALID_OPERATION)
 REJECT(cl_int, clRetainCommandQueue, (cl_command_queue), CL_INVALID_OPERATION)
 REJECT(cl_int, clWaitForEvents, (cl_uint, const cl_event *), CL_INVALID_OPERATION)

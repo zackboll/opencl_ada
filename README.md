@@ -6,6 +6,7 @@ An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
 development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
 and nonblocking host transfers, synchronous device-side buffer copy and fill,
+bounded host access to blocking buffer mappings,
 source programs with synchronous compilation and bounded
 diagnostics, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
@@ -185,6 +186,25 @@ Raw-only. See the [qualification record](docs/qualification/opencl-015.md).
 
 ```sh
 (cd examples/buffer_operations && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+```
+
+The [buffer mapping example](examples/buffer_mapping/src/opencl_buffer_mapping.adb)
+maps 16 bytes of a buffer with a blocking `OpenCL.Buffers.Mapping.Map`, reads
+and writes them through bounded `Read` and `Write` calls, unmaps explicitly,
+synchronizes, reads the buffer back and checks every byte against an
+independent host calculation. It then leaves a write-invalidate region in
+scope to show that finalization unmaps it. The mapped address is never
+exposed; `Read` and `Write` enforce the map mode (read-only, write-only,
+read/write or write-invalidate) and the region bounds. Each region retains
+its own buffer and queue references, so it outlives the original Ada owners.
+Host access ends as soon as an unmap is accepted, the unmap is never
+resubmitted, and only a successful `Synchronize` reports `Unmapped`. A
+failed or unprovable unmap leaves the buffer reference deliberately
+abandoned rather than released. Mapping is not claimed to be zero-copy,
+pinned or faster. See the [qualification record](docs/qualification/opencl-016.md).
+
+```sh
+(cd examples/buffer_mapping && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
 The [managed program example](examples/programs/src/opencl_managed_program.adb)

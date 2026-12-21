@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 set -eu
 cd -- "$(dirname -- "$0")"
-for mode in abi mock live; do
+for mode in abi mock map live; do
     alr -n build -- -XBUFFER_TEST_MODE="$mode"
     timeout 30 "./bin/buffer_$mode"
 done

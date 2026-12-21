@@ -8,9 +8,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 40 | 18 | 8 | 41/55 | 126/314 |
+| 1.0 | 66 | 42 | 17 | 7 | 42/55 | 132/314 |
 | 1.1 | 8 | 4 | 4 | 0 | 1/1 | 12/32 |
-| 1.2 | 15 | 3 | 9 | 3 | 1/9 | 7/91 |
+| 1.2 | 15 | 3 | 9 | 3 | 1/9 | 8/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 48 | 150 | 54 |
-| Types | 249 | 50 | 127 | 72 |
-| Constants | 1334 | 165 | 1100 | 69 |
+| Commands | 252 | 50 | 149 | 53 |
+| Types | 249 | 51 | 126 | 72 |
+| Constants | 1334 | 172 | 1093 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -43,10 +43,12 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clEnqueueCopyBuffer` → `OpenCL.Raw.Enqueue_Copy_Buffer` (CL_VERSION_1_0)
 - `clEnqueueCopyBufferRect` → `OpenCL.Raw.Enqueue_Copy_Buffer_Rect` (CL_VERSION_1_1)
 - `clEnqueueFillBuffer` → `OpenCL.Raw.Enqueue_Fill_Buffer` (CL_VERSION_1_2)
+- `clEnqueueMapBuffer` → `OpenCL.Raw.Enqueue_Map_Buffer` (CL_VERSION_1_0)
 - `clEnqueueMarkerWithWaitList` → `OpenCL.Raw.Enqueue_Marker_With_Wait_List` (CL_VERSION_1_2)
 - `clEnqueueNDRangeKernel` → `OpenCL.Raw.Enqueue_ND_Range_Kernel` (CL_VERSION_1_0)
 - `clEnqueueReadBuffer` → `OpenCL.Raw.Enqueue_Read_Buffer` (CL_VERSION_1_0)
 - `clEnqueueReadBufferRect` → `OpenCL.Raw.Enqueue_Read_Buffer_Rect` (CL_VERSION_1_1)
+- `clEnqueueUnmapMemObject` → `OpenCL.Raw.Enqueue_Unmap_Mem_Object` (CL_VERSION_1_0)
 - `clEnqueueWriteBuffer` → `OpenCL.Raw.Enqueue_Write_Buffer` (CL_VERSION_1_0)
 - `clEnqueueWriteBufferRect` → `OpenCL.Raw.Enqueue_Write_Buffer_Rect` (CL_VERSION_1_1)
 - `clFinish` → `OpenCL.Raw.Finish` (CL_VERSION_1_0)

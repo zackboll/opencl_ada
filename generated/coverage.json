@@ -2,21 +2,21 @@
   "core_versions": [
     {
       "commands": {
-        "deferred": 18,
-        "generated": 40,
+        "deferred": 17,
+        "generated": 42,
         "registered": 66,
-        "unsupported": 8
+        "unsupported": 7
       },
       "constants": {
-        "deferred": 143,
-        "generated": 126,
+        "deferred": 137,
+        "generated": 132,
         "registered": 314,
         "unsupported": 45
       },
       "feature": "CL_VERSION_1_0",
       "types": {
-        "deferred": 11,
-        "generated": 41,
+        "deferred": 10,
+        "generated": 42,
         "registered": 55,
         "unsupported": 3
       },
@@ -52,8 +52,8 @@
         "unsupported": 3
       },
       "constants": {
-        "deferred": 79,
-        "generated": 7,
+        "deferred": 78,
+        "generated": 8,
         "registered": 91,
         "unsupported": 5
       },
@@ -3061,7 +3061,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Enqueue_Map_Buffer",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_bool",
@@ -3082,8 +3082,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "pointer result",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "clEnqueueMapImage": {
         "abi_annotations": {
@@ -4055,7 +4055,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Enqueue_Unmap_Mem_Object",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_command_queue",
@@ -4073,8 +4073,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clEnqueueWaitForEvents": {
         "abi_annotations": {
@@ -9989,7 +9989,7 @@
         "status": "deferred"
       },
       "CL_COMMAND_MAP_BUFFER": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Map_Buffer",
         "expression": "0x11FB",
         "form": "value",
         "group": "cl_device_info",
@@ -10001,8 +10001,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_MAP_IMAGE": {
         "ada": null,
@@ -10788,7 +10788,7 @@
         "status": "deferred"
       },
       "CL_COMMAND_UNMAP_MEM_OBJECT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Unmap_Mem_Object",
         "expression": "0x11FD",
         "form": "value",
         "group": "cl_device_info",
@@ -10800,8 +10800,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_USER": {
         "ada": null,
@@ -20942,7 +20942,7 @@
         "status": "deferred"
       },
       "CL_MAP_FAILURE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Map_Failure",
         "expression": "-12",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -20954,11 +20954,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_MAP_READ": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Map_Read",
         "expression": "0",
         "form": "bitpos",
         "group": "cl_map_flags",
@@ -20970,11 +20970,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_MAP_WRITE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Map_Write",
         "expression": "1",
         "form": "bitpos",
         "group": "cl_map_flags",
@@ -20986,11 +20986,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_MAP_WRITE_INVALIDATE_REGION": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Map_Write_Invalidate_Region",
         "expression": "2",
         "form": "bitpos",
         "group": "cl_map_flags",
@@ -21002,8 +21002,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_MAXFLOAT": {
         "ada": null,
@@ -21860,7 +21860,7 @@
         "status": "deferred"
       },
       "CL_MEM_MAP_COUNT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Mem_Map_Count",
         "expression": "0x1104",
         "form": "value",
         "group": "cl_device_info",
@@ -21872,8 +21872,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_MEM_NO_ACCESS_INTEL": {
         "ada": null,
@@ -31256,7 +31256,7 @@
         "status": "generated"
       },
       "cl_map_flags": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Map_Flags",
         "constant_dependencies": [],
         "dependencies": [
           "cl_bitfield"
@@ -31270,8 +31270,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_mem": {
         "ada": "OpenCL.Raw.Mem",
@@ -32950,20 +32950,20 @@
   "target": "GNAT/Linux C ABI with OpenCL ICD; qualification recorded separately",
   "totals": {
     "commands": {
-      "deferred": 150,
-      "generated": 48,
+      "deferred": 149,
+      "generated": 50,
       "registered": 252,
-      "unsupported": 54
+      "unsupported": 53
     },
     "constants": {
-      "deferred": 1100,
-      "generated": 165,
+      "deferred": 1093,
+      "generated": 172,
       "registered": 1334,
       "unsupported": 69
     },
     "types": {
-      "deferred": 127,
-      "generated": 50,
+      "deferred": 126,
+      "generated": 51,
       "registered": 249,
       "unsupported": 72
     }

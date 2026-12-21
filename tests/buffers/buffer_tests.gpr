@@ -2,14 +2,14 @@
 with "opencl_ada";
 
 project Buffer_Tests is
-   type Mode is ("abi", "mock", "live");
+   type Mode is ("abi", "mock", "map", "live");
    Target : Mode := external ("BUFFER_TEST_MODE", "abi");
    for Object_Dir use "obj/" & Target;
    for Exec_Dir use "bin";
    for Source_Dirs use (Target);
    for Main use ("buffer_" & Target & ".adb");
    case Target is
-      when "abi" | "mock" =>
+      when "abi" | "mock" | "map" =>
          for Languages use ("Ada", "C");
       when "live" =>
          for Languages use ("Ada");
@@ -28,10 +28,11 @@ project Buffer_Tests is
    Region_Wrappers := ("-Wl,--wrap=clCreateSubBuffer", "-Wl,--wrap=clEnqueueCopyBuffer",
                        "-Wl,--wrap=clEnqueueFillBuffer", "-Wl,--wrap=clEnqueueReadBufferRect",
                        "-Wl,--wrap=clEnqueueWriteBufferRect", "-Wl,--wrap=clEnqueueCopyBufferRect");
+   Map_Wrappers := ("-Wl,--wrap=clEnqueueMapBuffer", "-Wl,--wrap=clEnqueueUnmapMemObject");
    package Linker is
       case Target is
          when "abi" =>
-            for Default_Switches ("Ada") use Mem_Wrappers & Region_Wrappers;
+            for Default_Switches ("Ada") use Mem_Wrappers & Region_Wrappers & Map_Wrappers;
          when "mock" =>
             for Default_Switches ("Ada") use Mem_Wrappers & Region_Wrappers &
               ("-pthread", "-Wl,--wrap=clCreateContextFromType", "-Wl,--wrap=clRetainContext",
@@ -39,6 +40,17 @@ project Buffer_Tests is
                "-Wl,--wrap=clCreateCommandQueue", "-Wl,--wrap=clRetainCommandQueue",
                "-Wl,--wrap=clReleaseCommandQueue", "-Wl,--wrap=clGetCommandQueueInfo",
                "-Wl,--wrap=clFlush", "-Wl,--wrap=clFinish");
+         when "map" =>
+            --  The mapping fixture wraps only what the managed region and its
+            --  setup may call; any other OpenCL import fails to link.
+            for Default_Switches ("Ada") use
+              ("-pthread", "-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetDeviceIDs",
+               "-Wl,--wrap=clCreateContextFromType", "-Wl,--wrap=clRetainContext", "-Wl,--wrap=clReleaseContext",
+               "-Wl,--wrap=clCreateCommandQueue", "-Wl,--wrap=clRetainCommandQueue",
+               "-Wl,--wrap=clReleaseCommandQueue", "-Wl,--wrap=clGetCommandQueueInfo", "-Wl,--wrap=clFlush",
+               "-Wl,--wrap=clFinish", "-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clRetainMemObject",
+               "-Wl,--wrap=clReleaseMemObject", "-Wl,--wrap=clGetMemObjectInfo") & Map_Wrappers &
+              ("-Wl,--wrap=clRetainEvent", "-Wl,--wrap=clReleaseEvent", "-Wl,--wrap=clGetEventInfo");
          when "live" =>
             null;
       end case;

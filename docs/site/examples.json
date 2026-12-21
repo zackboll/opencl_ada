@@ -44,6 +44,13 @@
     "excerpt": ["      --  Native fills: a repeated 4-byte stripe on the device, no host writes.", "      --  Same-buffer overlap is rejected locally, before any native call."]
   },
   {
+    "id": "buffer_mapping", "title": "Map a buffer for bounded host access", "milestone": 16,
+    "contract": "managed-mapped-regions",
+    "description": "Map part of a buffer with a blocking map, read and write it through bounds- and mode-checked calls, unmap and synchronize explicitly, then read the buffer back and check every byte. A write-invalidate region left in scope is unmapped by finalization.",
+    "note": "The mapped address is never exposed. Host access ends when the unmap is accepted; the unmap is never resubmitted, and only Synchronize establishes completion. Finalization can block in clFinish. No zero-copy, pinning or performance claim is made.",
+    "excerpt": ["      --  Bounded blocking map; the native address is never exposed.", "   end Update_Window;"]
+  },
+  {
     "id": "programs", "title": "Build OpenCL C from source", "milestone": 8,
     "contract": "managed-source-programs",
     "description": "Create two source programs and build them for an explicit CPU device. One source intentionally fails to compile, so the example demonstrates native build status and per-device diagnostic retrieval.",

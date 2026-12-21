@@ -10,6 +10,7 @@ with OpenCL.Discovery.Devices;
 with OpenCL.Discovery.Platforms;
 with OpenCL.Raw;
 with OpenCL.Results;
+with Map_Live;
 with Region_Live;
 with System;
 
@@ -160,6 +161,8 @@ begin
             Ada.Text_IO.Put_Line ("PASS: managed synchronous copy and fill match independent CPU expectations");
             Region_Live.Raw_Regions (Platform, Devices.Value (1), Oclgrind_21_10);
             Ada.Text_IO.Put_Line ("PASS: Raw sub-buffers and rectangular transfers match the independent CPU model");
+            Map_Live.Mapped_Regions (Platform, Devices.Value (1));
+            Ada.Text_IO.Put_Line ("PASS: managed mapped regions match independent CPU expectations");
             return;
          end if;
       end;

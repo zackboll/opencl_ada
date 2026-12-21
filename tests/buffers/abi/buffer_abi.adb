@@ -3,6 +3,7 @@
 with Ada.Text_IO;
 with Interfaces.C;
 with OpenCL.Buffers;
+with Map_ABI;
 with OpenCL.Raw;
 with Region_ABI;
 with System;
@@ -101,4 +102,5 @@ begin
    Done;
    Ada.Text_IO.Put_Line ("PASS: buffer ABI: 4 layout/constant/null probes and 14 wrapped calls across all six symbols");
    Region_ABI;
+   Map_ABI;
 end Buffer_ABI;

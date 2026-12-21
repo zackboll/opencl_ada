@@ -23,7 +23,8 @@ def lower(registry, command):
             return lower_callback(registry, param.type)
         return lower_declarator(registry, param.type)
 
-    return (lower_declarator(registry, command.result, result=True),
+    return (lower_declarator(registry, command.result, result=True,
+                             address_result=command.name in policy.POINTER_RESULTS),
             tuple(parameter(param) for param in command.parameters))
 
 

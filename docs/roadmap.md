@@ -23,6 +23,7 @@ regression test for later generated declarations.
 | OPENCL-COMPAT-001 | Portable OpenCL 1.2 baseline and optional queue entry point | [Qualification](qualification/opencl-compat-001.md) of direct imports, legacy and modern loaders, and native ownership |
 | OPENCL-COMPAT-002 | Structured version and capability discovery | Separate API and qualification; not part of optional entry-point resolution |
 | OPENCL-015 | Generated buffer operations and managed synchronous copy/fill | [Qualification](qualification/opencl-015.md) of six generated buffer commands, `cl_buffer_region` layout, Raw sub-buffers and rectangular transfers, and validated synchronous `Copy`/`Fill` |
+| OPENCL-016 | Generated buffer mapping and managed mapped-region lifetime | [Qualification](qualification/opencl-016.md) of `clEnqueueMapBuffer`/`clEnqueueUnmapMemObject`, bounded blocking `Buffers.Mapping` regions with independent references, and the unmap state machine |
 | Later | Initial release qualification and Alire crate preparation | Audit the complete managed workflow, public API, supported platforms and packaged examples |
 | Later | Extended programs and arguments, images, samplers | Qualify each feature separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
@@ -74,3 +75,8 @@ ownership, cancellation, callbacks, workers, pooling, automatic submission,
 or host-memory tracking. OPENCL-014 adds copied staging, not caller pinning,
 mapping or zero-copy. OPENCL-015 follows independent review and merge; no
 release or publication is part of transfer qualification.
+
+OPENCL-016 adds blocking managed mapping only. Nonblocking managed mapping,
+image and SVM mapping, unrestricted persistent host pointers, managed
+sub-buffers, workers, cancellation and production timeouts remain out of
+scope. No zero-copy, pinning or performance claim is made.
