@@ -172,10 +172,20 @@ The contract and state machine are in the [architecture guide](../architecture.m
   remains fully usable (qualified in the fixture and live).
 - A failed retain rolls back; a failed rollback leaves exactly that reference
   as `Cleanup_Debt`, retried by `Close`.
-- The buffer and queue references are released only after a proven unmap
-  (`Unmapped`), or after a specified map failure. If the mapping state is
-  unknown, the buffer reference is deliberately abandoned. An unresolved
-  `Unmap_Pending` or `Mapped` region at finalization abandons every reference.
+- The buffer reference is released only after a proven unmap (`Unmapped`)
+  or a specified map failure. Two different failure classes are kept apart
+  (clarified in OPENCL-016-R1; the behavior is unchanged):
+  - **Unresolved** (the unmap was rejected, or `clFinish` or the status query
+    failed): the region stays `Mapped` or `Unmap_Pending`. An explicit
+    `Unmap` or `Synchronize` may be retried. At finalization, which tries
+    once, every reference the region still holds (unmap event, buffer and
+    queue) is abandoned, because none can be released safely.
+  - **Mapping state unknown** (after a successful `clFinish`, a failed unmap
+    command, a nonterminal status or a missing event; or a contradictory map
+    response): the region is `Failed`. `Close`, whether explicit or called
+    by finalization, deliberately abandons the buffer reference and releases
+    the queue reference and any owned unmap event, which are independently
+    releasable.
 - Host access ends when the unmap is accepted; the address is cleared before
   `Unmap` returns and is never exposed through the API.
 - An accepted unmap is never resubmitted; a rejected one is retried only by
@@ -285,9 +295,13 @@ managed baseline already targets 1.2 devices.
 
 ## Native results
 
-Local environment: Debian 13 x86-64, AMD Ryzen 9 7945HX, Alire 2.1.1,
-GNAT 14.2.0 toolchain (`gnatls` 14.2.0, GCC 14.2.0), GPRbuild Pro 18.0w,
-Python 3.13.5, ocl-icd 2.3.3-1. No AArch64 or OpenCL 1.2 hardware run is
+Local environment: Debian 13 x86-64, AMD Ryzen 9 7945HX, ocl-icd 2.3.3-1.
+The Ada toolchain is the Alire-selected one recorded, with its evidence, in
+[OPENCL-016-R1](#opencl-016-r1--qualification-provenance-and-mapping-contract-clarification):
+Alire 2.1.1 with GNAT 16.1.0 (`gnat_native`) and GPRbuild 26.0.0
+(`gprbuild` crate 26.0.1). This replaces a toolchain line, given here before
+R1, that wrongly reported the system tools on `PATH` (GNAT 14.2.0, GPRbuild
+Pro 18.0w); `alr` did not use them. No AArch64 or OpenCL 1.2 hardware run is
 claimed locally; native AArch64 results come only from hosted CI.
 
 | Witness | PoCL 6.0-6 (isolated Debian extraction, OpenCL 3.0, LLVM 18.1.8) | Oclgrind 21.10-3 (pinned, isolated, OpenCL 1.2) |
@@ -327,8 +341,12 @@ workaround was added.
 
 ### Local execution record
 
-A single sequential run over the final source (all files except this record)
-exited 0 at every one of its 36 steps and wrote its completion marker:
+A single sequential run over the working tree as it then stood exited 0 at
+every one of its 36 steps and wrote its completion marker. That tree was
+later committed as `8bd4f21`, with the record still in progress; it did not
+yet contain the two `tools/site/` corrections described below. See
+[R1](#opencl-016-r1--qualification-provenance-and-mapping-contract-clarification)
+for the exact source identity of each run.
 
 | Gate | Result |
 | --- | --- |
@@ -342,19 +360,22 @@ exited 0 at every one of its 36 steps and wrote its completion marker:
 | 15 consumers from the checkout and from the Ada-only stage | 30 PASS |
 | GNATdoc 26.0.0 public HTML (incl. the new mapping checks) | PASS; 494 warnings, the baseline count, none in the new package |
 
-The documentation workflow was then run on the committed revision: two site
-builds (`tools/site/build.py`, the second with `PYTHONHASHSEED=8675309`) were
+The documentation workflow was then run on commit `baf2066`, which is
+`8bd4f21` plus the two site-builder corrections: two site builds
+(`tools/site/build.py`, the second with `PYTHONHASHSEED=8675309`) were
 byte-for-byte identical, and `tools/site/qualify.py --negative-controls`
 passed (25 HTML pages, 21 public API pages, 15 examples; six negative
-controls rejected). This required classifying `OpenCL.Buffers.Mapping` in the
-site's API grouping and registering its contract phrases, both in
+controls rejected). The corrections classify `OpenCL.Buffers.Mapping` in the
+site's API grouping and register its contract phrases, both in
 `tools/site/`. Neither file affects any gate above. Pages were not deployed.
 
 The pinned Oclgrind gate (`qualify_opencl12.sh`: identity, the three native C
 probes, ten live harnesses including mapping, and all 15 consumers twice)
-passed on the final source; its native mapping observations are recorded in
-the table above. Hosted CI runs the same gates on the exact PR commit on
-x86-64 and AArch64.
+passed on the same working tree as the 36-step run, immediately after it,
+and before the site-builder corrections. Its native mapping observations are
+recorded in the table above. Hosted CI ran the same gates on x86-64 and
+AArch64 for the GitHub merge preview of the reviewed head. Its tree is
+identical to that of the head (see R1).
 
 ## Commands
 
@@ -379,10 +400,12 @@ sh tools/tests/qualify_consumer.sh && sh tools/tests/qualify_opencl12.sh
 - `Map` blocks until the region is accessible; `Synchronize` and finalization
   call `clFinish`, which waits for all earlier work on the queue and can block
   indefinitely. There is no timeout or cancellation.
-- A failed unmap command, a nonterminal status after `clFinish`, an unmap
-  accepted without an event, or a contradictory map response leaves the
-  mapping state unknown: the buffer reference (and, at finalization, every
-  unresolved reference) is deliberately leaked rather than released.
+- A failed unmap command, a nonterminal status after a successful `clFinish`,
+  an unmap accepted without an event, or a contradictory map response leaves
+  the mapping state unknown: only the buffer reference is deliberately leaked;
+  the queue and any owned unmap event are released. Separately, a region
+  that finalization cannot resolve (rejected unmap, failed `clFinish` or
+  failed status query) leaks every reference it still holds.
 - Conflicting device commands, overlapping maps and aliasing through
   sub-buffers or other owners are not detected; the caller must order them
   as the specification requires. Both qualified runtimes accept an invalid
@@ -395,3 +418,188 @@ sh tools/tests/qualify_consumer.sh && sh tools/tests/qualify_opencl12.sh
   hosted CI.
 - The managed-compatibility observation table is intentionally not promoted
   for `buffer-mapping` in this change.
+
+## OPENCL-016-R1 — Qualification provenance and mapping contract clarification
+
+R1 corrects the documentation only. It changes no executable behavior, state
+machine, generated file, test, fixture, workflow or inventory. The reviewed
+head was `4702a4b305da2552f485f33eaddf0568b0a7f033` (tree
+`267af93e7ff6196d4381f6102c85598b2ffff17b`). R1 changes three files: this
+record, [`architecture.md`](../architecture.md#managed-mapped-regions) and
+comments in [`opencl-buffers-mapping.ads`](../../src/opencl-buffers-mapping.ads).
+
+### Toolchain provenance
+
+The pre-R1 record gave the system tools found first on `PATH`:
+`/usr/bin/gnatls` 14.2.0 and `/usr/bin/gprbuild` Pro 18.0w. Every `alr`
+build and test uses the toolchain selected in the Alire settings instead, so
+that line was wrong and is withdrawn. The Python version had been copied, not
+measured; it is now corroborated below.
+
+**Current measurements** (2026-12-20T23:10-05:00, same host and worktree,
+after the qualification runs):
+
+| Command | Output |
+| --- | --- |
+| `alr exec -- gnatls --version` | `GNATLS 16.1.0` (`~/.local/share/alire/toolchains/gnat_native_16.1.0_9f74f58a`) |
+| `alr exec -- gprbuild --version` | `GPRBUILD 26.0.0 (2026-04-15) (x86_64-pc-linux-gnu)` (`gprbuild_26.0.1_e3f27f25`) |
+| `alr --version` | `alr 2.1.1` |
+| `python3 --version` | `Python 3.13.5` (`/usr/bin/python3` → `python3.13`, package `3.13.5-2+deb13u5`) |
+| `cc --version` (standalone C probes) | `cc (Debian 14.2.0-19) 14.2.0`, `/usr/bin/cc`, both with and without `alr exec` |
+
+**Historical toolchain (2026-12-20, 19:50–21:13 -0500).** No retained log
+contains a version banner. The following artifacts were retained from the
+runs:
+
+- Every one of the 127 `.ali` files written during the 36-step run
+  (21:01:39–21:12:00) records `V "GNAT Lib v16"`. All 121 objects written in
+  that window carry `GCC: (GNAT-FSF-builds) 16.1.0` and no other compiler
+  identification. They include the library unit `opencl-buffers-mapping.o`
+  and C fixtures compiled by GPRbuild, such as `transfer_fixture.o` and
+  `context_oracle.o`.
+- `alire/build_hash_inputs`, written at 21:11:08, records
+  `version:gnat_native=16.1.0`.
+- The Alire settings select `gnat_native=16.1.0` and `gprbuild=26.0.1`. They
+  were last modified at 15:54:31, before the baseline run. The `alr` binary
+  and both toolchain binaries are older still.
+- The GNATdoc gate used `gnatdoc_bin_26.0.0_a3a91ecf`, as the log shows.
+- Hosted CI for the same tree deployed the same `gnat_native=16.1.0` and
+  `gprbuild=26.0.1` with `alr 2.1.1`, and printed `GNATLS 16.1.0` and
+  `GPRBUILD 26.0.0`.
+
+GNAT 16.1.0 is therefore corroborated directly by the build outputs. The
+GPRbuild 26.0.0 (crate 26.0.1) and Alire 2.1.1 values are established
+indirectly. The settings and binaries that select them were unchanged across
+the runs and still are now. No log printed those versions.
+
+Python was not printed by any retained log. The gate scripts call
+`python3` from `PATH`. The isolated PoCL environment prepends only PoCL and
+LLVM directories, and neither contains `python3`. `/usr/bin/python3.13` was
+last changed by the package upgrade to `3.13.5-2+deb13u5` on 2026-09-17. The
+last `dpkg` activity was on 2026-12-17, so this is the interpreter that ran.
+For the same reason, the standalone `cc` builds used Debian GCC 14.2.0-19.
+Those are the loaders compiled by `qualify_queue_compat.py` and the three
+`qualify_opencl12.sh` C probes. Their outputs were written to temporary
+directories that no longer exist, so this attribution is inferred from the
+unchanged `/usr/bin/cc` and package state. The pre-R1 record had attributed
+GCC 14.2.0 to the GNAT toolchain. `ocl-icd-libopencl1` is 2.3.3-1, unchanged.
+
+### Exact qualification scope
+
+The timestamps below are 2026-12-20, -0500. "Tree" is the Git tree object.
+The local runs were made on an uncommitted working tree. Their source is
+reconstructed from file modification times. Every tracked file except
+`tools/site/build.py`, `tools/site/qualify.py` and this record was last
+modified at or before 21:00:14, before the 36-step run started.
+
+| Run | Exact source | Evidence |
+| --- | --- | --- |
+| Baseline, 30 steps | `git archive` of `13822f2` (tree `48ae4b2`) | `baseline.log`, 19:52–20:00, 30 × `EXIT 0` |
+| Original local qualification, 36 steps | Working tree, later committed as `8bd4f21` (tree `4b42ae6`). The site-builder corrections and the final record were absent | `full-gates.log`, 21:01:39–21:10:32, 36 × `EXIT 0` and `FULL-DONE` |
+| Local Oclgrind (`qualify_opencl12.sh`) | The same working tree, run after the 36-step run | `sim-final.log`, 21:11:03–21:11:17 (profiling clock and file time). It ends `EXIT 0` with 30 consumer passes. An earlier run at 20:48 on a pre-final tree was superseded and is not cited |
+| Site-builder corrections | `8bd4f21` → `baf2066` (tree `34b4119`): `tools/site/build.py` (+2/−1), `tools/site/qualify.py` (+2) | `git diff 8bd4f21 baf2066` |
+| Repeated site qualification | Commit `baf2066`. `build.py` refuses modified tracked files and builds from `git archive HEAD` | `site.log`: `PASS: baf2066… built for /opencl_ada/` twice, `IDENTICAL`, six negative controls rejected, `QEXIT 0` |
+| Reviewed head | `4702a4b` (tree `267af93`) = `baf2066` plus 8 lines in this record | `git diff baf2066 4702a4b` |
+| Hosted qualification | Merge preview `3fdbbfe` (parents `13822f2` and `4702a4b`), whose tree `267af93` is the reviewed head's | CI run 50712823228: Generator / Python 3.10, Ada 2022 / PoCL, Ada 2022 / PoCL (AArch64). Pages run 50712823252: Build and qualify documentation (deployment skipped). All four jobs succeeded |
+
+The original 36-step and Oclgrind runs therefore did **not** test the final
+complete tree. They tested every production, test, fixture, generator,
+workflow, example and inventory file in its final form, but not the final
+site-builder files or the final record.
+
+**Why the site-only changes do not invalidate the native evidence.**
+`git diff 8bd4f21 4702a4b` touches only `tools/site/build.py`,
+`tools/site/qualify.py` and this record. No GPR project, `alire.toml`,
+source, test, fixture, generator or native gate script imports, executes or
+reads them. Only `.github/workflows/pages.yml` runs `tools/site/`. The record
+is linked by the site but read by no gate. The two files change only the
+API-page grouping and the site's phrase checks. They were qualified by the
+repeated site run on `baf2066`. Hosted CI then reran every native gate on
+the final tree on x86-64 and AArch64.
+
+### Finalization documentation
+
+Before R1, the package documentation said that finalization abandons the
+event, buffer and queue references whenever completion is not established.
+That was accurate only for unresolved regions. The implementation, which is
+unchanged, distinguishes two cases:
+
+- **A. Unresolved `Finish` or status query.** The unmap was rejected, or
+  `clFinish` or the `CL_EVENT_COMMAND_EXECUTION_STATUS` query failed. The
+  region stays `Mapped` or `Unmap_Pending`. Finalization makes one attempt
+  and does not call `Close`, so every reference the region still holds
+  (unmap event, buffer and queue) is abandoned.
+- **B. Successful `Finish`, then a failed command, contradictory status or
+  missing event.** A negative status, a nonterminal status or an unmap
+  accepted without an event leaves the region `Failed` with the mapping
+  state unknown. A contradictory map response does too. `Close`, explicit or
+  called by `Finalize` for any `Failed` region, deliberately abandons the
+  buffer reference. It releases the queue reference and any owned unmap
+  event, which are independently releasable.
+
+The comments for `Mapped_Region`, `Close` and the package state overview,
+the architecture section and the guarantees above now state this. Existing
+`buffer_map` scenarios cover both cases, with exact reference counts:
+
+- Case A: scenarios 22 (failed `Finish` at scope exit), 23 (rejected unmap
+  at scope exit) and 24 (exception inside `clFinish` during finalization).
+  All three require every reference to be abandoned.
+- Case B: scenario 17 (negative and nonterminal status after a successful
+  `Finish`) requires `Memory_Abandoned`, the buffer count kept, and the
+  event and queue released with `CL_SUCCESS`. Scenario 18 (acceptance
+  without an event; no event is owned) requires `Memory_Abandoned` and a
+  successful `Close`, which leaves no queue reference. Scenario 12 covers
+  the contradictory map.
+
+These case B scenarios run through explicit `Close`. No scenario sends a
+`Failed` region through scope finalization, and none was added. That path
+is the same `Close` call, reached from `Finalize` when the region is in
+`Unmapped | Failed | Cleanup_Debt`, as the body shows. The fixture
+counts are unchanged.
+
+### Preserved qualification and equivalence
+
+The expensive campaign was not repeated. The production code is unchanged
+apart from comments:
+
+- Removing Ada comments and blank lines leaves `opencl-buffers-mapping.ads`
+  identical. No other source, generated, test or build file changed.
+- The GNAT unit checksum of `opencl-buffers-mapping.ads`, which excludes
+  comments, stays `2c5e142b`.
+- Clean `alr build` runs of exact exports of the reviewed tree and the R1
+  tree produced 25 library objects each. After removing debug and `.comment`
+  sections, all 25 are byte-for-byte identical. The defined symbols of
+  `libopencl_ada.a` are identical, and its 41 OpenCL imports equal
+  `baseline.txt`.
+
+Focused documentation qualification of the R1 tree passed:
+
+- `--verify-inputs` and `--check`.
+- 99 generator tests.
+- `validate_managed_compatibility.py` and `qualify_compatibility_inventory.py`
+  (12 fixture tests).
+- `verify_raw_baseline.py`.
+- `qualify_gnatdoc.sh` with GNATdoc 26.0.0. Its mapping check requires
+  "FINALIZATION MAY BLOCK INDEFINITELY", "never resubmitted" and
+  "deliberately abandoned".
+
+| Preserved | Value | Basis |
+| --- | ---: | --- |
+| Generated Raw commands | 50 | `generated/` unchanged; `--check` |
+| Cumulative OpenCL 1.2 commands | 49/89 | `generated/` unchanged |
+| Mandatory direct imports | 41 | Re-measured with `nm` |
+| Generator tests | 99 | Rerun |
+| Mutation/control cases | 437 | Inherited: identical production objects; runners unchanged |
+| Independent Alire consumers | 15 | Inherited: identical production objects; examples unchanged |
+| Native PoCL and Oclgrind results, compatibility evidence | As recorded above | Inherited from the runs and hosted jobs identified above |
+
+The `buffer-mapping` compatibility profile remains `NOT_EXECUTED` and is not
+promoted. The `managed-*.tsv` files and the validator allowlists are
+unchanged. Retained local evidence, which is not committed, is in
+`~/opencl-016-evidence/`: the original logs, plus
+`r1/toolchain-current.log`, `r1/toolchain-historical.log`,
+`r1/production-equivalence.log` and `r1/focused-precommit.log`.
+
+Before commit, `git diff --check` and `git diff --cached --check` were
+clean. `git diff --check origin/main HEAD` is repeated on the committed
+range after the R1 commit.

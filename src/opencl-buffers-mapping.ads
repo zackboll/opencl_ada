@@ -33,9 +33,11 @@ package OpenCL.Buffers.Mapping is
    --  point. An event status query alone is never treated as host
    --  synchronization. A rejected unmap enqueue creates no command, so the
    --  region stays Mapped and Unmap may be called again explicitly. Unmap is
-   --  never resubmitted automatically. After a failed unmap command, or when
-   --  completion cannot be established, the region is Failed and its native
-   --  mapping state is unknown; its buffer reference is then deliberately
+   --  never resubmitted automatically. A failed clFinish or status query
+   --  proves nothing, so the region stays Unmap_Pending and keeps every
+   --  reference. After a successful clFinish, a failed unmap command, a
+   --  nonterminal status or a missing event leaves the region Failed with its
+   --  native mapping state unknown; its buffer reference is then deliberately
    --  abandoned rather than released, because no specified operation proves
    --  that the mapping ended. CL_MEM_MAP_COUNT is specified as immediately
    --  stale and for debugging only, so it is never used for decisions.
@@ -55,10 +57,19 @@ package OpenCL.Buffers.Mapping is
    --
    --  FINALIZATION MAY BLOCK INDEFINITELY. A Mapped region submits its single
    --  unmap, and an Unmap_Pending region calls clFinish once on the retained
-   --  queue. If completion is then not established, the event, buffer and
-   --  queue references are deliberately abandoned (leaked) rather than
-   --  released. Release failures at scope exit leak references. Exceptions
-   --  are contained. Use Unmap, Synchronize and Close to observe outcomes.
+   --  queue and then queries the unmap event, exactly as Synchronize does.
+   --  The outcome decides what is released:
+   --  * The unmap is rejected, or clFinish or the status query fails: the
+   --    region stays Mapped or Unmap_Pending, and every reference it holds
+   --    (unmap event, buffer and queue) is deliberately abandoned (leaked),
+   --    because none can be released safely.
+   --  * clFinish succeeds but the unmap command failed, its status is not
+   --    terminal, or there is no event to query (or the map response was
+   --    contradictory): the region is Failed and the native mapping state is
+   --    unknown. As in Close, the buffer reference is deliberately abandoned,
+   --    while the queue reference and an owned unmap event are released.
+   --  Release failures at scope exit leak references. Exceptions are
+   --  contained. Use Unmap, Synchronize and Close to observe outcomes.
 
    type Map_Mode is (Read_Only, Write_Only, Read_Write, Write_Invalidate);
    --  Host access requested for the mapped region.
@@ -333,7 +344,8 @@ package OpenCL.Buffers.Mapping is
    --  refuse with Invalid_Argument without any native call. Unmapped, Failed
    --  or Cleanup_Debt: release the event, buffer and queue references; each
    --  failed release keeps exactly that reference as Cleanup_Debt. When the
-   --  mapping state is unknown, the buffer reference is abandoned instead.
+   --  mapping state is unknown, the buffer reference is abandoned instead;
+   --  an owned unmap event and the queue reference are still released.
    --  @param Region Region owner.
    --  @param Result Overall and per-reference release outcomes.
 

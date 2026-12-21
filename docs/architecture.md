@@ -384,7 +384,7 @@ recovery `clFinish` use it.
 | `Mapped` | by mode | `Read`, `Write`, `Unmap`; `Close` refuses |
 | `Unmap_Pending` | **none** | `Synchronize`; `Close` refuses |
 | `Unmapped` | none | `Close` |
-| `Failed` | none | `Close` (buffer reference abandoned if the mapping state is unknown) |
+| `Failed` | none | `Close` (if the mapping state is unknown, the buffer reference is abandoned; the event and queue references are released) |
 | `Cleanup_Debt` | none | `Close` retries exactly the failed releases |
 
 - **Map.** `clEnqueueMapBuffer` is called once with `CL_TRUE`, no wait list
@@ -410,11 +410,25 @@ recovery `clFinish` use it.
   as host synchronization on its own.
 - **Close and finalization.** `Close` never blocks or waits; it refuses
   `Mapped` and `Unmap_Pending`. Finalization of a `Mapped` region submits its
-  single unmap; an `Unmap_Pending` region is synchronized once. If completion
-  is still unproven, every reference (event, buffer and queue) is
-  deliberately abandoned. Exceptions are contained. **Finalization can block
-  indefinitely** in `clFinish`; use explicit `Unmap`, `Synchronize` and
-  `Close` to observe every outcome.
+  single unmap; an `Unmap_Pending` region is synchronized once (one
+  `clFinish`, then one status query). Then one of three cleanups applies:
+
+  | Outcome | State left | Unmap event | Buffer | Queue |
+  | --- | --- | --- | --- | --- |
+  | `CL_COMPLETE` after a successful `Finish` | `Unmapped`, then `Close` | released | released | released |
+  | Unresolved: unmap rejected, failed `Finish` or failed status query | `Mapped` or `Unmap_Pending` | abandoned if owned | abandoned | abandoned |
+  | Mapping state unknown: after a successful `Finish`, a failed unmap command, a nonterminal status or no event; or a contradictory map | `Failed`, then `Close` | released if owned | **abandoned** | released |
+
+  In the unresolved case, finalization cannot clean up safely, so it
+  abandons every reference the region still holds. In the unknown case,
+  `clFinish` has already returned and the region is `Failed`, as after an
+  explicit `Synchronize`. `Close` then deliberately abandons only the buffer
+  reference, because no specified operation can prove that the mapping
+  ended, and releases the references that are independently safe to release.
+  A failed release at scope exit leaks that reference. Exceptions are
+  contained; any reference not yet released when one occurs is abandoned.
+  **Finalization can block indefinitely** in `clFinish`; use explicit
+  `Unmap`, `Synchronize` and `Close` to observe every outcome.
 
 `CL_MEM_MAP_COUNT` is generated for diagnostics only. The specification
 states the returned count is immediately stale, so it is never used to
