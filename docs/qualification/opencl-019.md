@@ -73,44 +73,62 @@ wait or `Finish` contracts.
 ### A deviation, established without Ada
 
 [`opencl12_samplers.c`](../../tests/qualification/opencl12_samplers.c) binds an
-image, a clamp-to-edge sampler and a buffer, enqueues a read
-outside the image behind a native-kernel gate, releases the last sampler
-reference, creates a clamp sampler, then opens the gate. The specification
-requires the edge pixel `11 22 33 44`.
+image, a clamp-to-edge sampler and a buffer, enqueues a read outside the image
+behind a native-kernel gate, releases the last sampler reference, creates a
+clamp sampler, then opens the gate. It prints the platform, device, driver,
+expected bytes and observed bytes. Expected in every mode: `11 22 33 44`.
 
-| Runtime | Sampler released | Sampler kept (control) | Image released instead |
+All runs were on x86-64 with the CPU or simulator device named. PoCL device:
+`cpu-skylake-avx512-AMD Ryzen 9 7945HX with Radeon Graphics`.
+
+**Confirmed with the committed witness:**
+
+| Runtime (driver) | Sampler released | Sampler kept (control) | Image released instead |
 | --- | --- | --- | --- |
-| PoCL 6.0-6 | **`0 0 0 0`** (every run, also with `MALLOC_PERTURB_`) | correct | correct |
-| PoCL 5.0-2.1build3, default allocator | correct (address not reused) | correct | correct |
-| PoCL 5.0-2.1build3, glibc `tcache_count=0` and `MALLOC_PERTURB_` | **`0 0 0 0`** (3 of 3) | correct | not run |
-| Oclgrind 21.10 (no gate; runs on `clFinish`) | correct | correct | correct |
+| PoCL 6.0+debian (Debian 13, package 6.0-6, LLVM 18.1.8) | **`0 0 0 0`** (every run, with and without `MALLOC_PERTURB_=165`) | `11 22 33 44` | `11 22 33 44` |
+| PoCL 5.0+debian (Ubuntu 24.04, 5.0-2.1build3, glibc 2.39), default allocator | `11 22 33 44` | `11 22 33 44` | `11 22 33 44` |
+| PoCL 5.0+debian, `glibc.malloc.tcache_count=0`, `MALLOC_PERTURB_=165` | **`0 0 0 0`** (3 of 3) | `11 22 33 44` | `11 22 33 44` |
+| Oclgrind 21.10, device `Oclgrind Simulator` (no gate; runs on `clFinish`) | `11 22 33 44` | `11 22 33 44` | `11 22 33 44` |
 
-PoCL's `POCL_DEBUG=refcounts` log shows the sampler reaching count 0 and being
-freed while the command is pending, and the new sampler reusing its address. In
-the `v6.0` source (`952bc559f790e5deb5ae48692c4a19619b53fcdc`),
-`pocl_ndrange_kernel.c` retains memory objects and copies sampler handles for
-an ordinary launch; it retains samplers only when recording a command buffer.
-The PoCL 5.0 log shows the same free while pending; its
-correct default result depends on the freed memory not being reused. Source
-inspection shows the same code for main at
-`103cf299516b4cb8181a8755526731567d90cb43`. Oclgrind copies the sampler's value at assignment. No upstream
-report has been filed.
+The defect is confirmed on PoCL 6.0 under default settings. On PoCL 5.0 it
+shows only when the allocator reuses the freed memory, so the default result
+there does not establish correct lifetime handling. A
+[draft upstream issue](opencl-019-pocl-issue.md) is retained and has **not** been
+submitted.
+
+On PoCL 6.0, `POCL_DEBUG=refcounts` with the committed witness shows the sampler
+reaching count 0 and being freed while the command is pending. In the `v6.0`,
+`v7.2` and `main` (`103cf299516b4cb8181a8755526731567d90cb43`) sources,
+`pocl_ndrange_kernel.c` copies sampler handles for an ordinary launch and
+retains samplers only in `pocl_record_ndrange_kernel`, for command buffers.
+Only 6.0 and 5.0 were run. Oclgrind copies the sampler's value at assignment.
 
 ### Managed retention
 
-See the [architecture table](../architecture.md#in-flight-lifetime). In short,
-an accepted asynchronous launch retains one reference per bound sampler slot,
-held by the `Event` until the command is observed finished. It is bounded by
-the kernel's tracked-entry limit (at most 4096), allocated before any retain.
-Uncertain outcomes (no usable event, `Completion_Unknown`, finalization of an
-unfinished command) deliberately leak those references rather than release
-them. Buffer and image lifetimes, and the existing asynchronous buffer
-contract, are unchanged.
+See the [architecture tables](../architecture.md#in-flight-lifetime). Every
+launch of a kernel with samplers retains one reference per bound sampler slot
+**before** `clEnqueueNDRangeKernel`; a refused retain prevents the enqueue. The
+references are bounded by the kernel's tracked-entry limit (at most 4096).
+They are released after a terminal status (`Events.Close`), a successful
+`Finish` (`Run`), or a launch that certainly created no command. Otherwise they
+are deliberately never released, and `Abandoned_Samplers` counts them. Event
+finalization has no result to report through; it never waits and abandons what
+it cannot release. Buffer and image lifetimes, and the existing asynchronous
+buffer contract, are unchanged.
 
-**Behavior change to note in review:** `Events.Close` on an event that holds
-samplers returns `Invalid_Argument` while its command is unfinished. Events
-without samplers behave as before. A caller that closes without waiting must
-now wait first, only for kernels with sampler arguments.
+**Behavior changes to review.**
+
+- `Events.Close` on an event that holds samplers returns `Invalid_Argument`
+  while its command is unfinished. Events without samplers behave as before.
+- `Execution.Run` on a kernel with samplers now makes a retain and a release
+  per slot around every launch, and can fail with `Sampler_Retention`.
+
+**Corrected in review of the first candidate** (`231c997`):
+
+- A failed enqueue that nevertheless wrote an event released the sampler
+  references, although a command might exist. They are now kept.
+- `Run` retained only after `Finish` had failed, ignored a refused retain, and
+  did not report the references it kept.
 
 Release on `CL_COMPLETE` or a negative status rests on that status observation
 meaning the command no longer uses its arguments. It is not treated as a host
@@ -119,6 +137,47 @@ at once, so the existing native user-event rule applies to it too.
 
 Without this retention the live snapshot case fails on PoCL 6.0 with
 `first command used a later argument`.
+
+### Retention contract evidence
+
+[`lifetime_mock.adb`](../../tests/samplers/mock/lifetime_mock.adb) against the
+strict model. The model does not keep samplers alive for commands and aborts if
+one is destroyed under a pending command.
+
+| Contract | Procedure |
+| --- | --- |
+| Successful synchronous execution and cleanup, including a refused release | `Synchronous` |
+| Synchronous execution with failed `Finish` | `Synchronous` |
+| Successful asynchronous execution and cleanup | `Pending_Commands (Complete)`, `Sharing` |
+| Accepted enqueue with missing event; failure with contradictory event | `Unaccepted` |
+| Failed enqueue and rollback, including a refused rollback release | `Unaccepted` |
+| Partial retain failure, both launch paths | `Unaccepted`, `Synchronous` |
+| Pending `Close` refusal: queued, submitted, running, unrecognized status | `Pending_Commands` |
+| Completed `Close` | `Pending_Commands`, `Sharing` |
+| Negative status and synchronization by `Wait` | `Pending_Commands (-14)` |
+| Failed wait, failed status query, failed sampler and event releases | `Pending_Commands` |
+| Finalization: completed, failed, pending, unqueryable, refused release | `Finalization` |
+| Two commands sharing one sampler | `Sharing` |
+| Kernel closure, finalization and replacement in flight | `Pending_Commands`, `Kernel_Finalization` |
+| Launches and events without samplers unchanged | `Without_Samplers` |
+| Allocation ordering | `Allocation_Ordering` |
+
+**Reference account.** The model counts every sampler creation, retain, release
+and explicit recovery, and `mix_done` requires
+`acquired = released + abandoned` with nothing outstanding in all three mock
+suites. The lifetime suite checks the account after each scenario; its totals
+are 90 acquired, 74 released, 16 abandoned by design and 0 outstanding. The
+abandoned ones are the references the binding reported (or, at finalization,
+documented); the test recovers exactly that many.
+
+**Allocation ordering.** The lifetime suite wraps both `__gnat_malloc` and the
+secondary-stack allocator and logs each allocation among the native calls. In
+image assignment, sampler assignment, asynchronous launch and synchronous
+launch (two sampler slots) no allocation follows the first retain. Each
+allocation before it is then failed in turn: no reference is acquired and
+nothing stays owed. A secondary-stack failure reaches a launch caller as
+`Storage_Error`, before any native acquisition. Allocations inside the OpenCL
+runtime are outside this measurement.
 
 ## Generated declarations
 
@@ -145,11 +204,14 @@ pins and license are unchanged.
   `Image` and `Sampler` (appended), `Sampler_Identities`, `Bound_Samplers`.
 - `OpenCL.Events`: `Holds_Samplers`.
 - `OpenCL.Events.Execution`: `Preflight_Phase` literal `Sampler_Retention`
-  (appended) and `Submission_Result.Sampler_Cleanup`.
+  (appended); `Submission_Result.Sampler_Cleanup` and `Abandoned_Samplers`.
+- `OpenCL.Execution`: `Validation_Step` literal `Sampler_Retention`
+  (appended); `Execution_Result.Sampler_Cleanup` and `Abandoned_Samplers`.
 
-**Source compatibility.** Exhaustive `case` statements over `Binding_Kind` or
-`Preflight_Phase` must handle the new literals, and positional aggregates of
-`Submission_Result` need the new component. The managed inventory grows from
+**Source compatibility.** Exhaustive `case` statements over `Binding_Kind`,
+`Preflight_Phase` or `Validation_Step` must handle the new literals, and
+positional aggregates of `Submission_Result` or `Execution_Result` need the new
+components. The managed inventory grows from
 196 to 210 operations.
 
 ## Verification design
@@ -171,10 +233,14 @@ pins and license are unchanged.
   own ledger, results and final counts are checked, four times. Mutation of one
   shared kernel remains the caller's to synchronize.
 - **Mutation controls** ([`qualify_sampler_mutations.py`](../../tools/tests/qualify_sampler_mutations.py)):
-  43 cases, 4 unmodified controls and 39 mutations, each required to fail with
-  a named diagnostic. With the 526 earlier cases, the total is 569. Only the four renamed symbols are linker rejections. In
+  4 unmodified controls and 46 mutations, each required to fail with a named
+  diagnostic. Only the four renamed symbols are linker rejections. In
   hosted CI this runner is its own job: the x86-64 native job last took 34m53s
-  (run 50973137662) of its unchanged 40-minute limit.
+  (run 50973137662) of its unchanged 40-minute limit. The `Qualification
+  complete` job always runs and fails unless the generator, both sampler-control
+  jobs and both native jobs succeeded, so a skipped job cannot pass. The
+  repository has no branch protection; making that check required is the
+  owner's decision.
 - **Live** ([`image_kernel_live.adb`](../../tests/samplers/live/image_kernel_live.adb)):
   cases A-F against a CPU model of E's formulas, sampled reads also against a
   direct C computation; case E also checks sampler context attachment after the
@@ -208,16 +274,20 @@ samplers, and are not evidence for the new calls.
 
 ## Remaining limitations
 
-- The strict model does not instrument allocation, so "no allocation after the
-  candidate retain" for image and sampler arguments rests on the shared
-  transaction code, not on a measurement.
 - Typed setters do not check the OpenCL C signature, image type or access
   qualifier.
 - Sampler protection does not cover commands enqueued through `Raw`, or Raw
   release of borrowed handles.
 - Retained references are deliberately leaked when completion cannot be known.
-- After `Run` reports `Completion_Unknown`, a failed `clRetainSampler` is
-  ignored; that sampler is then not protected.
+  No API reclaims them later, even after a successful `Finish`.
+- On the development host's default AMD GPU runtime (AMD-APP 3590.0, `gfx1100`,
+  not a qualified platform) live case B fails: after a successful blocking
+  `clEnqueueWriteImage` from the harness's source array, an immediate native read
+  returns 160 of 192 bytes wrong, while the same bytes rewritten from another
+  buffer read back correctly. The binding passes the correct pointer, region and
+  pitch, and its image transfer code is unchanged here. A standalone C program did
+  not reproduce it, so the cause is not established. Case F needs native kernels,
+  which that device lacks.
 - Images rely on the specified deferred deletion, observed to hold in the three
   runtimes above.
 - Simulator and CPU results are not conformance or hardware evidence.

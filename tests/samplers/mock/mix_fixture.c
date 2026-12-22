@@ -25,7 +25,7 @@ static struct _cl_device_id { int token; } device;
 struct _cl_context { unsigned refs, attached; };
 struct _cl_program { unsigned refs, kernels; cl_context context; };
 struct _cl_mem { unsigned refs, image, number, fail_release, fail_retain, commands; cl_context context; };
-struct _cl_sampler { unsigned refs, number, fail_release, fail_retain, retains, releases; cl_context context;
+struct _cl_sampler { unsigned refs, number, fail_release, fail_retain, retains, releases, abandoned, created; cl_context context;
                      cl_bool normalized; cl_addressing_mode addressing; cl_filter_mode filtering; };
 struct slot { unsigned kind; cl_mem mem; cl_sampler sampler; };
 struct _cl_kernel { unsigned refs, count, fail_release, unset; cl_int set_code; cl_program program;
@@ -46,7 +46,8 @@ static _Thread_local unsigned used;
 static struct { unsigned mode; cl_int code; } creation;
 static struct { cl_uint selector; unsigned mode; cl_ulong value; } override;
 static struct { cl_int code; unsigned output; } launch;
-static cl_int finish_code, status_code;
+static cl_int finish_code, status_code, wait_code;
+static _Thread_local unsigned watching, fail_at, seen, fired;
 static unsigned rendezvous_armed, arrivals, generation;
 static const void *storage[2];
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -93,6 +94,34 @@ void smp_describe(cl_sampler s, cl_uint *normalized, cl_uint *addressing, cl_uin
 void run_launch(cl_int code, unsigned output) { launch.code = code; launch.output = output; }
 void run_finish(cl_int code) { finish_code = code; }
 void run_status_code(cl_int code) { status_code = code; }
+void run_wait(cl_int code) { wait_code = code; }
+/* Report a status without finishing the command in the model. */
+void run_status(cl_event e, cl_int status) { e->status = status; }
+
+/* --- Allocation probe: heap here, secondary stack in mix.adb ------------- */
+void mix_watch(unsigned on, unsigned fail) { watching = on; fail_at = fail; seen = 0; if (on) fired = 0; }
+unsigned mix_fired(void) { return fired; }
+unsigned mix_allocation(char kind)
+{
+    if (!watching) return 0;
+    mark(kind == 'm' ? "@m " : "@s ");
+    if (!fail_at || ++seen != fail_at) return 0;
+    fired = 1; return 1;
+}
+void *__real___gnat_malloc(size_t);
+/* An impossible request makes the real allocator raise Storage_Error. */
+void *__wrap___gnat_malloc(size_t n) { return __real___gnat_malloc(mix_allocation('m') ? SIZE_MAX : n); }
+
+/* Every acquisition is released or explicitly recovered after abandonment. */
+void smp_account(unsigned *acquired, unsigned *released, unsigned *abandoned)
+{
+    *acquired = *released = *abandoned = 0;
+    for (unsigned i = 0; i < ns; ++i) {
+        *acquired += samplers[i].created + samplers[i].retains;
+        *released += samplers[i].releases;
+        *abandoned += samplers[i].abandoned;
+    }
+}
 unsigned run_enqueues(void) { return enqueues; }
 cl_event run_last_event(void) { check(ne > 0, "no event"); return &events[ne - 1]; }
 void run_fail_event_release(cl_event e) { e->fail_release = 1; }
@@ -106,11 +135,19 @@ void run_complete(cl_event e, cl_int status)
     e->status = status;
 }
 void mix_recover(cl_kernel k, cl_mem m, cl_sampler s)
-{ if (k) k->refs = 0; if (m) --m->refs; if (s) --s->refs; }
+{
+    if (k) k->refs = 0;
+    if (m) --m->refs;
+    if (s) { check(s->refs, "recovering a reference that is not outstanding"); --s->refs; ++s->abandoned; }
+}
 void mix_done(void)
 {
     for (unsigned i = 0; i < nm; ++i) check(!mems[i].refs && !mems[i].commands, "leaked memory object");
-    for (unsigned i = 0; i < ns; ++i) check(!samplers[i].refs, "leaked sampler");
+    for (unsigned i = 0; i < ns; ++i) {
+        check(!samplers[i].refs, "leaked sampler");
+        check(samplers[i].created + samplers[i].retains == samplers[i].releases + samplers[i].abandoned,
+              "unaccounted sampler reference");
+    }
     for (unsigned i = 0; i < nk; ++i) check(!kernels[i].refs, "leaked kernel");
     for (unsigned i = 0; i < ne; ++i) check(!events[i].refs, "leaked event");
     for (unsigned i = 0; i < nq; ++i) check(!queues[i].refs, "leaked queue");
@@ -208,7 +245,7 @@ cl_sampler CL_API_CALL __wrap_clCreateSampler(cl_context c, cl_bool normalized, 
     case 2: *code = CL_SUCCESS; return NULL;
     case 3: *code = creation.code; ++ns; return s;
     case 4: return s;
-    default: s->refs = 1; ++ns; *code = CL_SUCCESS; return s;
+    default: s->refs = 1; s->created = 1; ++ns; *code = CL_SUCCESS; return s;
     }
 }
 cl_int CL_API_CALL __wrap_clRetainSampler(cl_sampler s)
@@ -376,7 +413,8 @@ cl_int CL_API_CALL __wrap_clEnqueueNDRangeKernel(cl_command_queue q, cl_kernel k
           "launch arguments");
     ++enqueues;
     note("E%.0u%s%.0d ", 0, "", 0);
-    if (launch.code) return launch.code;
+    /* Output 2: a failure which nevertheless writes an event, so the command may exist. */
+    if (launch.code && launch.output != 2) return launch.code;
     if (event) {
         check(ne < EVENTS, "events");
         cl_event e = &events[ne++];
@@ -385,13 +423,15 @@ cl_int CL_API_CALL __wrap_clEnqueueNDRangeKernel(cl_command_queue q, cl_kernel k
         for (unsigned i = 0; i < SLOTS; ++i) if (e->slots[i].kind == MEMORY) ++e->slots[i].mem->commands;
         if (launch.output) { e->refs = 0; for (unsigned i = 0; i < SLOTS; ++i)
                                  if (e->slots[i].kind == MEMORY) --e->slots[i].mem->commands; }
-        else *event = e;
+        if (launch.output != 1) *event = e;
     }
-    return CL_SUCCESS;
+    return launch.code;
 }
 cl_int CL_API_CALL __wrap_clGetEventInfo(cl_event e, cl_event_info key, size_t n, void *v, size_t *written)
 {
-    check(e && e->refs && key == CL_EVENT_COMMAND_EXECUTION_STATUS, "event status query");
+    check(e && e->refs, "event query");
+    if (key == CL_EVENT_CONTEXT) { mark("qx "); return reply(n, v, written, &e->context, sizeof e->context); }
+    check(key == CL_EVENT_COMMAND_EXECUTION_STATUS, "event status query");
     mark("qe ");
     if (status_code) return status_code;
     return reply(n, v, written, &e->status, sizeof e->status);
@@ -404,6 +444,14 @@ cl_int CL_API_CALL __wrap_clReleaseEvent(cl_event e)
 }
 cl_int CL_API_CALL __wrap_clFinish(cl_command_queue q)
 { check(q && q->refs, "finish queue"); mark("F "); return finish_code; }
+cl_int CL_API_CALL __wrap_clWaitForEvents(cl_uint n, const cl_event *list)
+{
+    check(n == 1 && list && list[0] && list[0]->refs, "wait list");
+    mark("W ");
+    if (wait_code) return wait_code;
+    if (list[0]->status > 0) run_complete(list[0], CL_COMPLETE);
+    return list[0]->status < 0 ? CL_EXEC_STATUS_ERROR_FOR_EVENTS_IN_WAIT_LIST : CL_SUCCESS;
+}
 
 /* Every other production import is unexpected. */
 #define UNEXPECTED(name) void __wrap_##name(void); void __wrap_##name(void) { check(0, "unexpected " #name); }
@@ -416,7 +464,7 @@ UNEXPECTED(clEnqueueUnmapMemObject) UNEXPECTED(clEnqueueWriteBuffer) UNEXPECTED(
 UNEXPECTED(clFlush) UNEXPECTED(clGetContextInfo) UNEXPECTED(clGetDeviceIDs) UNEXPECTED(clGetEventProfilingInfo)
 UNEXPECTED(clGetImageInfo) UNEXPECTED(clGetPlatformInfo) UNEXPECTED(clGetProgramInfo)
 UNEXPECTED(clGetSupportedImageFormats) UNEXPECTED(clRetainCommandQueue) UNEXPECTED(clRetainContext)
-UNEXPECTED(clRetainEvent) UNEXPECTED(clRetainKernel) UNEXPECTED(clRetainProgram) UNEXPECTED(clWaitForEvents)
+UNEXPECTED(clRetainEvent) UNEXPECTED(clRetainKernel) UNEXPECTED(clRetainProgram)
 
 /* Ledger number of a live or released identity within its family. */
 unsigned mix_number(const void *h)

@@ -40,8 +40,12 @@ int main(int argc, char **argv)
     cl_platform_id p; cl_device_id d; cl_int e;
     OK(clGetPlatformIDs(1, &p, NULL));
     OK(clGetDeviceIDs(p, CL_DEVICE_TYPE_CPU, 1, &d, NULL));
-    char name[256];
+    char name[256], device[256], driver[256];
     OK(clGetPlatformInfo(p, CL_PLATFORM_VERSION, sizeof name, name, NULL));
+    OK(clGetDeviceInfo(d, CL_DEVICE_NAME, sizeof device, device, NULL));
+    OK(clGetDeviceInfo(d, CL_DRIVER_VERSION, sizeof driver, driver, NULL));
+    printf("RUNTIME platform=[%s] device=[%s] driver=[%s]\n", name, device, driver);
+    printf("EXPECTED %s: 11 22 33 44\n", mode);
     cl_context c = clCreateContext(NULL, 1, &d, NULL, NULL, &e); OK(e);
     cl_command_queue gate_q = clCreateCommandQueue(c, d, 0, &e); OK(e);
     cl_command_queue q = clCreateCommandQueue(c, d, 0, &e); OK(e);

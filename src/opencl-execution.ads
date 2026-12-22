@@ -37,8 +37,10 @@ package OpenCL.Execution is
       Geometry, Device_Dimensions, Device_Address_Width, Global_Product,
       Local_Product, Local_Divisibility, Device_Item_Limits, Device_Group_Limit,
       Kernel_Group_Limit, Required_Group, Managed_Local_Memory,
-      Native_Local_Memory, Device_Local_Memory, Local_Memory_Capacity);
+      Native_Local_Memory, Device_Local_Memory, Local_Memory_Capacity, Sampler_Retention);
    --  Where preflight stopped, if it rejected the launch.
+   --  @enum Sampler_Retention Preflight passed, but a sampler argument could
+   --        not be retained; no enqueue was made.
 
    type Byte_Observation (Present : Boolean := False) is record
       case Present is
@@ -74,6 +76,8 @@ package OpenCL.Execution is
       Enqueue_Status : Results.Runtime_Status;
       Finish_Status  : Results.Runtime_Status;
       Local_Memory   : Local_Memory_Report;
+      Sampler_Cleanup : Results.Outcome := (Kind => Results.Success, Status => <>);
+      Abandoned_Samplers : Natural := 0;
    end record;
    --  Validation preserves native metadata errors; native phase codes are
    --  present only when the corresponding phase ran, including on success.
@@ -83,6 +87,11 @@ package OpenCL.Execution is
    --  @field Enqueue_Status Exact status if enqueue was called.
    --  @field Finish_Status Exact status if Finish was called.
    --  @field Local_Memory Observations taken before enqueue or rejection.
+   --  @field Sampler_Cleanup First refused release of a sampler reference that
+   --         Run retained. State still describes the launch.
+   --  @field Abandoned_Samplers Sampler references Run retained and will never
+   --         release: all of them when completion is unknown, otherwise those
+   --         whose release was refused.
 
    function Run
      (Queue : Command_Queues.Command_Queue; Item : Kernels.Kernel;
@@ -96,7 +105,9 @@ package OpenCL.Execution is
    --  establish dependencies before calling; Finish does not create them.
    --  On Completion_Unknown, do not assume output is ready or resubmit. Keep
    --  the queue open and explicitly Finish it before conflicting operations.
-   --  In that case only, one reference to each sampler argument is retained and
+   --  One reference to each sampler argument is retained before the enqueue; a
+   --  refused retain prevents it (Sampler_Retention). They are released after a
+   --  failed enqueue or a successful Finish. On Completion_Unknown they are
    --  never released, so that replacing or closing the kernel cannot free a
    --  sampler which the unfinished command may still read.
    --  Native release is not cancellation. Callers synchronize execution with

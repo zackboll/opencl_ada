@@ -1,10 +1,31 @@
 --  SPDX-License-Identifier: Apache-2.0
 with Ada.Text_IO;
+with System.Storage_Elements;
 with OpenCL.Discovery.Platforms;
 
 package body Mix is
    package R renames OpenCL.Results;
-   use type CL.Int, R.Outcome_Kind;
+   use type CL.Int, R.Outcome_Kind, Unsigned;
+
+   --  Secondary-stack allocation probe. Ada on both sides, so that the out
+   --  parameter is passed exactly as the runtime expects.
+   function Probe (Kind : Interfaces.C.char) return Unsigned
+     with Import, Convention => C, External_Name => "mix_allocation";
+   procedure Real_Allocate
+     (Addr : out System.Address; Size, Alignment : System.Storage_Elements.Storage_Count)
+     with Import, Convention => Ada, External_Name => "__real_system__secondary_stack__ss_allocate";
+   procedure Wrap_Allocate
+     (Addr : out System.Address; Size, Alignment : System.Storage_Elements.Storage_Count)
+     with Export, Convention => Ada, External_Name => "__wrap_system__secondary_stack__ss_allocate";
+
+   procedure Wrap_Allocate
+     (Addr : out System.Address; Size, Alignment : System.Storage_Elements.Storage_Count) is
+   begin
+      if Probe ('s') /= 0 then
+         raise Storage_Error with "injected secondary-stack failure";
+      end if;
+      Real_Allocate (Addr, Size, Alignment);
+   end Wrap_Allocate;
 
    procedure Check (Valid : Boolean; Label : String) is
    begin

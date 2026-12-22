@@ -740,13 +740,18 @@ not observed: PoCL 5.0 and 6.0 destroy a released sampler while a command using
 it is pending, and that command then reads through freed or reused storage. The binding
 therefore retains samplers itself:
 
-| Execution | Extra sampler references |
+| Execution | Extra sampler references (one per bound slot, retained before enqueue) |
 | --- | --- |
-| `Events.Execution.Enqueue`, accepted with an event | One per bound sampler slot, held by the `Event` |
-| Enqueue not accepted, or a retain fails | Released at once; refusals stay in the destination for `Close` |
-| Accepted without a usable event | Never released: completion cannot be known |
-| `Execution.Run`, `Completed` or `Enqueue_Failed` | None |
-| `Execution.Run`, `Completion_Unknown` | One per bound sampler, never released |
+| `Events.Execution.Enqueue`, accepted with an event | Held by the `Event` |
+| Enqueue failed without an event | Released at once; refusals stay in the destination for `Close` |
+| A retain fails (nothing is enqueued) | Earlier ones released; refusals stay in the destination for `Close` |
+| Success without an event, or failure that wrote one | Abandoned; counted in `Submission_Result.Abandoned_Samplers` |
+| `Execution.Run`, `Completed` or `Enqueue_Failed` | Released; a refusal is abandoned and counted |
+| `Execution.Run`, `Completion_Unknown` | Abandoned; counted in `Execution_Result.Abandoned_Samplers` |
+| `Execution.Run`, a retain fails (`Sampler_Retention`, nothing enqueued) | Earlier ones released; a refusal is abandoned and counted |
+
+"Abandoned" means never released by the binding. `Sampler_Cleanup` preserves
+the first refused release. `Run` has no owner to keep a refusal for retry.
 
 `Events.Close` on an event holding samplers queries its status once. Until the
 command has completed or failed, it changes nothing and returns
@@ -756,8 +761,19 @@ unfinished command it releases the event and leaves the sampler references
 unreleased for the life of the process. Events without sampler holds behave as
 before. Commands enqueued through `Raw` receive no such protection.
 
-Release relies on the observed `CL_COMPLETE` or negative status meaning the
-command no longer uses its arguments; it is not a host synchronization point.
+Four facts are separate:
+
+| Fact | Established by | What it permits |
+| --- | --- | --- |
+| Terminal command status | `CL_COMPLETE` or negative execution status | Releasing the samplers |
+| Successful execution | `CL_COMPLETE` only | Treating the command as done |
+| Host synchronization | Successful `Wait` or `Finish`, or `Wait` returning -14 for a failed command | Relying on memory contents |
+| Safe sampler reclamation | Terminal status seen by `Close`, or successful `Finish` in `Run` | Releasing the retained references |
+
+A successful `Wait` releases nothing by itself; `Close` does. A failed wait or
+status query establishes nothing. Release relies on a terminal status meaning
+the command no longer uses its arguments; OpenCL calls such a command complete.
+It is not a host synchronization point.
 A launch that is not accepted releases its references immediately, so satisfy
 waited-on native user events first, as for any non-event release.
 
@@ -964,6 +980,12 @@ from the native query. This policy still rejects an oversized dynamic request,
 but it may double-count dynamic bytes on runtimes that report them, rejecting
 otherwise valid launches. The bound is not actual memory consumption and
 acceptance does not guarantee native resource availability.
+
+A kernel with sampler arguments first retains one reference per bound slot; a
+refused retain is `Sampler_Retention` and nothing is enqueued. Those references
+are released after a failed enqueue or a successful Finish, and abandoned after
+a failed Finish (see [in-flight lifetime](#in-flight-lifetime)). A kernel
+without samplers makes no such call.
 
 Successful validation calls enqueue exactly once with zero event count and
 null event pointers, followed by exactly one Finish only if enqueue succeeded.

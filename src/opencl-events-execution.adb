@@ -70,14 +70,16 @@ package body OpenCL.Events.Execution is
          Dispatched := Outcome.Status.Present;
          if Outcome.Kind = R.Success then
             Owner.Held := Held;
-         elsif not Outcome.Status.Present or else Outcome.Status.Code /= CL.Success then
+         elsif Outcome.Kind = R.Inconsistent_Response then
+            --  Success without an event, or failure that wrote one: a command
+            --  may be pending with no event to track it. The references are
+            --  deliberately never released.
+            Result.Abandoned_Samplers := (if Held = null then 0 else Held'Length);
+            Abandon_Holds (Held);
+         else
             --  Not accepted: nothing uses them.
             Release_Holds (Held, Result.Sampler_Cleanup);
             Owner.Held := Held;
-         else
-            --  A command may be pending without an event to track it: the
-            --  references are deliberately never released.
-            Abandon_Holds (Held);
          end if;
       end Dispatch;
 

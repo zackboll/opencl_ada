@@ -250,3 +250,18 @@ jobs:
           else
             git diff-tree --root --check -r HEAD
           fi
+  # A skipped job does not fail a workflow run by itself. This job fails unless
+  # every qualification job ran and succeeded, on every matrix architecture.
+  qualification-complete:
+    name: Qualification complete
+    needs: [python-minimum, sampler-controls, linux]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every qualification job to have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "python-minimum, sampler-controls, linux: $RESULTS"
+          test "$RESULTS" = "success success success"

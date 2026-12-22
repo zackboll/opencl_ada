@@ -52,6 +52,17 @@ package Mix is
    procedure Recover (K : CL.Kernel; M : CL.Mem; S : CL.Sampler)
      with Import, Convention => C, External_Name => "mix_recover";
    procedure Done with Import, Convention => C, External_Name => "mix_done";
+   procedure Wait_Code (Code : CL.Int) with Import, Convention => C, External_Name => "run_wait";
+   procedure Set_Status (E : CL.Event; Status : CL.Int)
+     with Import, Convention => C, External_Name => "run_status";
+   function Number (S : CL.Sampler) return Unsigned with Import, Convention => C, External_Name => "mix_number";
+   procedure Account (Acquired, Released, Abandoned : out Unsigned)
+     with Import, Convention => C, External_Name => "smp_account";
+
+   --  While watching, every heap ("@m") and secondary-stack ("@s") allocation is
+   --  entered in the ledger; a nonzero Fail makes that one raise Storage_Error.
+   procedure Watch (On, Fail : Unsigned) with Import, Convention => C, External_Name => "mix_watch";
+   function Fired return Unsigned with Import, Convention => C, External_Name => "mix_fired";
 
    Passed : Natural := 0;
    procedure Check (Valid : Boolean; Label : String);

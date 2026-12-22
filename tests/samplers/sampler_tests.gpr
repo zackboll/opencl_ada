@@ -35,7 +35,7 @@ project Sampler_Tests is
          when "mock" =>
             --  Every direct production import is wrapped.
             for Default_Switches ("Ada") use
-              ("-pthread",
+              ("-pthread", "-Wl,--wrap=__gnat_malloc", "-Wl,--wrap=system__secondary_stack__ss_allocate",
                "-Wl,--wrap=clBuildProgram", "-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clCreateCommandQueue",
                "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clCreateContextFromType", "-Wl,--wrap=clCreateImage",
                "-Wl,--wrap=clCreateKernel", "-Wl,--wrap=clCreateProgramWithSource", "-Wl,--wrap=clCreateSampler",

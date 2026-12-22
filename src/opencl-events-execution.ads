@@ -38,6 +38,7 @@ package OpenCL.Events.Execution is
       Local_Memory : OpenCL.Execution.Local_Memory_Report;
       Acquisition : Results.Outcome;
       Sampler_Cleanup : Results.Outcome := (Kind => Results.Success, Status => <>);
+      Abandoned_Samplers : Natural := 0;
    end record;
    --  Preflight and acquisition outcomes are independent of command execution.
    --  @field State Last phase outcome, including inconsistent native event output.
@@ -50,6 +51,9 @@ package OpenCL.Events.Execution is
    --         Before enqueue this field has no status and should not be interpreted.
    --  @field Sampler_Cleanup First failed sampler release while undoing a
    --         launch that was not accepted; retry with Events.Close.
+   --  @field Abandoned_Samplers Sampler references deliberately never released
+   --         because the command may be pending without a usable event. A
+   --         successful Sampler_Cleanup says nothing about these.
 
    procedure Enqueue
      (Queue : Command_Queues.Command_Queue; Item : Kernels.Kernel;
@@ -63,8 +67,9 @@ package OpenCL.Events.Execution is
    --  One reference to each sampler bound by the kernel is retained before the
    --  enqueue and, when the command is accepted with an event, held by Owner
    --  until that event is closed after the command has finished. A launch that
-   --  is not accepted releases them. An accepted launch without a usable event
-   --  leaves them unreleased, because completion cannot be established.
+   --  is not accepted releases them. A launch without a usable event, including
+   --  a native failure that nevertheless wrote one, may have been accepted: the
+   --  references stay unreleased and are counted in Abandoned_Samplers.
    --  Explicitly Flush producer queues as needed for cross-queue progress.
    --  After acceptance, use Wait and Execution_Status on the returned event.
    --  For Accepted_Without_Event, the command was accepted but cannot be

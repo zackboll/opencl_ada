@@ -135,7 +135,7 @@ Kernels|Compile_Work_Group_Size|1.0|clGetKernelWorkGroupInfo|CL_KERNEL_COMPILE_W
 Kernels|Local_Memory_Size|1.0|clGetKernelWorkGroupInfo|CL_KERNEL_LOCAL_MEM_SIZE|-|kernel
 Kernels|Preferred_Work_Group_Size_Multiple|1.1|clGetKernelWorkGroupInfo|CL_KERNEL_PREFERRED_WORK_GROUP_SIZE_MULTIPLE|-|kernel
 Kernels|Private_Memory_Size|1.1|clGetKernelWorkGroupInfo|CL_KERNEL_PRIVATE_MEM_SIZE|-|kernel
-Execution|Run|1.2|$dispatch clFinish clRetainSampler|-|built-executable supported-geometry local-memory-budget|execution
+Execution|Run|1.2|$dispatch clFinish clRetainSampler clReleaseSampler|-|built-executable supported-geometry local-memory-budget|execution
 Events|Is_Open|-|-|-|-|event-open-unobserved
 Events|Holds_Samplers|-|-|-|-|image-arguments
 Events|Borrow|-|-|-|-|event
