@@ -92,6 +92,10 @@ Images|Reference_Count|1.0|clGetMemObjectInfo|CL_MEM_REFERENCE_COUNT|-
 Images|Associated_Context|1.0|clGetMemObjectInfo|CL_MEM_CONTEXT|-
 Images|Write|1.0|clEnqueueWriteImage clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format
 Images|Read|1.0|clEnqueueReadImage clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format
+Images.Operations|Copy|1.0|clEnqueueCopyImage clFinish clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format
+Images.Operations|Fill#1 Fill#2|1.2|clEnqueueFillImage clFinish clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format
+Images.Operations|Copy_To_Buffer|1.0|clEnqueueCopyImageToBuffer clFinish clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format
+Images.Operations|Copy_From_Buffer|1.0|clEnqueueCopyBufferToImage clFinish clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format
 
 Programs|Create_From_Source|1.0|clCreateProgramWithSource|-|-
 Programs|Close Finalize|1.0|clReleaseProgram|-|-

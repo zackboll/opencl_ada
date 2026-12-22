@@ -61,6 +61,16 @@ for phrase in 'optional device capability' 'not proof' 'may have modified' 'No o
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed images and the capability contract'
+page=$(grep -ilF '<h1>OpenCL.Images.Operations</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Color_Channel Unsigned_Color Float_Color Command_State Command_Step Command_Result Copy Fill \
+              Copy_To_Buffer Copy_From_Buffer; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'Completion_Unknown' 'can block indefinitely' 'out-of-order' 'cl_uint4' 'cl_float4' 'No host staging'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes managed image operations and the completion contract'
 for package in OpenCL.Discovery.Versions OpenCL.Discovery.Platforms OpenCL.Discovery.Devices; do
     page=$(grep -ilF "<h1>$package</h1>" "$out"/*.html)
     case "$package" in

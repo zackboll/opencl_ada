@@ -244,6 +244,46 @@ for _direction, _access, _pitch in (("Read", "Writable destination", ""), ("Writ
         f"@param {_pitch}Slice_Pitch Host bytes per slice; must be zero for 1D and 2D images.",
         f"@param Ptr {_access}; must remain valid until completion.", *_WAIT_DOCS]
 
+_GEOMETRY = ["Each origin and Region addresses three contiguous native size_t values in",
+             "pixels (and slices or layers). For a 2D image the third origin value must",
+             "be 0 and Region (2) must be 1."]
+MEMORY_DOCS["clEnqueueCopyImage"] = [
+    "Enqueue a device copy between images (core 1.0). Both images must have",
+    "exactly the same image format; overlapping regions of one image are",
+    "rejected natively with CL_MEM_COPY_OVERLAP.", *_GEOMETRY,
+    "@param Item A live host command queue in the images' context.",
+    "@param Src_Image A live source image.", "@param Dst_Image A live destination image.",
+    "@param Src_Origin Pixel origin within the source.",
+    "@param Dst_Origin Pixel origin within the destination.",
+    "@param Region Width, height and depth in pixels; none may be zero.", *_WAIT_DOCS]
+MEMORY_DOCS["clEnqueueCopyImageToBuffer"] = [
+    "Enqueue a device copy from an image to a buffer (core 1.0). Pixels are",
+    "written tightly packed, width times height times depth times element size.", *_GEOMETRY,
+    "@param Item A live host command queue in the objects' context.",
+    "@param Src_Image A live source image.", "@param Dst_Buffer A live destination buffer.",
+    "@param Src_Origin Pixel origin within the source.",
+    "@param Region Width, height and depth in pixels; none may be zero.",
+    "@param Dst_Offset Destination byte offset.", *_WAIT_DOCS]
+MEMORY_DOCS["clEnqueueCopyBufferToImage"] = [
+    "Enqueue a device copy from a buffer to an image (core 1.0). The buffer",
+    "bytes are tightly packed, width times height times depth times element size.", *_GEOMETRY,
+    "@param Item A live host command queue in the objects' context.",
+    "@param Src_Buffer A live source buffer.", "@param Dst_Image A live destination image.",
+    "@param Src_Offset Source byte offset.",
+    "@param Dst_Origin Pixel origin within the destination.",
+    "@param Region Width, height and depth in pixels; none may be zero.", *_WAIT_DOCS]
+MEMORY_DOCS["clEnqueueFillImage"] = [
+    "Enqueue a device fill of an image region with one color (core 1.2). The",
+    "color is four 32-bit components in R, G, B, A order: cl_float for",
+    "normalized and floating-point channel types, cl_uint for unnormalized",
+    "unsigned and cl_int for unnormalized signed types (one cl_float for",
+    "CL_DEPTH). It is converted to the image format by the runtime.", *_GEOMETRY,
+    "@param Item A live host command queue in the image's context.",
+    "@param Image A live destination image.",
+    "@param Fill_Color Address of the read-only color in the representation above.",
+    "@param Origin Pixel origin of the filled region.",
+    "@param Region Width, height and depth in pixels; none may be zero.", *_WAIT_DOCS]
+
 TYPE_COMMENTS = {
     "cl_channel_order": "Native image channel order, including values unknown to this binding.",
     "cl_channel_type": "Native image channel data type, including values unknown to this binding.",

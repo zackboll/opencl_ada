@@ -1,0 +1,57 @@
+--  SPDX-License-Identifier: Apache-2.0
+with "opencl_ada";
+
+project Image_Operation_Tests is
+   type Mode is ("mock", "live");
+   Target : Mode := external ("IMAGE_OPERATION_TEST_MODE", "mock");
+   for Object_Dir use "obj/" & Target;
+   for Exec_Dir use "bin";
+   for Source_Dirs use (Target);
+   for Main use ("image_ops_" & Target & ".adb");
+   case Target is
+      when "mock" =>
+         for Languages use ("Ada", "C");
+      when "live" =>
+         for Languages use ("Ada");
+   end case;
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnata");
+      for Default_Switches ("C") use
+        ("-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread",
+         "-I" & OpenCL_Ada'Project_Dir & "upstream/khronos/headers");
+   end Compiler;
+
+   package Linker is
+      case Target is
+         when "mock" =>
+            --  Every direct production import, then allocation instrumentation.
+            for Default_Switches ("Ada") use
+              (
+        "-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetDeviceIDs", "-Wl,--wrap=clCreateContextFromType",
+        "-Wl,--wrap=clReleaseContext", "-Wl,--wrap=clCreateCommandQueue", "-Wl,--wrap=clReleaseCommandQueue",
+        "-Wl,--wrap=clGetCommandQueueInfo", "-Wl,--wrap=clFinish", "-Wl,--wrap=clCreateImage",
+        "-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clReleaseMemObject", "-Wl,--wrap=clGetMemObjectInfo",
+        "-Wl,--wrap=clGetImageInfo", "-Wl,--wrap=clEnqueueCopyImage", "-Wl,--wrap=clEnqueueCopyImageToBuffer",
+        "-Wl,--wrap=clEnqueueCopyBufferToImage", "-Wl,--wrap=clEnqueueFillImage", "-Wl,--wrap=clBuildProgram",
+        "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clCreateKernel", "-Wl,--wrap=clCreateProgramWithSource",
+        "-Wl,--wrap=clEnqueueBarrierWithWaitList", "-Wl,--wrap=clEnqueueCopyBuffer",
+        "-Wl,--wrap=clEnqueueFillBuffer", "-Wl,--wrap=clEnqueueMapBuffer",
+        "-Wl,--wrap=clEnqueueMarkerWithWaitList", "-Wl,--wrap=clEnqueueNDRangeKernel",
+        "-Wl,--wrap=clEnqueueReadBuffer", "-Wl,--wrap=clEnqueueReadImage", "-Wl,--wrap=clEnqueueUnmapMemObject",
+        "-Wl,--wrap=clEnqueueWriteBuffer", "-Wl,--wrap=clEnqueueWriteImage", "-Wl,--wrap=clFlush",
+        "-Wl,--wrap=clGetContextInfo", "-Wl,--wrap=clGetDeviceInfo", "-Wl,--wrap=clGetEventInfo",
+        "-Wl,--wrap=clGetEventProfilingInfo", "-Wl,--wrap=clGetKernelInfo",
+        "-Wl,--wrap=clGetKernelWorkGroupInfo", "-Wl,--wrap=clGetPlatformInfo",
+        "-Wl,--wrap=clGetProgramBuildInfo", "-Wl,--wrap=clGetProgramInfo",
+        "-Wl,--wrap=clGetSupportedImageFormats", "-Wl,--wrap=clReleaseEvent", "-Wl,--wrap=clReleaseKernel",
+        "-Wl,--wrap=clReleaseProgram", "-Wl,--wrap=clRetainCommandQueue", "-Wl,--wrap=clRetainContext",
+        "-Wl,--wrap=clRetainEvent", "-Wl,--wrap=clRetainKernel", "-Wl,--wrap=clRetainMemObject",
+        "-Wl,--wrap=clRetainProgram", "-Wl,--wrap=clSetKernelArg", "-Wl,--wrap=clWaitForEvents",
+        "-Wl,--wrap=clCreateImage2D", "-Wl,--wrap=clCreateImage3D", "-Wl,--wrap=__gnat_malloc", "-pthread",
+               "-lm");
+         when "live" =>
+            null;
+      end case;
+   end Linker;
+end Image_Operation_Tests;

@@ -53,9 +53,10 @@ the exact integrated revision count as qualification.
 
 Managed code links directly only to core OpenCL 1.2 or earlier exports. The
 1.2 floor comes from `clEnqueueMarkerWithWaitList`,
-`clEnqueueBarrierWithWaitList`, `clEnqueueFillBuffer` and `clCreateImage`;
+`clEnqueueBarrierWithWaitList`, `clEnqueueFillBuffer`, `clCreateImage` and
+`clEnqueueFillImage`; the other three image copy commands are core 1.0;
 the mapping imports `clEnqueueMapBuffer` and `clEnqueueUnmapMemObject` and the
-other four managed image imports are core 1.0. The deprecated
+other four managed image object imports are core 1.0. The deprecated
 `clCreateImage2D` and `clCreateImage3D` are Raw-only and never linked by the
 managed library. The generated Raw declarations remain intact:
 calling `OpenCL.Raw.Create_Command_Queue_With_Properties` directly still
@@ -199,6 +200,21 @@ compares the `Buffer_Region` size, alignment and field offsets, the create
 type and all new constants, and one call to each import with distinct
 `size_t` values above 32 bits in every scalar, origin, region and pitch slot,
 exact pointer identity, two ordered events and writable event output.
+
+### Image copy, fill and buffer/image transfers
+
+`clEnqueueCopyImage`, `clEnqueueCopyImageToBuffer` and
+`clEnqueueCopyBufferToImage` (core 1.0) and `clEnqueueFillImage` (core 1.2)
+are generated as `Enqueue_Copy_Image`, `Enqueue_Copy_Image_To_Buffer`,
+`Enqueue_Copy_Buffer_To_Image` and `Enqueue_Fill_Image`. Origins and regions
+are thin read-only pointers to three contiguous `size_t` values; byte offsets
+are native `size_t`. `fill_color` is `const void *`, so Raw takes
+`System.Address`: the caller supplies four aliased `cl_float`, `cl_uint` or
+`cl_int` components as the image's channel data type requires (one `cl_float`
+for `CL_DEPTH`). The managed `Unsigned_Color` and `Float_Color` types have the
+size, alignment and component offsets of `cl_uint4` and `cl_float4`, checked by
+the oracle. New constants: `Image_Format_Mismatch` and the four image command
+types. See the [OPENCL-018 record](qualification/opencl-018.md).
 
 ### Buffer mapping
 

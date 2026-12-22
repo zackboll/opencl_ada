@@ -71,6 +71,9 @@ timeout -k 5 45 "$scratch/opencl12_mapping"
 cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
     tests/qualification/opencl12_images.c -lOpenCL -o "$scratch/opencl12_images"
 timeout -k 5 45 "$scratch/opencl12_images"
+cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
+    tests/qualification/opencl12_image_operations.c -lOpenCL -o "$scratch/opencl12_image_operations"
+timeout -k 5 45 "$scratch/opencl12_image_operations"
 
 live() (
     dir=$1; stem=$2; mode=$3; shift 3
@@ -90,4 +93,5 @@ live execution execution EXECUTION
 live events event EVENT --baseline-only
 live transfers transfer TRANSFER --basic-only
 live images image IMAGE --oclgrind-21.10
+live image_operations image_ops IMAGE_OPERATION
 sh tools/tests/qualify_consumer.sh --legacy-only

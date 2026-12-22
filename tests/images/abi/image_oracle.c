@@ -2,6 +2,7 @@
 /* Independent pinned-header oracle for the OPENCL-017 image commands. The Ada
  * driver reports its own layouts and calls each generated import; every
  * layout and forwarded value is checked against cl.h here, never against Ada.
+ * OPENCL-018 adds the four copy/fill commands and both fill-color layouts.
  * Both deprecated constructors are declared regardless of deprecation macros. */
 #define CL_TARGET_OPENCL_VERSION 300
 #define CL_USE_DEPRECATED_OPENCL_1_1_APIS
@@ -11,6 +12,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 extern __typeof__(clCreateImage) __wrap_clCreateImage;
 extern __typeof__(clCreateImage2D) __wrap_clCreateImage2D;
@@ -19,6 +21,10 @@ extern __typeof__(clGetSupportedImageFormats) __wrap_clGetSupportedImageFormats;
 extern __typeof__(clGetImageInfo) __wrap_clGetImageInfo;
 extern __typeof__(clEnqueueReadImage) __wrap_clEnqueueReadImage;
 extern __typeof__(clEnqueueWriteImage) __wrap_clEnqueueWriteImage;
+extern __typeof__(clEnqueueCopyImage) __wrap_clEnqueueCopyImage;
+extern __typeof__(clEnqueueCopyImageToBuffer) __wrap_clEnqueueCopyImageToBuffer;
+extern __typeof__(clEnqueueCopyBufferToImage) __wrap_clEnqueueCopyBufferToImage;
+extern __typeof__(clEnqueueFillImage) __wrap_clEnqueueFillImage;
 
 /* The wrapped prototypes must be exactly the pinned declarations. */
 #define SAME(fn, type) _Static_assert(__builtin_types_compatible_p(__typeof__(&__wrap_##fn), type), #fn " signature")
@@ -35,6 +41,15 @@ SAME(clEnqueueReadImage, cl_int (CL_API_CALL *)(cl_command_queue, cl_mem, cl_boo
                                                 size_t, size_t, void *, cl_uint, const cl_event *, cl_event *));
 SAME(clEnqueueWriteImage, cl_int (CL_API_CALL *)(cl_command_queue, cl_mem, cl_bool, const size_t *, const size_t *,
                                                  size_t, size_t, const void *, cl_uint, const cl_event *, cl_event *));
+SAME(clEnqueueCopyImage, cl_int (CL_API_CALL *)(cl_command_queue, cl_mem, cl_mem, const size_t *, const size_t *,
+                                                const size_t *, cl_uint, const cl_event *, cl_event *));
+SAME(clEnqueueCopyImageToBuffer, cl_int (CL_API_CALL *)(cl_command_queue, cl_mem, cl_mem, const size_t *,
+                                                        const size_t *, size_t, cl_uint, const cl_event *,
+                                                        cl_event *));
+SAME(clEnqueueCopyBufferToImage, cl_int (CL_API_CALL *)(cl_command_queue, cl_mem, cl_mem, size_t, const size_t *,
+                                                        const size_t *, cl_uint, const cl_event *, cl_event *));
+SAME(clEnqueueFillImage, cl_int (CL_API_CALL *)(cl_command_queue, cl_mem, const void *, const size_t *,
+                                                const size_t *, cl_uint, const cl_event *, cl_event *));
 /* Independent header facts the Ada record layout relies on. */
 _Static_assert(sizeof(cl_channel_order) == 4 && sizeof(cl_channel_type) == 4, "32-bit channel fields");
 _Static_assert(sizeof(cl_image_format) == 8, "no padding in cl_image_format");
@@ -42,7 +57,7 @@ _Static_assert(sizeof(((cl_image_desc *)0)->buffer) == sizeof(cl_mem), "descript
 
 static struct _cl_context { int token; } context;
 static struct _cl_command_queue { int token; } queue;
-static struct _cl_mem { int token; } image, parent, legacy2d, legacy3d;
+static struct _cl_mem { int token; } image, parent, legacy2d, legacy3d, target_image, buffer;
 static struct _cl_event { int token; } first, second, produced;
 static unsigned step;
 static const void *host_in;
@@ -52,7 +67,8 @@ static cl_event *output;
 static cl_int *status;
 static cl_uint *count_out;
 static cl_image_format *formats_out;
-static const size_t *origin_in, *region_in;
+static const size_t *origin_in, *region_in, *destination_in;
+static const void *float_color_in, *unsigned_color_in;
 #define LARGE ((size_t)1 << (sizeof(size_t) * CHAR_BIT - 2))
 #define HIGH (UINT64_C(1) << 62)
 
@@ -147,7 +163,36 @@ void image_addresses(const void *in, void *out, const cl_event *list, cl_event *
     host_in = in; host_out = out; waits = list; output = event; status = errcode; count_out = count;
     formats_out = formats; origin_in = origin; region_in = region;
 }
-void image_done(void) { check(step == 10, "incomplete call script"); }
+void image_done(void) { check(step == 15, "incomplete call script"); }
+
+/* OPENCL-018: fill colors are cl_float4 and cl_uint4 by layout. */
+void image_color_layout(unsigned unsigned_bits, unsigned unsigned_align, const unsigned *unsigned_offsets,
+                        unsigned float_bits, unsigned float_align, const unsigned *float_offsets)
+{
+    check(unsigned_bits == sizeof(cl_uint4) * CHAR_BIT && unsigned_align == _Alignof(cl_uint4),
+          "unsigned fill color layout");
+    check(float_bits == sizeof(cl_float4) * CHAR_BIT && float_align == _Alignof(cl_float4),
+          "float fill color layout");
+    for (unsigned i = 0; i < 4; ++i) {
+        check(unsigned_offsets[i] == offsetof(cl_uint4, s) + i * sizeof(cl_uint), "unsigned fill color components");
+        check(float_offsets[i] == offsetof(cl_float4, s) + i * sizeof(cl_float), "float fill color components");
+    }
+}
+
+void image_operation_constants(cl_int mismatch, cl_int overlap, cl_int misaligned, cl_command_type copy,
+                               cl_command_type to_buffer, cl_command_type from_buffer, cl_command_type fill)
+{
+    check(mismatch == CL_IMAGE_FORMAT_MISMATCH && overlap == CL_MEM_COPY_OVERLAP &&
+          misaligned == CL_MISALIGNED_SUB_BUFFER_OFFSET, "image operation status values");
+    check(copy == CL_COMMAND_COPY_IMAGE && to_buffer == CL_COMMAND_COPY_IMAGE_TO_BUFFER &&
+          from_buffer == CL_COMMAND_COPY_BUFFER_TO_IMAGE && fill == CL_COMMAND_FILL_IMAGE,
+          "image operation command types");
+}
+
+void image_operation_addresses(const size_t *destination, const void *float_color, const void *unsigned_color)
+{ destination_in = destination; float_color_in = float_color; unsigned_color_in = unsigned_color; }
+
+cl_mem image_operation_object(unsigned which) { return which == 0 ? &target_image : &buffer; }
 
 static void events(cl_uint count, const cl_event *list, cl_event *event)
 {
@@ -276,4 +321,77 @@ cl_int CL_API_CALL __wrap_clEnqueueWriteImage(cl_command_queue q, cl_mem item, c
     check(ptr == host_in, "write image host pointer");
     check(!count && !list && !event, "nullable write dependencies");
     return CL_INVALID_IMAGE_SIZE;
+}
+
+/* Source origin, destination origin and region carry nine distinct values. */
+static void source_geometry(const size_t *origin, const size_t *region)
+{ geometry(origin, region); }
+
+static void destination_geometry(const size_t *origin)
+{
+    check(origin == destination_in, "destination origin pointer forwarding");
+    check(origin[0] == LARGE + 51 && origin[1] == LARGE + 52 && origin[2] == LARGE + 53, "destination origin values");
+}
+
+cl_int CL_API_CALL __wrap_clEnqueueCopyImage(cl_command_queue q, cl_mem src, cl_mem dst, const size_t *src_origin,
+                                             const size_t *dst_origin, const size_t *region, cl_uint count,
+                                             const cl_event *list, cl_event *event)
+{
+    check(step++ == 10 && q == &queue, "copy image symbol/queue");
+    check(src == &image && dst == &target_image, "copy image source/destination handles");
+    source_geometry(src_origin, region);
+    destination_geometry(dst_origin);
+    events(count, list, event);
+    return CL_MEM_COPY_OVERLAP;
+}
+
+cl_int CL_API_CALL __wrap_clEnqueueCopyImageToBuffer(cl_command_queue q, cl_mem src, cl_mem dst,
+                                                     const size_t *src_origin, const size_t *region, size_t offset,
+                                                     cl_uint count, const cl_event *list, cl_event *event)
+{
+    check(step++ == 11 && q == &queue, "copy image to buffer symbol/queue");
+    check(src == &image && dst == &buffer, "copy image to buffer source/destination handles");
+    source_geometry(src_origin, region);
+    check(offset == LARGE + 61, "copy image to buffer byte offset ABI");
+    events(count, list, event);
+    return CL_MISALIGNED_SUB_BUFFER_OFFSET;
+}
+
+cl_int CL_API_CALL __wrap_clEnqueueCopyBufferToImage(cl_command_queue q, cl_mem src, cl_mem dst, size_t offset,
+                                                     const size_t *dst_origin, const size_t *region, cl_uint count,
+                                                     const cl_event *list, cl_event *event)
+{
+    check(step++ == 12 && q == &queue, "copy buffer to image symbol/queue");
+    check(src == &buffer && dst == &target_image, "copy buffer to image source/destination handles");
+    check(offset == LARGE + 62, "copy buffer to image byte offset ABI");
+    check(region == region_in && region[0] == LARGE + 44 && region[1] == LARGE + 45 && region[2] == LARGE + 46,
+          "origin/region pointer forwarding");
+    destination_geometry(dst_origin);
+    check(!count && !list && !event, "nullable copy dependencies");
+    return CL_IMAGE_FORMAT_MISMATCH;
+}
+
+cl_int CL_API_CALL __wrap_clEnqueueFillImage(cl_command_queue q, cl_mem item, const void *color,
+                                             const size_t *origin, const size_t *region, cl_uint count,
+                                             const cl_event *list, cl_event *event)
+{
+    const unsigned which = step++;
+    check((which == 13 || which == 14) && q == &queue && item == &target_image, "fill image symbol/queue/image");
+    source_geometry(origin, region);
+    if (which == 13) {
+        cl_float4 value;
+        check(color == float_color_in, "float fill color pointer");
+        memcpy(&value, color, sizeof value);
+        check(value.s[0] == 0.125f && value.s[1] == -2.5f && value.s[2] == 1048576.0f && value.s[3] == 0.75f,
+              "float fill color values");
+        events(count, list, event);
+        return CL_SUCCESS;
+    }
+    cl_uint4 value;
+    check(color == unsigned_color_in, "unsigned fill color pointer");
+    memcpy(&value, color, sizeof value);
+    check(value.s[0] == 0x80000001u && value.s[1] == 0x90000002u && value.s[2] == 0xA0000003u &&
+          value.s[3] == 0xFFFFFFFEu, "unsigned fill color values");
+    check(!count && !list && !event, "nullable fill dependencies");
+    return CL_IMAGE_FORMAT_NOT_SUPPORTED;
 }

@@ -1089,3 +1089,49 @@ class PinnedRegistryTests(unittest.TestCase):
         for name in ("CL_sRGBA", "CL_DEPTH", "CL_ABGR", "CL_UNORM_INT_101010_2"):
             self.assertNotIn(name, emitted["enum"])
         self.assertNotIn("clEnqueueMapImage", emitted["command"])
+
+    # OPENCL-018: image copy, fill and buffer/image transfers.
+
+    def test_image_operation_signatures_and_membership(self):
+        event = ["UInt", "access constant Event", "access Event"]
+        geometry = "access constant Size_T"
+        for name, version, lowered in (
+            ("clEnqueueCopyImage", "1_0", ["Command_Queue", "Mem", "Mem", geometry, geometry, geometry, *event]),
+            ("clEnqueueCopyImageToBuffer", "1_0",
+             ["Command_Queue", "Mem", "Mem", geometry, geometry, "Size_T", *event]),
+            ("clEnqueueCopyBufferToImage", "1_0",
+             ["Command_Queue", "Mem", "Mem", "Size_T", geometry, geometry, *event]),
+            ("clEnqueueFillImage", "1_2",
+             ["Command_Queue", "Mem", "System.Address", geometry, geometry, *event]),
+        ):
+            with self.subTest(name=name):
+                cmd = self.api.commands[name]
+                self.assertIn(("suffix", "CL_API_SUFFIX__VERSION_" + version), cmd.annotations)
+                self.assertEqual([m.owner for m in self.api.memberships["command", name]
+                                  if m.kind == "feature" and m.action == "require"], ["CL_VERSION_" + version])
+                result, args = commands.lower(self.api, cmd)
+                self.assertEqual(result.render(policy.TYPES), "Int")
+                self.assertEqual([a.render(policy.TYPES) for a in args], lowered)
+        # The fill color is read-only, untyped storage.
+        self.assertTrue(self.api.commands["clEnqueueFillImage"].parameters[2].type.const)
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertEqual(emitted["command"]["clEnqueueCopyImageToBuffer"], "Enqueue_Copy_Image_To_Buffer")
+        self.assertIn("      Src_Image               : Mem;\n      Dst_Image               : Mem;\n", ada)
+        self.assertIn("      Fill_Color              : System.Address;\n", ada)
+
+    def test_image_operation_constants(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        for name, line, owner in (
+            ("CL_IMAGE_FORMAT_MISMATCH", "Image_Format_Mismatch : constant Int := -9;", "CL_VERSION_1_0"),
+            ("CL_COMMAND_COPY_IMAGE", "Command_Copy_Image : constant Command_Type := 16#11F8#;", "CL_VERSION_1_0"),
+            ("CL_COMMAND_COPY_IMAGE_TO_BUFFER",
+             "Command_Copy_Image_To_Buffer : constant Command_Type := 16#11F9#;", "CL_VERSION_1_0"),
+            ("CL_COMMAND_COPY_BUFFER_TO_IMAGE",
+             "Command_Copy_Buffer_To_Image : constant Command_Type := 16#11FA#;", "CL_VERSION_1_0"),
+            ("CL_COMMAND_FILL_IMAGE", "Command_Fill_Image : constant Command_Type := 16#1208#;", "CL_VERSION_1_2"),
+        ):
+            with self.subTest(name=name):
+                self.assertIn(name, emitted["enum"])
+                self.assertIn(line, ada)
+                self.assertEqual([m.owner for m in self.api.memberships["enum", name]
+                                  if m.kind == "feature" and m.action == "require"], [owner])

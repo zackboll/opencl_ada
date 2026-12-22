@@ -63,13 +63,28 @@ def audit_baseline(archive, inventory):
     print(f"PASS: all {len(imports)} direct OpenCL production imports are core 1.2 or earlier", flush=True)
 
 
+def audit_whole_library(directory, inventory):
+    """Link every production member, not only those a consumer pulls in, with the legacy loader."""
+    main = directory / "whole_library.c"
+    main.write_text("int main(void) { return 0; }\n")
+    libgcc = run("alr", "-n", "exec", "--", "gcc", "-print-libgcc-file-name").splitlines()[-1]
+    executable = directory / "whole_library"
+    run("alr", "-n", "exec", "--", "gcc", "-no-pie", "-o", executable, main,
+        "-Wl,--whole-archive", ROOT / "lib/libopencl_ada.a", "-Wl,--no-whole-archive",
+        f"-L{directory / 'computation'}", "-lOpenCL", f"-L{Path(libgcc).parent / 'adalib'}",
+        "-lgnarl", "-lgnat", "-ldl", "-pthread")
+    exact(cl_symbols("-D", "--undefined-only", executable), inventory, "whole-library legacy link")
+    print(f"PASS: the whole managed library links against the legacy loader with {len(inventory)} imports",
+          flush=True)
+
+
 class Fixtures:
     def __init__(self, directory):
         self.directory = directory
         self.clean_env = {key: value for key, value in os.environ.items()
                           if key not in {"LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT", "OPENCL_TEST_RESOLVER"}}
         self.inventory = set((QUEUE_TESTS / "compat/baseline.txt").read_text().split())
-        require(len(self.inventory) == 46, "expected the independent 46-command inventory")
+        require(len(self.inventory) == 50, "expected the independent 50-command inventory")
         headers = ROOT / "upstream/khronos/headers"
         for label, level, source, expected in (
             ("legacy", "120", "loader.c", FOCUSED_EXPORTS),
@@ -140,6 +155,7 @@ def qualify(directory, repeat):
     probe = fixtures.build("compat", probe=True)
     computation = fixtures.build("computation", probe=True)
     audit_baseline(ROOT / "lib/libopencl_ada.a", fixtures.inventory)
+    audit_whole_library(directory, fixtures.inventory)
     for index in range(1, repeat + 1):
         for label, preload in (("legacy", False), ("modern", False), ("legacy", True), ("modern", True)):
             fixtures.scenario(plain, label, decoy=preload)

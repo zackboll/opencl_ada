@@ -8,9 +8,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 48 | 14 | 4 | 46/55 | 179/314 |
+| 1.0 | 66 | 51 | 11 | 4 | 46/55 | 183/314 |
 | 1.1 | 8 | 4 | 4 | 0 | 1/1 | 15/32 |
-| 1.2 | 15 | 4 | 9 | 2 | 2/9 | 19/91 |
+| 1.2 | 15 | 5 | 8 | 2 | 2/9 | 20/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 57 | 149 | 46 |
+| Commands | 252 | 61 | 145 | 46 |
 | Types | 249 | 56 | 123 | 70 |
-| Constants | 1334 | 233 | 1032 | 69 |
+| Constants | 1334 | 238 | 1027 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -45,7 +45,11 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clEnqueueBarrierWithWaitList` → `OpenCL.Raw.Enqueue_Barrier_With_Wait_List` (CL_VERSION_1_2)
 - `clEnqueueCopyBuffer` → `OpenCL.Raw.Enqueue_Copy_Buffer` (CL_VERSION_1_0)
 - `clEnqueueCopyBufferRect` → `OpenCL.Raw.Enqueue_Copy_Buffer_Rect` (CL_VERSION_1_1)
+- `clEnqueueCopyBufferToImage` → `OpenCL.Raw.Enqueue_Copy_Buffer_To_Image` (CL_VERSION_1_0)
+- `clEnqueueCopyImage` → `OpenCL.Raw.Enqueue_Copy_Image` (CL_VERSION_1_0)
+- `clEnqueueCopyImageToBuffer` → `OpenCL.Raw.Enqueue_Copy_Image_To_Buffer` (CL_VERSION_1_0)
 - `clEnqueueFillBuffer` → `OpenCL.Raw.Enqueue_Fill_Buffer` (CL_VERSION_1_2)
+- `clEnqueueFillImage` → `OpenCL.Raw.Enqueue_Fill_Image` (CL_VERSION_1_2)
 - `clEnqueueMapBuffer` → `OpenCL.Raw.Enqueue_Map_Buffer` (CL_VERSION_1_0)
 - `clEnqueueMarkerWithWaitList` → `OpenCL.Raw.Enqueue_Marker_With_Wait_List` (CL_VERSION_1_2)
 - `clEnqueueNDRangeKernel` → `OpenCL.Raw.Enqueue_ND_Range_Kernel` (CL_VERSION_1_0)

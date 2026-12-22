@@ -77,7 +77,8 @@ OPTIONAL_WITNESSES = {
     "loader:resolved-core": "modern-queue",
     "profiling-enabled": "profiling",
     # An optional device capability, independent of any core version floor.
-    "image-support": "image",
+    # Each image package needs its own operation-specific live witness.
+    "image-support": ("image", "image-operations"),
 }
 
 
@@ -256,7 +257,8 @@ def validate(managed, evidence, *, native=None, witnesses=None, observed=None):
                 minimum not in {"-", "1.0", "1.1", "1.2"} or "loader:resolved-core" in requirements):
             raise ValueError(f"unsupported simulator promotion: {ops}")
         for requirement in requirements.split():
-            if requirement in OPTIONAL_WITNESSES and profile != OPTIONAL_WITNESSES[requirement]:
+            witnesses_for = OPTIONAL_WITNESSES.get(requirement, profile)
+            if profile not in ((witnesses_for,) if isinstance(witnesses_for, str) else witnesses_for):
                 raise ValueError(f"{requirement} requires a capability-checked witness: {ops}")
         for operation in ops.split():
             key = f"{package}.{operation}"

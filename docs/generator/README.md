@@ -253,3 +253,15 @@ of the existing `cl_command_type` mapping. This brings the inventory to
 declarations. Both enqueue imports already support `CL_FALSE`, ordered
 wait lists and completion output. Staging and recovery belong to the
 handwritten child of `OpenCL.Events`, not generator policy or pointer lowering.
+
+### OPENCL-018: image copy, fill and buffer/image transfers
+
+Select `clEnqueueCopyImage`, `clEnqueueCopyImageToBuffer`,
+`clEnqueueCopyBufferToImage` and `clEnqueueFillImage`,
+`CL_IMAGE_FORMAT_MISMATCH` and the four image command types. All other status
+constants they need were already selected. No new lowering rule is required:
+origins and regions are thin `size_t` pointers and the fill color is the
+existing `const void *` mapping. This brings the inventory to 61 commands, 56
+registry types, 238 registry constants and 12 synthesized declarations. Typed
+fill colors belong to the handwritten `OpenCL.Images.Operations`, not to
+generator policy.

@@ -8,7 +8,11 @@ clCreateKernel
 clCreateProgramWithSource
 clEnqueueBarrierWithWaitList
 clEnqueueCopyBuffer
+clEnqueueCopyBufferToImage
+clEnqueueCopyImage
+clEnqueueCopyImageToBuffer
 clEnqueueFillBuffer
+clEnqueueFillImage
 clEnqueueMapBuffer
 clEnqueueMarkerWithWaitList
 clEnqueueNDRangeKernel
