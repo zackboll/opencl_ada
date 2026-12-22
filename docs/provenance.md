@@ -142,3 +142,12 @@ and [queue synchronization](https://github.com/KhronosGroup/OpenCL-Docs/blob/219
 The deferred destruction and user-event rules above also apply to transfers.
 The staging policy, native model and fault injections are project code, not
 Khronos guarantees about malformed implementations.
+
+OPENCL-018 selects four image copy and fill commands, `CL_IMAGE_FORMAT_MISMATCH`
+and four image command types from the same pinned registry, reconciled with the
+pinned `cl.h`. The Runtime Layer sections on
+[copying image objects](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L3827),
+[filling image objects](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L3975)
+and [image/buffer copies](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L4104)
+inform the managed contract. The C oracle, fixtures and witnesses were written
+for this repository. No upstream file, attribution, pin or license changed.

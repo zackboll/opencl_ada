@@ -39,12 +39,19 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clCreateImage": "Create_Image", "clCreateImage2D": "Create_Image_2D",
             "clCreateImage3D": "Create_Image_3D", "clGetSupportedImageFormats": "Get_Supported_Image_Formats",
             "clGetImageInfo": "Get_Image_Info", "clEnqueueReadImage": "Enqueue_Read_Image",
-            "clEnqueueWriteImage": "Enqueue_Write_Image"}
+            "clEnqueueWriteImage": "Enqueue_Write_Image",
+            # OPENCL-018: device-side image copies, fill and buffer/image transfers.
+            "clEnqueueCopyImage": "Enqueue_Copy_Image",
+            "clEnqueueCopyImageToBuffer": "Enqueue_Copy_Image_To_Buffer",
+            "clEnqueueCopyBufferToImage": "Enqueue_Copy_Buffer_To_Image",
+            "clEnqueueFillImage": "Enqueue_Fill_Image"}
 # Buffer and image commands that enqueue work: same queue and event-output naming.
 BUFFER_ENQUEUES = ("clEnqueueCopyBuffer", "clEnqueueFillBuffer", "clEnqueueReadBufferRect",
                    "clEnqueueWriteBufferRect", "clEnqueueCopyBufferRect",
                    "clEnqueueMapBuffer", "clEnqueueUnmapMemObject",
-                   "clEnqueueReadImage", "clEnqueueWriteImage")
+                   "clEnqueueReadImage", "clEnqueueWriteImage",
+                   "clEnqueueCopyImage", "clEnqueueCopyImageToBuffer",
+                   "clEnqueueCopyBufferToImage", "clEnqueueFillImage")
 IMAGE_CONSTRUCTORS = ("clCreateImage", "clCreateImage2D", "clCreateImage3D")
 # Commands whose result is exactly an unqualified `void *` host address. The
 # lowering still checks the declarator; every other pointer result is rejected.
@@ -402,6 +409,12 @@ CONSTANTS = {
     "CL_INVALID_IMAGE_DESCRIPTOR": ("Invalid_Image_Descriptor", "cl_int"),
     "CL_COMMAND_READ_IMAGE": ("Command_Read_Image", "cl_command_type"),
     "CL_COMMAND_WRITE_IMAGE": ("Command_Write_Image", "cl_command_type"),
+    # OPENCL-018: image copy/fill status and command types (core 1.0 and 1.2).
+    "CL_IMAGE_FORMAT_MISMATCH": ("Image_Format_Mismatch", "cl_int"),
+    "CL_COMMAND_COPY_IMAGE": ("Command_Copy_Image", "cl_command_type"),
+    "CL_COMMAND_COPY_IMAGE_TO_BUFFER": ("Command_Copy_Image_To_Buffer", "cl_command_type"),
+    "CL_COMMAND_COPY_BUFFER_TO_IMAGE": ("Command_Copy_Buffer_To_Image", "cl_command_type"),
+    "CL_COMMAND_FILL_IMAGE": ("Command_Fill_Image", "cl_command_type"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

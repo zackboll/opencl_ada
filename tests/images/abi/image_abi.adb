@@ -2,13 +2,16 @@
 
 with Ada.Text_IO;
 with Interfaces.C;
+with OpenCL.Images.Operations;
 with OpenCL.Raw;
 with System;
+with System.Storage_Elements;
 
 procedure Image_ABI is
    package CL renames OpenCL.Raw;
    package C renames Interfaces.C;
-   use type CL.Event, CL.Int, CL.Mem, CL.Size_T, CL.UInt, CL.Channel_Order, CL.Channel_Type, CL.Mem_Flags;
+   package Ops renames OpenCL.Images.Operations;
+   use type System.Address, CL.Event, CL.Int, CL.Mem, CL.Size_T, CL.UInt, CL.Channel_Order, CL.Channel_Type, CL.Mem_Flags, CL.Float;
 
    type Unsigneds is array (Positive range <>) of aliased C.unsigned with Convention => C;
    type Orders is array (Positive range <>) of aliased CL.Channel_Order with Convention => C;
@@ -43,6 +46,17 @@ procedure Image_ABI is
                         Formats : access CL.Image_Format; Origin, Region : access constant CL.Size_T)
      with Import, Convention => C, External_Name => "image_addresses";
    procedure Done with Import, Convention => C, External_Name => "image_done";
+   --  OPENCL-018 copy and fill probes.
+   procedure Color_Layout (Unsigned_Bits, Unsigned_Align : C.unsigned; Unsigned_Offsets : access constant C.unsigned;
+                           Float_Bits, Float_Align : C.unsigned; Float_Offsets : access constant C.unsigned)
+     with Import, Convention => C, External_Name => "image_color_layout";
+   procedure Operation_Constants (Mismatch, Overlap, Misaligned : CL.Int;
+                                  Copy, To_Buffer, From_Buffer, Fill : CL.Command_Type)
+     with Import, Convention => C, External_Name => "image_operation_constants";
+   procedure Operation_Addresses (Destination : access constant CL.Size_T; Float_Value, Unsigned_Value : System.Address)
+     with Import, Convention => C, External_Name => "image_operation_addresses";
+   function Operation_Object (Which : C.unsigned) return CL.Mem
+     with Import, Convention => C, External_Name => "image_operation_object";
 
    Large : constant CL.Size_T := CL.Size_T'Last / 4 + 1;
    High : constant CL.Mem_Flags := CL.Mem_Flags'Last / 4 + 1;
@@ -59,6 +73,10 @@ procedure Image_ABI is
    Source : aliased constant Unsigneds := [1, 2, 3];
    Target : aliased Unsigneds := [0, 0, 0, 0, 0, 0, 0, 0];
    Created : CL.Mem;
+   Destination : aliased constant Geometry := [Large + 51, Large + 52, Large + 53];
+   Float_Fill : aliased constant Ops.Float_Color := [0.125, -2.5, 1_048_576.0, 0.75];
+   Unsigned_Fill : aliased constant Ops.Unsigned_Color :=
+     [16#8000_0001#, 16#9000_0002#, 16#A000_0003#, 16#FFFF_FFFE#];
    Element : aliased CL.Size_T := 0;
    Written : aliased CL.Size_T := 0;
 begin
@@ -195,6 +213,56 @@ begin
                                           Ptr => Source (1)'Address, Num_Events_In_Wait_List => 0,
                                           Event_Wait_List => null, Event_Ret => null) = CL.Invalid_Image_Size,
                   "write image status return");
+
+   --  OPENCL-018: component offsets of both fill colors and the new constants.
+   declare
+      function Offset (Component, Start : System.Address) return C.unsigned is
+        (C.unsigned (System.Storage_Elements."-" (Component, Start)));
+      Unsigned_Offsets : aliased constant Unsigneds :=
+        [for K in 1 .. 4 =>
+           Offset (Unsigned_Fill (Ops.Color_Channel'Val (K - 1))'Address, Unsigned_Fill'Address)];
+      Float_Offsets : aliased constant Unsigneds :=
+        [for K in 1 .. 4 =>
+           Offset (Float_Fill (Ops.Color_Channel'Val (K - 1))'Address, Float_Fill'Address)];
+   begin
+      Color_Layout (Ops.Unsigned_Color'Size, Ops.Unsigned_Color'Alignment, Unsigned_Offsets (1)'Access,
+                    Ops.Float_Color'Size, Ops.Float_Color'Alignment, Float_Offsets (1)'Access);
+   end;
+   Operation_Constants (CL.Image_Format_Mismatch, CL.Mem_Copy_Overlap, CL.Misaligned_Sub_Buffer_Offset,
+                        CL.Command_Copy_Image, CL.Command_Copy_Image_To_Buffer, CL.Command_Copy_Buffer_To_Image,
+                        CL.Command_Fill_Image);
+   Operation_Addresses (Destination (1)'Access, Float_Fill'Address, Unsigned_Fill'Address);
+
+   --  Copies and fills: distinct handles, origins, region and byte offsets.
+   Output := CL.Null_Event;
+   pragma Assert (CL.Enqueue_Copy_Image (Item => Queue, Src_Image => Created, Dst_Image => Operation_Object (0),
+                                         Src_Origin => Origin (1)'Access, Dst_Origin => Destination (1)'Access,
+                                         Region => Region (1)'Access, Num_Events_In_Wait_List => 2,
+                                         Event_Wait_List => Waits (1)'Access, Event_Ret => Output'Access) =
+                  CL.Mem_Copy_Overlap and then Output = Event (2), "copy image status/event");
+   Output := CL.Null_Event;
+   pragma Assert (CL.Enqueue_Copy_Image_To_Buffer
+                    (Item => Queue, Src_Image => Created, Dst_Buffer => Operation_Object (1),
+                     Src_Origin => Origin (1)'Access, Region => Region (1)'Access, Dst_Offset => Large + 61,
+                     Num_Events_In_Wait_List => 2, Event_Wait_List => Waits (1)'Access, Event_Ret => Output'Access) =
+                  CL.Misaligned_Sub_Buffer_Offset and then Output = Event (2), "copy to buffer status/event");
+   pragma Assert (CL.Enqueue_Copy_Buffer_To_Image
+                    (Item => Queue, Src_Buffer => Operation_Object (1), Dst_Image => Operation_Object (0),
+                     Src_Offset => Large + 62, Dst_Origin => Destination (1)'Access, Region => Region (1)'Access,
+                     Num_Events_In_Wait_List => 0, Event_Wait_List => null, Event_Ret => null) =
+                  CL.Image_Format_Mismatch, "copy from buffer status");
+   Output := CL.Null_Event;
+   pragma Assert (CL.Enqueue_Fill_Image (Item => Queue, Image => Operation_Object (0),
+                                         Fill_Color => Float_Fill'Address, Origin => Origin (1)'Access,
+                                         Region => Region (1)'Access, Num_Events_In_Wait_List => 2,
+                                         Event_Wait_List => Waits (1)'Access, Event_Ret => Output'Access) =
+                  CL.Success and then Output = Event (2), "float fill status/event");
+   pragma Assert (CL.Enqueue_Fill_Image (Item => Queue, Image => Operation_Object (0),
+                                         Fill_Color => Unsigned_Fill'Address, Origin => Origin (1)'Access,
+                                         Region => Region (1)'Access, Num_Events_In_Wait_List => 0,
+                                         Event_Wait_List => null, Event_Ret => null) =
+                  CL.Image_Format_Not_Supported, "unsigned fill status");
    Done;
-   Ada.Text_IO.Put_Line ("PASS: image ABI: 4 layout/constant probes and 10 wrapped calls across all seven symbols");
+   Ada.Text_IO.Put_Line
+     ("PASS: image ABI: 7 layout/constant probes and 15 wrapped calls across all eleven symbols");
 end Image_ABI;

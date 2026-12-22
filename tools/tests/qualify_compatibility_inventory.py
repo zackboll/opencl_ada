@@ -19,7 +19,7 @@ class InventoryFixtures(unittest.TestCase):
 
     def test_positive(self):
         inventory = validate(self.managed, self.evidence)
-        self.assertEqual(len(inventory), 191)
+        self.assertEqual(len(inventory), 196)
         self.assertEqual(inventory["Images.Create_2D"]["minimum_core"], "1.2")
         self.assertIn("image-support", inventory["Images.Read"]["requirements"])
         self.assertIn("clRetainMemObject", inventory["Buffers.Mapping.Map#1"]["commands"])
@@ -196,6 +196,38 @@ class InventoryFixtures(unittest.TestCase):
             with self.subTest(profile=profile, ref=ref), self.assertRaisesRegex(
                     ValueError, f"unsupported promotion or non-live witness: {profile}"):
                 validate(self.managed, self.changed(self.evidence, line, promoted))
+
+    def test_opencl018_image_operation_controls(self):
+        rows = {line.split("|")[1]: line for line in self.managed.splitlines()
+                if line.startswith("Images.Operations|")}
+        copy, fill = rows["Copy"], rows["Fill#1 Fill#2"]
+        for old, new, diagnostic in (
+            # clEnqueueFillImage is core 1.2; the other three commands are 1.0.
+            (fill, fill.replace("|1.2|", "|1.0|"), r"inconsistent core minimum: Images\.Operations\.Fill"),
+            (copy, copy.replace("|1.0|", "|1.2|"), r"inconsistent core minimum: Images\.Operations\.Copy"),
+            (copy, copy.replace(" clFinish", ""),
+             r"audited native dependency mismatch: Images\.Operations\.Copy/commands"),
+            (fill, fill.replace("clEnqueueFillImage", "clEnqueueWriteImage"),
+             r"inconsistent core minimum|audited native dependency mismatch"),
+            (copy, copy.replace("|image-support managed-format|", "|managed-format|"),
+             r"audited native dependency mismatch: Images\.Operations\.Copy/requirements"),
+            (rows["Copy_To_Buffer"], rows["Copy_To_Buffer"].replace(" CL_MEM_SIZE", ""),
+             r"audited native dependency mismatch: Images\.Operations\.Copy_To_Buffer/selectors"),
+            (copy, copy.replace("|image-operations", "|discovery"),
+             r"image-support requires a capability-checked witness"),
+            # The object-lifecycle image witness is not a computation witness.
+            (copy, copy.replace("|image-operations", "|image"),
+             r"operation-specific evidence mismatch: Images\.Operations\.Copy"),
+            (rows["Copy_From_Buffer"] + "\n", "", r"missing=\['Images\.Operations\.Copy_From_Buffer'\]"),
+        ):
+            with self.subTest(new=new), self.assertRaisesRegex(ValueError, diagnostic):
+                validate(self.changed(self.managed, old, new), self.evidence)
+        line = next(l for l in self.evidence.splitlines() if l.startswith("image-operations|"))
+        for ref in ("image_ops_live/image_ops_live", "image_ops_mock/image_ops_live"):
+            with self.subTest(ref=ref), self.assertRaisesRegex(
+                    ValueError, "unsupported promotion or non-live witness: image-operations"):
+                validate(self.managed, self.changed(
+                    self.evidence, line, f"image-operations|PASS|PASS|{ref}|-"))
 
     def test_r1_alias_erasure(self):
         with patch.dict(DEPENDENCIES, {"$range": DEPENDENCIES["$range"].replace(" CL_MEM_CONTEXT", "")}):

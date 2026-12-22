@@ -7,7 +7,8 @@ development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
 and nonblocking host transfers, synchronous device-side buffer copy and fill,
 bounded host access to blocking buffer mappings, two-dimensional images
-with capability and format discovery and blocking region transfers,
+with capability and format discovery, blocking region transfers and
+synchronous device-side image copy, fill and buffer/image transfers,
 source programs with synchronous compilation and bounded
 diagnostics, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
@@ -228,6 +229,20 @@ and the [qualification record](docs/qualification/opencl-017.md).
 (cd examples/image_objects && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
+The [image operations example](examples/image_operations/src/opencl_image_operations.adb)
+fills two images with typed colors, copies a patch from a buffer into one,
+copies between the images, copies the result back into a buffer and checks
+every byte of the buffer and both images. `OpenCL.Images.Operations` enqueues
+one native command and calls `clFinish` only if it was accepted. `Finish`
+waits for all earlier work on the queue and can block indefinitely; on an
+out-of-order queue, order conflicting earlier commands first. A fill takes a
+four-component `Unsigned_Color` or `Float_Color`, never stored pixel bytes.
+See the [image operation contract](docs/architecture.md#managed-image-operations).
+
+```sh
+(cd examples/image_operations && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+```
+
 The [managed program example](examples/programs/src/opencl_managed_program.adb)
 creates two programs from Ada strings, closes the original context owner,
 and builds each for a specifically selected CPU. One build intentionally
@@ -384,7 +399,9 @@ not a claim of complete support for any OpenCL version. See the
 [asynchronous execution qualification record](docs/qualification/opencl-013.md),
 [nonblocking transfer qualification record](docs/qualification/opencl-014.md),
 [OpenCL 1.2 baseline qualification](docs/qualification/opencl-compat-001.md),
-[structured capabilities qualification](docs/qualification/opencl-compat-002.md) and
+[structured capabilities qualification](docs/qualification/opencl-compat-002.md),
+[image qualification record](docs/qualification/opencl-017.md),
+[image operation qualification record](docs/qualification/opencl-018.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 Licensed under [Apache 2.0](LICENSE).

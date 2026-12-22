@@ -34,6 +34,7 @@ preserved and there is no implicit fallback.
 | [`OpenCL.Buffers`](../src/opencl-buffers.ads) | Limited buffer owner, five metadata queries, bounded host `Write` and `Read`, synchronous device `Copy` and `Fill` |
 | [`OpenCL.Buffers.Mapping`](../src/opencl-buffers-mapping.ads) | Limited `Mapped_Region` owner: blocking `Map` (mode and flag-mask forms), `Is_Mapped`, `Length`, `Access_Mode`, `State`, `Status`, bounded `Read` and `Write`, `Unmap`, `Synchronize`, `Close` |
 | [`OpenCL.Images`](../src/opencl-images.ads) | Limited 2D `Image` owner: `Create_2D`, `Close`, `Is_Open`, `Borrow`, six metadata queries; `Supports_Images`, `Max_2D_Size`, `Supported_Formats`; reviewed `Managed_Format` policy; blocking tightly packed `Write` and `Read` |
+| [`OpenCL.Images.Operations`](../src/opencl-images-operations.ads) | Synchronous device `Copy`, typed `Fill`, `Copy_To_Buffer` and `Copy_From_Buffer` for managed images |
 | [`OpenCL.Programs`](../src/opencl-programs.ads) | Limited source program owner, four program metadata queries, synchronous `Build`, and three per-device build queries |
 | [`OpenCL.Kernels`](../src/opencl-kernels.ads) | Limited named kernel owner, six kernel information queries, and five explicit-device work-group queries |
 
@@ -598,9 +599,84 @@ call returned `CL_SUCCESS`; `Transfer_Failed` preserves the exact status and,
 as for blocking buffer reads, a failed read may already have modified `Host`.
 
 Raw keeps explicit row and slice pitches, both deprecated 1.0 constructors,
-all image types and formats. Managed 1D, 3D and array images, pitched or
-nonblocking transfers, image copy, fill and map, image/buffer copies and
-samplers are not provided. See the [qualification record](qualification/opencl-017.md).
+all image types and formats. Device-side copy, fill and buffer/image transfers
+are in [managed image operations](#managed-image-operations). Managed 1D, 3D
+and array images, pitched or nonblocking transfers, image mapping and samplers
+are not provided. See the [qualification record](qualification/opencl-017.md).
+
+## Managed image operations
+
+[`OpenCL.Images.Operations`](../src/opencl-images-operations.ads) adds
+synchronous device-side `Copy`, typed `Fill`, `Copy_To_Buffer` and
+`Copy_From_Buffer` for the managed 2D images above. It changes no owner
+representation: it is a child package that borrows the image, buffer and queue
+identities for one call. No context or queue is created, and no host staging,
+host allocation, format conversion, scaling or software fallback is used.
+
+### Completion
+
+The contract is that of [buffer copy and fill](#managed-buffer-copy-and-fill).
+`Command_Result` separates `Not_Enqueued`, `Enqueue_Failed`, `Completed` and
+`Completion_Unknown`, and keeps the validation outcome, enqueue status and
+Finish status independently. A rejected request enqueues nothing; a failed
+enqueue makes no Finish call; an accepted command is followed by exactly one
+`clFinish` on the same queue and is never resubmitted. There is no Flush, event,
+dependency insertion, retry or asynchronous form. Finish is queue-wide and may
+block indefinitely. On an out-of-order queue the caller must order previously
+submitted conflicting commands first. After `Completion_Unknown`, synchronize
+the queue before issuing conflicting work or relying on the bytes.
+
+### Validation
+
+Steps run in this order and stop at the first failure (`Rejected_At`):
+
+1. Open owners; positive width and height.
+2. For each image, source first: the native format must be managed and the
+   native element size must equal the policy size. A copy additionally requires
+   the two native formats to be identical. A fill requires the color type that
+   matches the image's channel data type.
+3. `Width * element * Height` is checked by division before each product, then
+   against `Max_Transfer_Bytes` (default 1 MiB, also applied to fills).
+4. Ranges, source first. Image rectangles are checked by subtraction, so no
+   origin plus extent is formed; a buffer range is `Offset <= Size` and
+   `Bytes <= Size - Offset` in the full-width byte count.
+5. Within one native image, a copy whose rectangles overlap is rejected.
+   Adjacent rectangles and rectangles sharing only columns or only rows are
+   allowed.
+6. The queue's context, then the source's, then the destination's.
+
+Geometry is forwarded as origin `(X, Y, 0)` and region `(Width, Height, 1)`.
+Buffer bytes are tightly packed rows; the byte offset is passed unchanged. The
+pinned specification gives no alignment rule for that offset. It does require a
+sub-buffer's own origin to satisfy the device's base-address alignment
+(`CL_MISALIGNED_SUB_BUFFER_OFFSET`); managed buffers are never sub-buffers.
+
+### Fill colors
+
+| Managed format | Color type | Native argument |
+| --- | --- | --- |
+| `R_Unsigned_Int8`, `RGBA_Unsigned_Int8` | `Unsigned_Color` | `cl_uint4`, R G B A |
+| `RGBA_Unorm_Int8`, `RGBA_Float32` | `Float_Color` | `cl_float4`, R G B A |
+
+The color is not the stored pixel. Even a one-byte `R` image takes four
+`cl_uint` components, and `UNORM_INT8` takes floating-point values such as 1.0,
+not packed bytes. The wrong overload is rejected as `Color_Mismatch`. The
+binding passes the components unchanged and imposes no value restriction, but
+portable results need care:
+
+- The color is a private stack copy that lives until `clFinish` returns. The
+  pinned specification says that a buffer-fill pattern may be reused when the
+  enqueue returns, but states no such rule for `fill_color`. The binding assumes
+  the runtime has read it by then, which matters only after
+  `Completion_Unknown`.
+- For `UNSIGNED_INT8`, the fill section only says the color is converted. The
+  clamp to 0 to 255 in the pinned environment specification is stated for
+  kernel image write instructions. PoCL 6.0 saturates a fill and Oclgrind 21.10
+  truncates it, so use 0 to 255.
+- For `UNORM_INT8`, the write-instruction rule saturates to 0.0 to 1.0, scales
+  by 255 and permits approximate rounding; infinities and NaN are
+  implementation-defined. PoCL stores 127 and Oclgrind 128 for 0.5, so only
+  values whose product with 255 is an integer are portable.
 
 ## Managed source programs
 

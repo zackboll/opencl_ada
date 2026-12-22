@@ -58,6 +58,13 @@
     "excerpt": ["      I.Create_2D (Image, Context, Format, Width, Height, I.Read_Write, Result);", "      I.Close (Image, Result);"]
   },
   {
+    "id": "image_operations", "title": "Fill and copy images on the device", "milestone": 18,
+    "contract": "managed-image-operations",
+    "description": "Fill two 8x6 RGBA images with typed colors, copy a patch from a buffer into one, copy a rectangle between the images, fill a corner, copy the result into a buffer and check every byte of the buffer and both images.",
+    "note": "Each operation enqueues one native command and finishes the queue only if it was accepted; only Completed means the result is ready, and Finish waits for all earlier work on the queue. There is no host staging or format conversion by the binding. A device without images or the format is reported as a capability limitation, not a result.",
+    "excerpt": ["      --  Typed native fills: four cl_uint components for an unsigned format.", "      Paint (Expected_Source, 0, 0, Width, Height, [10, 20, 30, 40]);"]
+  },
+  {
     "id": "programs", "title": "Build OpenCL C from source", "milestone": 8,
     "contract": "managed-source-programs",
     "description": "Create two source programs and build them for an explicit CPU device. One source intentionally fails to compile, so the example demonstrates native build status and per-device diagnostic retrieval.",

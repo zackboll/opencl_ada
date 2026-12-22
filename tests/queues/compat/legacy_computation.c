@@ -431,6 +431,14 @@ REJECT(cl_int, clEnqueueReadImage, (cl_command_queue, cl_mem, cl_bool, const siz
        void *, cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)
 REJECT(cl_int, clEnqueueWriteImage, (cl_command_queue, cl_mem, cl_bool, const size_t *, const size_t *, size_t, size_t,
        const void *, cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)
+REJECT(cl_int, clEnqueueCopyImage, (cl_command_queue, cl_mem, cl_mem, const size_t *, const size_t *, const size_t *,
+       cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)
+REJECT(cl_int, clEnqueueCopyImageToBuffer, (cl_command_queue, cl_mem, cl_mem, const size_t *, const size_t *, size_t,
+       cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)
+REJECT(cl_int, clEnqueueCopyBufferToImage, (cl_command_queue, cl_mem, cl_mem, size_t, const size_t *, const size_t *,
+       cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)
+REJECT(cl_int, clEnqueueFillImage, (cl_command_queue, cl_mem, const void *, const size_t *, const size_t *, cl_uint,
+       const cl_event *, cl_event *), CL_INVALID_OPERATION)
 REJECT(cl_int, clReleaseEvent, (cl_event), CL_INVALID_OPERATION)
 REJECT(cl_int, clRetainCommandQueue, (cl_command_queue), CL_INVALID_OPERATION)
 REJECT(cl_int, clWaitForEvents, (cl_uint, const cl_event *), CL_INVALID_OPERATION)

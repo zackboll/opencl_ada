@@ -25,10 +25,12 @@ project Image_Tests is
    Image_Wrappers := ("-Wl,--wrap=clCreateImage", "-Wl,--wrap=clCreateImage2D", "-Wl,--wrap=clCreateImage3D",
                       "-Wl,--wrap=clGetSupportedImageFormats", "-Wl,--wrap=clGetImageInfo",
                       "-Wl,--wrap=clEnqueueReadImage", "-Wl,--wrap=clEnqueueWriteImage");
+   Operation_Wrappers := ("-Wl,--wrap=clEnqueueCopyImage", "-Wl,--wrap=clEnqueueCopyImageToBuffer",
+                          "-Wl,--wrap=clEnqueueCopyBufferToImage", "-Wl,--wrap=clEnqueueFillImage");
    package Linker is
       case Target is
          when "abi" =>
-            for Default_Switches ("Ada") use Image_Wrappers;
+            for Default_Switches ("Ada") use Image_Wrappers & Operation_Wrappers;
          when "mock" =>
             --  The legacy constructors are wrapped so that any managed use aborts.
             for Default_Switches ("Ada") use Image_Wrappers &

@@ -2,14 +2,14 @@
   "core_versions": [
     {
       "commands": {
-        "deferred": 14,
-        "generated": 48,
+        "deferred": 11,
+        "generated": 51,
         "registered": 66,
         "unsupported": 4
       },
       "constants": {
-        "deferred": 90,
-        "generated": 179,
+        "deferred": 86,
+        "generated": 183,
         "registered": 314,
         "unsupported": 45
       },
@@ -46,14 +46,14 @@
     },
     {
       "commands": {
-        "deferred": 9,
-        "generated": 4,
+        "deferred": 8,
+        "generated": 5,
         "registered": 15,
         "unsupported": 2
       },
       "constants": {
-        "deferred": 67,
-        "generated": 19,
+        "deferred": 66,
+        "generated": 20,
         "registered": 91,
         "unsupported": 5
       },
@@ -2908,7 +2908,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Enqueue_Copy_Buffer_To_Image",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_command_queue",
@@ -2926,14 +2926,14 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clEnqueueCopyImage": {
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Enqueue_Copy_Image",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_command_queue",
@@ -2951,14 +2951,14 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clEnqueueCopyImageToBuffer": {
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Enqueue_Copy_Image_To_Buffer",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_command_queue",
@@ -2976,8 +2976,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clEnqueueFillBuffer": {
         "abi_annotations": {
@@ -3009,7 +3009,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_2"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Enqueue_Fill_Image",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_command_queue",
@@ -3028,8 +3028,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clEnqueueGenerateMipmapIMG": {
         "abi_annotations": {
@@ -9861,7 +9861,7 @@
         "status": "generated"
       },
       "CL_COMMAND_COPY_BUFFER_TO_IMAGE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Copy_Buffer_To_Image",
         "expression": "0x11FA",
         "form": "value",
         "group": "cl_device_info",
@@ -9873,11 +9873,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_COPY_IMAGE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Copy_Image",
         "expression": "0x11F8",
         "form": "value",
         "group": "cl_device_info",
@@ -9889,11 +9889,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_COPY_IMAGE_TO_BUFFER": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Copy_Image_To_Buffer",
         "expression": "0x11F9",
         "form": "value",
         "group": "cl_device_info",
@@ -9905,8 +9905,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_EGL_FENCE_SYNC_OBJECT_KHR": {
         "ada": null,
@@ -9941,7 +9941,7 @@
         "status": "generated"
       },
       "CL_COMMAND_FILL_IMAGE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Fill_Image",
         "expression": "0x1208",
         "form": "value",
         "group": "cl_device_info",
@@ -9953,8 +9953,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_GENERATE_MIPMAP_IMG": {
         "ada": null,
@@ -18255,7 +18255,7 @@
         "status": "generated"
       },
       "CL_IMAGE_FORMAT_MISMATCH": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Image_Format_Mismatch",
         "expression": "-9",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -18267,8 +18267,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_IMAGE_FORMAT_NOT_SUPPORTED": {
         "ada": "OpenCL.Raw.Image_Format_Not_Supported",
@@ -32950,14 +32950,14 @@
   "target": "GNAT/Linux C ABI with OpenCL ICD; qualification recorded separately",
   "totals": {
     "commands": {
-      "deferred": 149,
-      "generated": 57,
+      "deferred": 145,
+      "generated": 61,
       "registered": 252,
       "unsupported": 46
     },
     "constants": {
-      "deferred": 1032,
-      "generated": 233,
+      "deferred": 1027,
+      "generated": 238,
       "registered": 1334,
       "unsupported": 69
     },

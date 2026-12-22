@@ -65,6 +65,21 @@ qualify_example() (
             printf '%s\n' "$output" | grep -Fxq 'No device with image support and the RGBA, UNSIGNED_INT8 format; no image computation was run'
             printf '%s\n' 'NOT_SUPPORTED: image example reported a capability limitation'
         fi
+    elif [ "$2" = opencl_image_operations ]; then
+        printf '%s\n' "$output" | grep -Fq '  Device: '
+        if printf '%s\n' "$output" | grep -Fxq 'Image operations verified; every owner explicitly closed'; then
+            for line in '  Selected format: RGBA, UNSIGNED_INT8' '  Filled both images with typed colors' \
+                        '  Copied a 3x2 patch from the input buffer into the source image' \
+                        '  Copied a 5x4 rectangle between the images and filled a 2x2 corner' \
+                        '  Copied the whole target image into the output buffer' \
+                        '  All 208 output buffer bytes and both images match the host calculation'; do
+                printf '%s\n' "$output" | grep -Fxq "$line"
+            done
+        else
+            # An explicit capability limitation is a valid, distinct outcome.
+            printf '%s\n' "$output" | grep -Fxq 'No device with image support and the RGBA, UNSIGNED_INT8 format; no image computation was run'
+            printf '%s\n' 'NOT_SUPPORTED: image operations example reported a capability limitation'
+        fi
     elif [ "$2" = opencl_buffer_mapping ]; then
         printf '%s\n' "$output" | grep -Fq '  Device: '
         for line in '  Mapped 16 bytes at offset 16 for READ_WRITE' \
@@ -141,6 +156,7 @@ qualify_example "$root/examples/managed_events" opencl_managed_events
 qualify_example "$root/examples/async_execution" opencl_async_execution
 qualify_example "$root/examples/async_transfers" opencl_async_transfers
 qualify_example "$root/examples/image_objects" opencl_image_objects
+qualify_example "$root/examples/image_operations" opencl_image_operations
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -149,7 +165,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer buffer_operations:opencl_buffer_operations buffer_mapping:opencl_buffer_mapping programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers image_objects:opencl_image_objects; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer buffer_operations:opencl_buffer_operations buffer_mapping:opencl_buffer_mapping programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers image_objects:opencl_image_objects image_operations:opencl_image_operations; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

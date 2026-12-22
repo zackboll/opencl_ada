@@ -424,6 +424,11 @@ package OpenCL.Raw is
    Invalid_Image_Descriptor : constant Int := -65;
    Command_Read_Image : constant Command_Type := 16#11F6#;
    Command_Write_Image : constant Command_Type := 16#11F7#;
+   Image_Format_Mismatch : constant Int := -9;
+   Command_Copy_Image : constant Command_Type := 16#11F8#;
+   Command_Copy_Image_To_Buffer : constant Command_Type := 16#11F9#;
+   Command_Copy_Buffer_To_Image : constant Command_Type := 16#11FA#;
+   Command_Fill_Image : constant Command_Type := 16#1208#;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -1308,6 +1313,116 @@ package OpenCL.Raw is
    --  @param Input_Row_Pitch Host bytes per row, or zero for width times element size.
    --  @param Input_Slice_Pitch Host bytes per slice; must be zero for 1D and 2D images.
    --  @param Ptr Read-only source; must remain valid until completion.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Copy_Image
+     (Item                    : Command_Queue;
+      Src_Image               : Mem;
+      Dst_Image               : Mem;
+      Src_Origin              : access constant Size_T;
+      Dst_Origin              : access constant Size_T;
+      Region                  : access constant Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueCopyImage";
+   --  Enqueue a device copy between images (core 1.0). Both images must have
+   --  exactly the same image format; overlapping regions of one image are
+   --  rejected natively with CL_MEM_COPY_OVERLAP.
+   --  Each origin and Region addresses three contiguous native size_t values in
+   --  pixels (and slices or layers). For a 2D image the third origin value must
+   --  be 0 and Region (2) must be 1.
+   --  @param Item A live host command queue in the images' context.
+   --  @param Src_Image A live source image.
+   --  @param Dst_Image A live destination image.
+   --  @param Src_Origin Pixel origin within the source.
+   --  @param Dst_Origin Pixel origin within the destination.
+   --  @param Region Width, height and depth in pixels; none may be zero.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Copy_Image_To_Buffer
+     (Item                    : Command_Queue;
+      Src_Image               : Mem;
+      Dst_Buffer              : Mem;
+      Src_Origin              : access constant Size_T;
+      Region                  : access constant Size_T;
+      Dst_Offset              : Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueCopyImageToBuffer";
+   --  Enqueue a device copy from an image to a buffer (core 1.0). Pixels are
+   --  written tightly packed, width times height times depth times element size.
+   --  Each origin and Region addresses three contiguous native size_t values in
+   --  pixels (and slices or layers). For a 2D image the third origin value must
+   --  be 0 and Region (2) must be 1.
+   --  @param Item A live host command queue in the objects' context.
+   --  @param Src_Image A live source image.
+   --  @param Dst_Buffer A live destination buffer.
+   --  @param Src_Origin Pixel origin within the source.
+   --  @param Region Width, height and depth in pixels; none may be zero.
+   --  @param Dst_Offset Destination byte offset.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Copy_Buffer_To_Image
+     (Item                    : Command_Queue;
+      Src_Buffer              : Mem;
+      Dst_Image               : Mem;
+      Src_Offset              : Size_T;
+      Dst_Origin              : access constant Size_T;
+      Region                  : access constant Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueCopyBufferToImage";
+   --  Enqueue a device copy from a buffer to an image (core 1.0). The buffer
+   --  bytes are tightly packed, width times height times depth times element size.
+   --  Each origin and Region addresses three contiguous native size_t values in
+   --  pixels (and slices or layers). For a 2D image the third origin value must
+   --  be 0 and Region (2) must be 1.
+   --  @param Item A live host command queue in the objects' context.
+   --  @param Src_Buffer A live source buffer.
+   --  @param Dst_Image A live destination image.
+   --  @param Src_Offset Source byte offset.
+   --  @param Dst_Origin Pixel origin within the destination.
+   --  @param Region Width, height and depth in pixels; none may be zero.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @return The native OpenCL status.
+
+   function Enqueue_Fill_Image
+     (Item                    : Command_Queue;
+      Image                   : Mem;
+      Fill_Color              : System.Address;
+      Origin                  : access constant Size_T;
+      Region                  : access constant Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event) return Int
+     with Import, Convention => C, External_Name => "clEnqueueFillImage";
+   --  Enqueue a device fill of an image region with one color (core 1.2). The
+   --  color is four 32-bit components in R, G, B, A order: cl_float for
+   --  normalized and floating-point channel types, cl_uint for unnormalized
+   --  unsigned and cl_int for unnormalized signed types (one cl_float for
+   --  CL_DEPTH). It is converted to the image format by the runtime.
+   --  Each origin and Region addresses three contiguous native size_t values in
+   --  pixels (and slices or layers). For a 2D image the third origin value must
+   --  be 0 and Region (2) must be 1.
+   --  @param Item A live host command queue in the image's context.
+   --  @param Image A live destination image.
+   --  @param Fill_Color Address of the read-only color in the representation above.
+   --  @param Origin Pixel origin of the filled region.
+   --  @param Region Width, height and depth in pixels; none may be zero.
    --  @param Num_Events_In_Wait_List Length of the native wait list.
    --  @param Event_Wait_List Null or access to the first contiguous event handle.
    --  @param Event_Ret Optional writable event handle storage.

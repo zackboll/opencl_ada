@@ -33,6 +33,7 @@ CONTRACTS = {
                                "MAY BLOCK INDEFINITELY", "deliberately abandoned", "not claimed to"),
     "OpenCL.Images": ("optional device capability", "not implied by", "not proof", "best-effort",
                       "may have modified"),
+    "OpenCL.Images.Operations": ("Completion_Unknown", "can block indefinitely", "No host staging", "out-of-order"),
     "OpenCL.Programs": ("failed release leaves the owner open for retry", "May block for an implementation-dependent duration"),
     "OpenCL.Kernels": ("release failure", "cleanup", "synchronize"),
     "OpenCL.Execution": ("Finish can wait indefinitely", "any original native query error"),
