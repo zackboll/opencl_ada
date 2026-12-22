@@ -166,15 +166,17 @@ one is destroyed under a pending command.
 and explicit recovery, and `mix_done` requires
 `acquired = released + abandoned` with nothing outstanding in all three mock
 suites. The lifetime suite checks the account after each scenario; its totals
-are 90 acquired, 74 released, 16 abandoned by design and 0 outstanding. The
+are 94 acquired, 78 released, 16 abandoned by design and 0 outstanding. The
 abandoned ones are the references the binding reported (or, at finalization,
 documented); the test recovers exactly that many.
 
 **Allocation ordering.** The lifetime suite wraps both `__gnat_malloc` and the
 secondary-stack allocator and logs each allocation among the native calls. In
 image assignment, sampler assignment, asynchronous launch and synchronous
-launch (two sampler slots) no allocation follows the first retain. Each
-allocation before it is then failed in turn: no reference is acquired and
+launch (two sampler slots) no allocation follows the first retain. The same
+holds for replacing a binding and for rolling back a rejected or uncertain
+candidate. For the four fresh paths each allocation before the retain is then
+failed in turn: no reference is acquired and
 nothing stays owed. A secondary-stack failure reaches a launch caller as
 `Storage_Error`, before any native acquisition. Allocations inside the OpenCL
 runtime are outside this measurement.

@@ -56,10 +56,12 @@ PoCL 6.0+debian (Debian package 6.0-6, LLVM 18.1.8), x86-64, CPU device
 freed while the command is pending, and the next `clCreateSampler` reusing its
 address.
 
-Earlier observation on PoCL 5.0 (Ubuntu 24.04 package 5.0-2.1build3), made with
-a previous form of the program: correct with the default allocator, `0 0 0 0`
-in 3 of 3 runs with `GLIBC_TUNABLES=glibc.malloc.tcache_count=0` and
-`MALLOC_PERTURB_`, which is consistent with the same early free.
+Secondary result on PoCL 5.0+debian (Ubuntu 24.04 package 5.0-2.1build3, glibc
+2.39, same CPU): all modes are correct with the default allocator. With
+`GLIBC_TUNABLES=glibc.malloc.tcache_count=0 MALLOC_PERTURB_=165`, `sampler`
+printed `0 0 0 0` in 3 of 3 runs, which is consistent with the same early free.
+This was first seen with an earlier form of the program and repeated with the
+attached one.
 
 ### Likely cause
 

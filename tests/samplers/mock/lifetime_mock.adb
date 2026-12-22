@@ -607,6 +607,29 @@ procedure Lifetime_Mock is
       begin
          Check (Refs (S.Borrow (Sampler)) = 3, "run left a reference" & Refs (S.Borrow (Sampler))'Image);
       end Finish_Run;
+
+      --  Over an existing image binding: replacement, and rollback of a
+      --  candidate the runtime rejects, on the same and on a new index.
+      procedure After_Retain (Label : String; At_Index : CL.UInt; Code : CL.Int) is
+      begin
+         Fresh;
+         Index := 0;
+         Set_Image;
+         OK (Reply.Assignment, "earlier binding");
+         Set_Code (K.Borrow (Kernel), Code);
+         Flush_Ledger;
+         Watch (1, 0);
+         K.Set_Argument (Kernel, At_Index, Sampler, Reply);
+         Watch (0, 0);
+         declare
+            Line : constant String := Take;
+            Acquired : constant Natural := Ada.Strings.Fixed.Index (Line, "+");
+         begin
+            Check (Acquired /= 0 and then Ada.Strings.Fixed.Index (Line (Acquired .. Line'Last), "@") = 0,
+                   Label & " allocates after acquisition: " & Line);
+         end;
+         Check (Native (Reply.Assignment, Code), Label & " status");
+      end After_Retain;
    begin
       I.Create_2D (Image, Context, I.To_Format (I.RGBA_Unsigned_Int8), 4, 4, I.Read_Only, Result);
       OK (Result, "image");
@@ -616,6 +639,11 @@ procedure Lifetime_Mock is
       Allocations ("image assignment", Set_Image'Access, Fresh'Access);
       Index := 1;
       Allocations ("sampler assignment", Set_Sampler'Access, Fresh'Access);
+      After_Retain ("replacement", 0, CL.Success);
+      After_Retain ("rejected replacement", 0, CL.Invalid_Arg_Value);
+      After_Retain ("uncertain replacement", 0, CL.Out_Of_Resources);
+      After_Retain ("rejected new binding", 1, CL.Invalid_Arg_Value);
+      Fresh;
       Index := 0;
       Set_Image;
       Index := 1;
