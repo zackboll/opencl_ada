@@ -482,3 +482,126 @@ qualified source is the committed source. Commit and tree identities,
 whitespace checks of the committed range and the prospective merge tree, and
 the hosted CI links are given in the pull request, since they are only known
 after this record is committed.
+
+## R1 — Pages excerpt, native CI budget and format-count documentation
+
+Independent manual review of `5333626` (tree `3de6970`) found it not ready
+to merge. R1 corrects three findings. It does not change production
+semantics, Raw declarations, generated artifacts, the crate version,
+licensing or Khronos pins, and it adds no qualification step and removes
+none.
+
+### Findings
+
+1. **Pages build failure.** Hosted Pages job
+   [156566631442](https://github.com/zackboll/opencl_ada/actions/runs/50738039383/job/156566631442)
+   failed with `site build: '   end Run;' is not in list`. The
+   `image_objects` excerpt in `docs/site/examples.json` started at
+   `if not Support.Value then` (line 115 of
+   `examples/image_objects/src/opencl_image_objects.adb`) and ended at
+   `end Run;` (line 96), so the end marker came before the start marker.
+   The builder found the start, then searched for the end only after it, and
+   failed with a bare `ValueError` from `list.index`.
+2. **Native CI time budget.** In hosted run
+   [50738039447](https://github.com/zackboll/opencl_ada/actions/runs/50738039447),
+   the x86-64 job
+   ([156566631392](https://github.com/zackboll/opencl_ada/actions/runs/50738039447/job/156566631392))
+   started at 05:48:39Z and was cancelled at 06:13:55Z (25 min 16 s), during
+   step 37 (buffer-operation mutations). Steps 38–41 were skipped: buffer
+   mapping mutations, image mutations, the Raw baseline and the whitespace
+   check. No step failed. The AArch64 job in the same run passed every step
+   in 22 min 08 s. Per-step durations from the GitHub API: the mutation
+   runners (steps 24–37) dominate, with x86-64 taking 20–153 s per runner;
+   on AArch64, steps 37–39 took 120, 115 and 89 s. Recent native jobs on
+   `main` and PR #20 took 16 min 39 s to 22 min 01 s and have grown with
+   each milestone's mutation runner. The x86-64 job needs about 30 min at the
+   observed rate (25 min 16 s, plus about 5 min for the four remaining steps
+   at AArch64 rates). That leaves too little margin under 25 min and
+   supports 40.
+3. **`Supported_Formats` documentation.** The specification said that any
+   count change was retried. The implementation (`opencl-images.adb`)
+   retries only when the count grows past the capacity. When it shrinks,
+   it returns the validated written prefix without another fill. The
+   deterministic scenario `changing count: grow is retried, shrink returns
+   written prefix` in `tests/images/mock/image_mock.adb` already covers
+   this behavior.
+
+### Corrections
+
+- **Excerpt.** `image_objects` now shows lines 63–88. The excerpt runs from
+  the managed `I.Create_2D (Image, Context, Format, Width, Height,
+  I.Read_Write, Result);` through the full write, the 3×2 region write, the
+  full read and the independent host byte check. It stops before
+  `I.Close (Image, Result);`. The source link is `#L63-L88`. The other four
+  excerpts resolve to the same ranges as before (`typed_discovery` L105–L125,
+  `buffer_operations` L77–L100, `buffer_mapping` L43–L69, `async_transfers`
+  L144–L165).
+- **Excerpt validation is now stricter.** `tools/site/qualify.py`
+  `excerpt_range` is the single validator, and `build.py` uses it. It
+  requires two non-blank markers, each an exact line of the example source.
+  The end marker must follow the start marker. Each failure names the
+  example, the source path, the marker and, when the markers are reversed,
+  both line numbers. Site qualification now also requires `examples.json`
+  to list each of the 16 consumers exactly once. For each excerpt, it
+  requires the published page to contain the revision-pinned
+  `#Lstart-Lend` source link and the exact source text of those lines.
+- **New negative controls** (run by `qualify.py --negative-controls`
+  alongside the six existing site controls, which are unchanged):
+  reversed markers (the exact R0 pair), reversed valid markers, a missing
+  start marker, a missing end marker, a whitespace-trimmed marker and a
+  one-element marker list are each rejected by the validator. A wrong
+  excerpt line range and altered excerpt text are each rejected in a
+  mutated copy of the built site. Every control must fail with its
+  expected diagnostic.
+- **CI.** `.github/workflows/ci.yml`: the native matrix job timeout changes
+  from 25 to 40 minutes, with a comment citing the measurement. Both
+  architectures, all 43 step entries, PoCL and Oclgrind qualification, the
+  GNATdoc gate, every mutation and control runner, and the per-test and
+  subprocess timeouts are unchanged. The Pages workflow and the Python 3.10
+  job are unchanged.
+- **Documentation.** The `Supported_Formats` comment in
+  `src/opencl-images.ads` now distinguishes a growing count (retried within
+  `Budget.Max_Attempts`, then `Retry_Exhausted`) from a shrinking count
+  (the validated written prefix is returned without another retry).
+
+### Evidence newly executed for R1
+
+All runs used commit `95b4d25` (tree `0028a4f`) or its working tree before
+the commit, on the local environment recorded above, on 2026-12-21 (-0500).
+Logs are in `~/opencl-017-r1-evidence/` (not committed).
+
+| Gate | Result |
+| --- | --- |
+| R0 reproduction: R1 validator on an export of `5333626` | `image_objects` rejected: `markers are reversed: end marker '   end Run;' (line 96) does not follow start marker ... (line 115)`; the other four excerpts resolve |
+| `--verify-inputs`, generator tests, `--check` | PASS; 104 tests |
+| `verify_raw_baseline.py` (13 baselines), compatibility validation and inventory | PASS; 191 operations |
+| Inventory from `generated/coverage.json` | 57 commands, 56 types and 233 constants generated; 56/89 cumulative OpenCL 1.2 commands |
+| `alr build` and `qualify_gnatdoc.sh` with GNATdoc 26.0.0 | PASS; 494 warnings (the baseline count), none in `opencl-images.ads` |
+| `build.py` twice (second with `PYTHONHASHSEED=8675309`), then `diff -r` | Both PASS; each build rechecked inputs, `--check`, `alr build` and the GNATdoc gate; trees byte-for-byte identical (30 files: 26 HTML pages, 22 public API pages, 16 examples) |
+| `qualify.py --negative-controls` | PASS; 6 new validator controls, 6 existing site controls and 2 new site controls rejected with their expected diagnostics |
+| `browser.mjs` (Chromium 149.0.7827.55, JavaScript disabled) | PASS: desktop 1440×960 light and mobile 390×844 dark under `/opencl_ada/`; 8 screenshots |
+| Published examples page | 16 `Ada source` links; `image_objects` cites `#L63-L88` and its excerpt begins with `I.Create_2D` |
+| `git diff --check`: working tree, staged changes, `cae7093..HEAD`, `5333626..HEAD`, and `main` tree to the prospective merge tree | All clean; `git merge-tree --write-tree origin/main HEAD` produces `0028a4f`, identical to the HEAD tree |
+
+These results are for `95b4d25`. The R1 delivery commit adds only this
+section. The final commit's whitespace and merge-tree checks are reported
+with the push.
+
+### Evidence retained from the reviewed revision
+
+R1 changes only a documentation comment, the site catalog and tooling, and
+a workflow timeout. None of them affects compiled behavior, so the full
+native campaign was not repeated. The following results recorded above for
+`5333626` still apply: `alr test` with PoCL, the 30 image scenarios and live
+harnesses, the 20-run deterministic repeats, the 17 mutation runners (473
+cases), 46 mandatory imports with the 74-call ledger, 16 consumers from the
+checkout and the Ada-only stage, the pinned Oclgrind gate and the native C
+probes. Hosted CI runs every gate again on both architectures with the
+corrected budget.
+
+### R1 delivery
+
+R1 is pushed to `feature/opencl-017-image-objects` (PR #21) as normal
+commits on top of `5333626`, with no force-push. The branch still contains
+`origin/main` `cae7093`. The final commit, tree and hosted run URLs are
+reported in the pull request.
