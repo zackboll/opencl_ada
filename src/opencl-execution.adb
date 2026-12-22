@@ -39,6 +39,19 @@ package body OpenCL.Execution is
       begin
          Report.Finish_Status := (True, Completion);
          Report.State := (if Completion = CL.Success then Completed else Completion_Unknown);
+         if Completion /= CL.Success then
+            --  The command may still be pending, and some runtimes do not keep
+            --  a released sampler alive for it. Retain each bound sampler once
+            --  and never release that reference.
+            for Sampler of K.Bound_Samplers (Item) loop
+               declare
+                  Ignored : constant CL.Int := CL.Retain_Sampler (Sampler);
+                  pragma Unreferenced (Ignored);
+               begin
+                  null;
+               end;
+            end loop;
+         end if;
       end;
       return Report;
    end Run;

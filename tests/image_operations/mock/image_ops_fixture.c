@@ -507,3 +507,4 @@ FORBID(clGetProgramInfo) FORBID(clGetSupportedImageFormats) FORBID(clReleaseEven
 FORBID(clReleaseProgram) FORBID(clRetainCommandQueue) FORBID(clRetainContext) FORBID(clRetainEvent)
 FORBID(clRetainKernel) FORBID(clRetainMemObject) FORBID(clRetainProgram) FORBID(clSetKernelArg)
 FORBID(clWaitForEvents) FORBID(clCreateImage2D) FORBID(clCreateImage3D)
+FORBID(clCreateSampler) FORBID(clRetainSampler) FORBID(clReleaseSampler) FORBID(clGetSamplerInfo)

@@ -110,17 +110,20 @@ Programs|Build_Status|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_STATUS|-|progra
 Programs|Build_Options|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_OPTIONS|-|program
 Programs|Build_Log|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_LOG|-|program
 Kernels|Create|1.0|clCreateKernel|-|built-executable|kernel
-Kernels|Close Finalize|1.0|clReleaseKernel clReleaseMemObject|-|-|arguments
+Kernels|Close Finalize|1.0|clReleaseKernel clReleaseMemObject clReleaseSampler|-|-|arguments
 Kernels|Is_Open Borrow|-|-|-|-|kernel
 Kernels|Set_Argument#1 Set_Argument#2 Set_Argument#3 Set_Argument#4 Set_Argument#5 Set_Argument#6 Set_Argument#7 Set_Argument#8 Set_Argument#9|1.0|$argument|-|matching-kernel-parameter|execution
 Kernels|Set_Argument#10|1.0|$argument|-|matching-kernel-parameter fp64-executable|execution
 Kernels|Set_Argument#11|1.0|$argument clRetainMemObject clGetMemObjectInfo|CL_KERNEL_CONTEXT CL_MEM_CONTEXT|matching-kernel-parameter|arguments
+Kernels|Set_Argument#12|1.0|$argument clRetainMemObject clGetMemObjectInfo|CL_KERNEL_CONTEXT CL_MEM_CONTEXT|image-support matching-kernel-parameter|image-arguments
+Kernels|Set_Argument#13|1.0|$argument clRetainSampler clGetSamplerInfo|CL_KERNEL_CONTEXT CL_SAMPLER_CONTEXT|image-support matching-kernel-parameter|image-arguments
 Kernels|Set_Local_Argument|1.0|$argument|-|matching-local-parameter local-memory-budget|execution
 Kernels|Argument_State|1.0|clGetKernelInfo|CL_KERNEL_NUM_ARGS|-|fault-only
 Kernels|Arguments_Ready|1.0|clGetKernelInfo|CL_KERNEL_NUM_ARGS|-|arguments
 Kernels|Number_Of_Assigned_Arguments Bound_Local_Memory_Bytes|-|-|-|-|arguments
+Kernels|Bound_Samplers|-|-|-|-|image-arguments
 Kernels|Has_Pending_Cleanup|-|-|-|-|fault-only
-Kernels|Retry_Cleanup|1.0|clReleaseMemObject|-|-|fault-only
+Kernels|Retry_Cleanup|1.0|clReleaseMemObject clReleaseSampler|-|-|fault-only
 Kernels|Function_Name|1.0|clGetKernelInfo|CL_KERNEL_FUNCTION_NAME|-|kernel
 Kernels|Number_Of_Arguments|1.0|clGetKernelInfo|CL_KERNEL_NUM_ARGS|-|kernel
 Kernels|Reference_Count|1.0|clGetKernelInfo|CL_KERNEL_REFERENCE_COUNT|-|kernel
@@ -132,11 +135,12 @@ Kernels|Compile_Work_Group_Size|1.0|clGetKernelWorkGroupInfo|CL_KERNEL_COMPILE_W
 Kernels|Local_Memory_Size|1.0|clGetKernelWorkGroupInfo|CL_KERNEL_LOCAL_MEM_SIZE|-|kernel
 Kernels|Preferred_Work_Group_Size_Multiple|1.1|clGetKernelWorkGroupInfo|CL_KERNEL_PREFERRED_WORK_GROUP_SIZE_MULTIPLE|-|kernel
 Kernels|Private_Memory_Size|1.1|clGetKernelWorkGroupInfo|CL_KERNEL_PRIVATE_MEM_SIZE|-|kernel
-Execution|Run|1.2|$dispatch clFinish|-|built-executable supported-geometry local-memory-budget|execution
+Execution|Run|1.2|$dispatch clFinish clRetainSampler|-|built-executable supported-geometry local-memory-budget|execution
 Events|Is_Open|-|-|-|-|event-open-unobserved
+Events|Holds_Samplers|-|-|-|-|image-arguments
 Events|Borrow|-|-|-|-|event
-Events|Close|1.0|clReleaseEvent|-|-|event
-Events|Finalize|1.0|clReleaseEvent|-|-|event-scope
+Events|Close|1.0|clReleaseEvent clReleaseSampler clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-|event
+Events|Finalize|1.0|clReleaseEvent clReleaseSampler clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-|event-scope
 Events|Associated_Context|1.1|clGetEventInfo|CL_EVENT_CONTEXT|-|event
 Events|Associated_Queue|1.0|clGetEventInfo|CL_EVENT_COMMAND_QUEUE|-|event
 Events|Command_Type|1.0|clGetEventInfo|CL_EVENT_COMMAND_TYPE|-|event
@@ -148,7 +152,7 @@ Events|Enqueue_Marker|1.2|clEnqueueMarkerWithWaitList $dependencies clGetCommand
 Events|Enqueue_Barrier|1.2|clEnqueueBarrierWithWaitList $dependencies clGetCommandQueueInfo|CL_QUEUE_CONTEXT|same-context-events dependency-list-budget|event
 Events.Borrowing|Borrow|-|-|-|-|event-native-identity
 Events.Borrowing|View|-|-|-|-|event-bridge
-Events.Execution|Enqueue|1.2|$dispatch $dependencies|-|built-executable supported-geometry local-memory-budget same-context-events dependency-list-budget|async
+Events.Execution|Enqueue|1.2|$dispatch $dependencies clRetainSampler clReleaseSampler|-|built-executable supported-geometry local-memory-budget same-context-events dependency-list-budget|async
 Events.Transfers|Enqueue_Write|1.1|clEnqueueWriteBuffer clRetainCommandQueue clReleaseCommandQueue $range $dependencies|-|valid-buffer-range staging-budget same-context-events dependency-list-budget|transfer-basic
 Events.Transfers|Enqueue_Read|1.1|clEnqueueReadBuffer clRetainCommandQueue clReleaseCommandQueue $range $dependencies|-|valid-buffer-range staging-budget same-context-events dependency-list-budget|transfer-basic
 Events.Transfers|Is_Open State Status|-|-|-|-|transfer-basic
@@ -159,3 +163,13 @@ Events.Transfers|Wait|1.0|clWaitForEvents $observe|-|-|transfer-basic
 Events.Transfers|Synchronize|1.0|clFinish $observe|-|-|transfer-basic
 Events.Transfers|Close|1.0|clReleaseEvent clReleaseCommandQueue|-|-|transfer-basic
 Events.Transfers|Finalize|1.0|clWaitForEvents clFinish clReleaseEvent clReleaseCommandQueue $observe|-|-|transfer-detail
+Samplers|Create|1.0|clCreateSampler|-|image-support|sampler
+Samplers|Close|1.0|clReleaseSampler|-|-|sampler
+Samplers|Finalize|1.0|clReleaseSampler|-|-|sampler-detail
+Samplers|Is_Open|-|-|-|-|sampler-detail
+Samplers|Borrow|-|-|-|-|sampler
+Samplers|Reference_Count|1.0|clGetSamplerInfo|CL_SAMPLER_REFERENCE_COUNT|image-support|sampler
+Samplers|Associated_Context|1.0|clGetSamplerInfo|CL_SAMPLER_CONTEXT|image-support|sampler
+Samplers|Normalized_Coordinates|1.0|clGetSamplerInfo|CL_SAMPLER_NORMALIZED_COORDS|image-support|sampler
+Samplers|Addressing_Mode|1.0|clGetSamplerInfo|CL_SAMPLER_ADDRESSING_MODE|image-support|sampler
+Samplers|Filter_Mode|1.0|clGetSamplerInfo|CL_SAMPLER_FILTER_MODE|image-support|sampler

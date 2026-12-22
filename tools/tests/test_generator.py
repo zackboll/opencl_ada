@@ -1119,6 +1119,59 @@ class PinnedRegistryTests(unittest.TestCase):
         self.assertIn("      Src_Image               : Mem;\n      Dst_Image               : Mem;\n", ada)
         self.assertIn("      Fill_Color              : System.Address;\n", ada)
 
+    # OPENCL-019: sampler objects.
+
+    def test_sampler_command_signatures_and_membership(self):
+        for name, result, lowered in (
+            ("clCreateSampler", "Sampler", ["Context", "Bool", "Addressing_Mode", "Filter_Mode", "access Int"]),
+            ("clRetainSampler", "Int", ["Sampler"]),
+            ("clReleaseSampler", "Int", ["Sampler"]),
+            ("clGetSamplerInfo", "Int",
+             ["Sampler", "Sampler_Info", "Size_T", "System.Address", "access Size_T"]),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual([m.owner for m in self.api.memberships["command", name]
+                                  if m.kind == "feature" and m.action == "require"], ["CL_VERSION_1_0"])
+                lowered_result, args = commands.lower(self.api, self.api.commands[name])
+                self.assertEqual(lowered_result.render(policy.TYPES), result)
+                self.assertEqual([a.render(policy.TYPES) for a in args], lowered)
+        # Deprecated in 2.0, which is not removal from the 1.x feature.
+        self.assertIn("DEPRECATED", str(self.api.commands["clCreateSampler"].annotations))
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertEqual(emitted["command"]["clCreateSampler"], "Create_Sampler")
+        self.assertNotIn("clCreateSamplerWithProperties", emitted["command"])
+        self.assertIn("   type Sampler is private;\n", ada)
+        self.assertIn("   Null_Sampler : constant Sampler;\n", ada)
+        self.assertIn("      Addressing        : Addressing_Mode;\n      Filtering         : Filter_Mode;\n", ada)
+
+    def test_sampler_constants_and_provenance(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        expected = {
+            "CL_ADDRESS_NONE": ("Address_None", "Addressing_Mode", "16#1130#", "1_0"),
+            "CL_ADDRESS_CLAMP_TO_EDGE": ("Address_Clamp_To_Edge", "Addressing_Mode", "16#1131#", "1_0"),
+            "CL_ADDRESS_CLAMP": ("Address_Clamp", "Addressing_Mode", "16#1132#", "1_0"),
+            "CL_ADDRESS_REPEAT": ("Address_Repeat", "Addressing_Mode", "16#1133#", "1_0"),
+            "CL_ADDRESS_MIRRORED_REPEAT": ("Address_Mirrored_Repeat", "Addressing_Mode", "16#1134#", "1_1"),
+            "CL_FILTER_NEAREST": ("Filter_Nearest", "Filter_Mode", "16#1140#", "1_0"),
+            "CL_FILTER_LINEAR": ("Filter_Linear", "Filter_Mode", "16#1141#", "1_0"),
+            "CL_SAMPLER_REFERENCE_COUNT": ("Sampler_Reference_Count", "Sampler_Info", "16#1150#", "1_0"),
+            "CL_SAMPLER_CONTEXT": ("Sampler_Context", "Sampler_Info", "16#1151#", "1_0"),
+            "CL_SAMPLER_NORMALIZED_COORDS": ("Sampler_Normalized_Coords", "Sampler_Info", "16#1152#", "1_0"),
+            "CL_SAMPLER_ADDRESSING_MODE": ("Sampler_Addressing_Mode", "Sampler_Info", "16#1153#", "1_0"),
+            "CL_SAMPLER_FILTER_MODE": ("Sampler_Filter_Mode", "Sampler_Info", "16#1154#", "1_0"),
+            "CL_INVALID_SAMPLER": ("Invalid_Sampler", "Int", "-41", "1_0"),
+        }
+        for name, (spelling, kind, value, version) in expected.items():
+            with self.subTest(name=name):
+                self.assertIn(name, emitted["enum"])
+                self.assertIn(f"{spelling} : constant {kind} := {value};", ada)
+                self.assertEqual([m.owner for m in self.api.memberships["enum", name]
+                                  if m.kind == "feature" and m.action == "require"], ["CL_VERSION_" + version])
+        # No 2.x creation property or mipmap selector.
+        for name in ("CL_SAMPLER_MIP_FILTER_MODE", "CL_SAMPLER_LOD_MIN", "CL_SAMPLER_PROPERTIES",
+                     "CL_DEVICE_MAX_SAMPLERS"):
+            self.assertNotIn(name, emitted["enum"])
+
     def test_image_operation_constants(self):
         ada, emitted, _ = emit.raw(self.api, self.pins)
         for name, line, owner in (

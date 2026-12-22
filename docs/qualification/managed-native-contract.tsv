@@ -109,15 +109,19 @@ Programs|Build_Status|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_STATUS|-
 Programs|Build_Options|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_OPTIONS|-
 Programs|Build_Log|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_LOG|-
 Kernels|Create|1.0|clCreateKernel|-|built-executable
-Kernels|Close Finalize|1.0|clReleaseKernel clReleaseMemObject|-|-
+Kernels|Close Finalize|1.0|clReleaseKernel clReleaseMemObject clReleaseSampler|-|-
 Kernels|Is_Open Borrow|-|-|-|-
-Kernels|Set_Argument#1 Set_Argument#2 Set_Argument#3 Set_Argument#4 Set_Argument#5 Set_Argument#6 Set_Argument#7 Set_Argument#8 Set_Argument#9|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject|CL_KERNEL_NUM_ARGS|matching-kernel-parameter
-Kernels|Set_Argument#10|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject|CL_KERNEL_NUM_ARGS|matching-kernel-parameter fp64-executable
-Kernels|Set_Argument#11|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject clRetainMemObject clGetMemObjectInfo|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_MEM_CONTEXT|matching-kernel-parameter
-Kernels|Set_Local_Argument|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject|CL_KERNEL_NUM_ARGS|matching-local-parameter local-memory-budget
+Kernels|Set_Argument#1 Set_Argument#2 Set_Argument#3 Set_Argument#4 Set_Argument#5 Set_Argument#6 Set_Argument#7 Set_Argument#8 Set_Argument#9|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject clReleaseSampler|CL_KERNEL_NUM_ARGS|matching-kernel-parameter
+Kernels|Set_Argument#10|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject clReleaseSampler|CL_KERNEL_NUM_ARGS|matching-kernel-parameter fp64-executable
+Kernels|Set_Argument#11|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject clRetainMemObject clGetMemObjectInfo clReleaseSampler|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_MEM_CONTEXT|matching-kernel-parameter
+Kernels|Set_Argument#12|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject clReleaseSampler clRetainMemObject clGetMemObjectInfo|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_MEM_CONTEXT|image-support matching-kernel-parameter
+Kernels|Set_Argument#13|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject clReleaseSampler clRetainSampler clGetSamplerInfo|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_SAMPLER_CONTEXT|image-support matching-kernel-parameter
+Kernels|Bound_Samplers|-|-|-|-
+Events|Holds_Samplers|-|-|-|-
+Kernels|Set_Local_Argument|1.0|clSetKernelArg clGetKernelInfo clReleaseMemObject clReleaseSampler|CL_KERNEL_NUM_ARGS|matching-local-parameter local-memory-budget
 Kernels|Argument_State Arguments_Ready|1.0|clGetKernelInfo|CL_KERNEL_NUM_ARGS|-
 Kernels|Number_Of_Assigned_Arguments Bound_Local_Memory_Bytes Has_Pending_Cleanup|-|-|-|-
-Kernels|Retry_Cleanup|1.0|clReleaseMemObject|-|-
+Kernels|Retry_Cleanup|1.0|clReleaseMemObject clReleaseSampler|-|-
 Kernels|Function_Name|1.0|clGetKernelInfo|CL_KERNEL_FUNCTION_NAME|-
 Kernels|Number_Of_Arguments|1.0|clGetKernelInfo|CL_KERNEL_NUM_ARGS|-
 Kernels|Reference_Count|1.0|clGetKernelInfo|CL_KERNEL_REFERENCE_COUNT|-
@@ -131,9 +135,9 @@ Kernels|Preferred_Work_Group_Size_Multiple|1.1|clGetKernelWorkGroupInfo|CL_KERNE
 Kernels|Private_Memory_Size|1.1|clGetKernelWorkGroupInfo|CL_KERNEL_PRIVATE_MEM_SIZE|-
 
 # ND_Ranges.Validate, including executable and device-width checks. Async adds With_List, not clFinish.
-Execution|Run|1.2|clEnqueueNDRangeKernel clGetKernelInfo clGetProgramBuildInfo clGetCommandQueueInfo clGetDeviceInfo clGetKernelWorkGroupInfo clFinish|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_KERNEL_PROGRAM CL_QUEUE_CONTEXT CL_QUEUE_DEVICE CL_PROGRAM_BUILD_STATUS CL_PROGRAM_BINARY_TYPE CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS CL_DEVICE_ADDRESS_BITS CL_DEVICE_MAX_WORK_ITEM_SIZES CL_DEVICE_MAX_WORK_GROUP_SIZE CL_DEVICE_LOCAL_MEM_SIZE CL_KERNEL_WORK_GROUP_SIZE CL_KERNEL_COMPILE_WORK_GROUP_SIZE CL_KERNEL_LOCAL_MEM_SIZE|built-executable supported-geometry local-memory-budget
+Execution|Run|1.2|clEnqueueNDRangeKernel clGetKernelInfo clGetProgramBuildInfo clGetCommandQueueInfo clGetDeviceInfo clGetKernelWorkGroupInfo clFinish clRetainSampler|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_KERNEL_PROGRAM CL_QUEUE_CONTEXT CL_QUEUE_DEVICE CL_PROGRAM_BUILD_STATUS CL_PROGRAM_BINARY_TYPE CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS CL_DEVICE_ADDRESS_BITS CL_DEVICE_MAX_WORK_ITEM_SIZES CL_DEVICE_MAX_WORK_GROUP_SIZE CL_DEVICE_LOCAL_MEM_SIZE CL_KERNEL_WORK_GROUP_SIZE CL_KERNEL_COMPILE_WORK_GROUP_SIZE CL_KERNEL_LOCAL_MEM_SIZE|built-executable supported-geometry local-memory-budget
 Events|Is_Open Borrow|-|-|-|-
-Events|Close Finalize|1.0|clReleaseEvent|-|-
+Events|Close Finalize|1.0|clReleaseEvent clReleaseSampler clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
 Events|Associated_Context|1.1|clGetEventInfo|CL_EVENT_CONTEXT|-
 Events|Associated_Queue|1.0|clGetEventInfo|CL_EVENT_COMMAND_QUEUE|-
 Events|Command_Type|1.0|clGetEventInfo|CL_EVENT_COMMAND_TYPE|-
@@ -144,7 +148,7 @@ Events|Wait#1 Wait#2 Wait#3|1.1|clWaitForEvents clGetEventInfo|CL_EVENT_CONTEXT|
 Events|Enqueue_Marker|1.2|clEnqueueMarkerWithWaitList clGetEventInfo clGetCommandQueueInfo|CL_EVENT_CONTEXT CL_QUEUE_CONTEXT|same-context-events dependency-list-budget
 Events|Enqueue_Barrier|1.2|clEnqueueBarrierWithWaitList clGetEventInfo clGetCommandQueueInfo|CL_EVENT_CONTEXT CL_QUEUE_CONTEXT|same-context-events dependency-list-budget
 Events.Borrowing|Borrow View|-|-|-|-
-Events.Execution|Enqueue|1.2|clEnqueueNDRangeKernel clGetKernelInfo clGetProgramBuildInfo clGetCommandQueueInfo clGetDeviceInfo clGetKernelWorkGroupInfo clGetEventInfo|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_KERNEL_PROGRAM CL_QUEUE_CONTEXT CL_QUEUE_DEVICE CL_PROGRAM_BUILD_STATUS CL_PROGRAM_BINARY_TYPE CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS CL_DEVICE_ADDRESS_BITS CL_DEVICE_MAX_WORK_ITEM_SIZES CL_DEVICE_MAX_WORK_GROUP_SIZE CL_DEVICE_LOCAL_MEM_SIZE CL_KERNEL_WORK_GROUP_SIZE CL_KERNEL_COMPILE_WORK_GROUP_SIZE CL_KERNEL_LOCAL_MEM_SIZE CL_EVENT_CONTEXT|built-executable supported-geometry local-memory-budget same-context-events dependency-list-budget
+Events.Execution|Enqueue|1.2|clEnqueueNDRangeKernel clGetKernelInfo clGetProgramBuildInfo clGetCommandQueueInfo clGetDeviceInfo clGetKernelWorkGroupInfo clGetEventInfo clRetainSampler clReleaseSampler|CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_KERNEL_PROGRAM CL_QUEUE_CONTEXT CL_QUEUE_DEVICE CL_PROGRAM_BUILD_STATUS CL_PROGRAM_BINARY_TYPE CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS CL_DEVICE_ADDRESS_BITS CL_DEVICE_MAX_WORK_ITEM_SIZES CL_DEVICE_MAX_WORK_GROUP_SIZE CL_DEVICE_LOCAL_MEM_SIZE CL_KERNEL_WORK_GROUP_SIZE CL_KERNEL_COMPILE_WORK_GROUP_SIZE CL_KERNEL_LOCAL_MEM_SIZE CL_EVENT_CONTEXT|built-executable supported-geometry local-memory-budget same-context-events dependency-list-budget
 Events.Transfers|Enqueue_Write|1.1|clEnqueueWriteBuffer clRetainCommandQueue clReleaseCommandQueue clGetMemObjectInfo clGetCommandQueueInfo clGetEventInfo|CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT CL_EVENT_CONTEXT|valid-buffer-range staging-budget same-context-events dependency-list-budget
 Events.Transfers|Enqueue_Read|1.1|clEnqueueReadBuffer clRetainCommandQueue clReleaseCommandQueue clGetMemObjectInfo clGetCommandQueueInfo clGetEventInfo|CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT CL_EVENT_CONTEXT|valid-buffer-range staging-budget same-context-events dependency-list-budget
 Events.Transfers|Is_Open State Status Borrow Copy_Result|-|-|-|-
@@ -153,3 +157,13 @@ Events.Transfers|Wait|1.0|clWaitForEvents clGetEventInfo|CL_EVENT_COMMAND_EXECUT
 Events.Transfers|Synchronize|1.0|clFinish clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
 Events.Transfers|Close|1.0|clReleaseEvent clReleaseCommandQueue|-|-
 Events.Transfers|Finalize|1.0|clWaitForEvents clFinish clReleaseEvent clReleaseCommandQueue clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
+Samplers|Create|1.0|clCreateSampler|-|image-support
+Samplers|Close|1.0|clReleaseSampler|-|-
+Samplers|Finalize|1.0|clReleaseSampler|-|-
+Samplers|Is_Open|-|-|-|-
+Samplers|Borrow|-|-|-|-
+Samplers|Reference_Count|1.0|clGetSamplerInfo|CL_SAMPLER_REFERENCE_COUNT|image-support
+Samplers|Associated_Context|1.0|clGetSamplerInfo|CL_SAMPLER_CONTEXT|image-support
+Samplers|Normalized_Coordinates|1.0|clGetSamplerInfo|CL_SAMPLER_NORMALIZED_COORDS|image-support
+Samplers|Addressing_Mode|1.0|clGetSamplerInfo|CL_SAMPLER_ADDRESSING_MODE|image-support
+Samplers|Filter_Mode|1.0|clGetSamplerInfo|CL_SAMPLER_FILTER_MODE|image-support

@@ -333,6 +333,10 @@ TYPE_COMMENTS = {
     "cl_kernel": "Opaque kernel identity. Copying this value does not retain it.",
     "cl_kernel_info": "Selector for the type and layout of kernel information.",
     "cl_kernel_work_group_info": "Selector for per-device kernel work-group information.",
+    "cl_sampler": "Opaque sampler identity. Copying this value does not retain it.",
+    "cl_sampler_info": "Selector for the type and layout of sampler information.",
+    "cl_addressing_mode": "Treatment of out-of-range image coordinates.",
+    "cl_filter_mode": "Image sampling filter.",
 }
 
 PROGRAM_DOCS = {
@@ -390,6 +394,29 @@ for _command in ("clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList"):
                                "@param Event_Wait_List Null or access to the first contiguous event handle.",
                                "@param Event_Ret Optional writable storage for the resulting owned event.",
                                "@return The native OpenCL status."]
+
+PROGRAM_DOCS.update({
+    "clCreateSampler": [
+        "Create one owned sampler reference on success (core 1.0). Deprecated in",
+        "OpenCL 2.0, which is not removal: it remains the OpenCL 1.2 constructor.",
+        "@param On_Context The native parent context.",
+        "@param Normalized_Coords CL_TRUE or CL_FALSE.",
+        "@param Addressing One of the Address_* values.",
+        "@param Filtering Filter_Nearest or Filter_Linear.",
+        "@param Errcode_Ret Optional writable status storage.",
+        "@return The sampler handle, or null on failure."],
+    "clRetainSampler": ["Acquire one additional sampler reference on success (core 1.0).",
+                        "@param Item A live sampler.", "@return The native OpenCL status."],
+    "clReleaseSampler": ["Release one sampler reference (core 1.0).",
+                         "@param Item A sampler with an owned reference.", "@return The native OpenCL status."],
+    "clGetSamplerInfo": ["Sampler metadata query (core 1.0).", *INFO_COMMENT,
+                         "@param Item A live sampler.",
+                         "@param Param_Name Selector determining the native value layout.",
+                         "@param Param_Value_Size Capacity in bytes (zero for a size query).",
+                         "@param Param_Value Writable aligned storage or System.Null_Address.",
+                         "@param Param_Value_Size_Ret Optional writable byte count.",
+                         "@return The native OpenCL status."],
+})
 
 
 def raw(registry, pins):
@@ -556,6 +583,8 @@ def raw(registry, pins):
             lines.append("   --  No native program identity.")
         elif name == "cl_kernel":
             lines.append("   --  No native kernel identity.")
+        elif name == "cl_sampler":
+            lines.append("   --  No native sampler identity.")
         private.append(f"   {null} : constant {ada} := {ada} (System.Null_Address);")
 
     emitted = {"type": names, "enum": {}, "command": {}}

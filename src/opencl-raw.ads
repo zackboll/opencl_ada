@@ -157,6 +157,16 @@ package OpenCL.Raw is
    --  @field Num_Mip_Levels Must be zero in core OpenCL.
    --  @field Num_Samples Must be zero.
    --  @field Mem_Object Null, or the buffer or image providing storage.
+
+   type Sampler is private;
+   --  Opaque sampler identity. Copying this value does not retain it.
+
+   type Sampler_Info is new Interfaces.Unsigned_32;
+   --  Selector for the type and layout of sampler information.
+   type Addressing_Mode is new Interfaces.Unsigned_32;
+   --  Treatment of out-of-range image coordinates.
+   type Filter_Mode is new Interfaces.Unsigned_32;
+   --  Image sampling filter.
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -171,6 +181,8 @@ package OpenCL.Raw is
    --  No native program identity.
    Null_Kernel : constant Kernel;
    --  No native kernel identity.
+   Null_Sampler : constant Sampler;
+   --  No native sampler identity.
 
    Success : constant Int := 0;
    Device_Not_Found : constant Int := -1;
@@ -429,6 +441,19 @@ package OpenCL.Raw is
    Command_Copy_Image_To_Buffer : constant Command_Type := 16#11F9#;
    Command_Copy_Buffer_To_Image : constant Command_Type := 16#11FA#;
    Command_Fill_Image : constant Command_Type := 16#1208#;
+   Invalid_Sampler : constant Int := -41;
+   Address_None : constant Addressing_Mode := 16#1130#;
+   Address_Clamp_To_Edge : constant Addressing_Mode := 16#1131#;
+   Address_Clamp : constant Addressing_Mode := 16#1132#;
+   Address_Repeat : constant Addressing_Mode := 16#1133#;
+   Address_Mirrored_Repeat : constant Addressing_Mode := 16#1134#;
+   Filter_Nearest : constant Filter_Mode := 16#1140#;
+   Filter_Linear : constant Filter_Mode := 16#1141#;
+   Sampler_Reference_Count : constant Sampler_Info := 16#1150#;
+   Sampler_Context : constant Sampler_Info := 16#1151#;
+   Sampler_Normalized_Coords : constant Sampler_Info := 16#1152#;
+   Sampler_Addressing_Mode : constant Sampler_Info := 16#1153#;
+   Sampler_Filter_Mode : constant Sampler_Info := 16#1154#;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -1428,6 +1453,56 @@ package OpenCL.Raw is
    --  @param Event_Ret Optional writable event handle storage.
    --  @return The native OpenCL status.
 
+   function Create_Sampler
+     (On_Context        : Context;
+      Normalized_Coords : Bool;
+      Addressing        : Addressing_Mode;
+      Filtering         : Filter_Mode;
+      Errcode_Ret       : access Int) return Sampler
+     with Import, Convention => C, External_Name => "clCreateSampler";
+   --  Create one owned sampler reference on success (core 1.0). Deprecated in
+   --  OpenCL 2.0, which is not removal: it remains the OpenCL 1.2 constructor.
+   --  @param On_Context The native parent context.
+   --  @param Normalized_Coords CL_TRUE or CL_FALSE.
+   --  @param Addressing One of the Address_* values.
+   --  @param Filtering Filter_Nearest or Filter_Linear.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return The sampler handle, or null on failure.
+
+   function Retain_Sampler
+     (Item : Sampler) return Int
+     with Import, Convention => C, External_Name => "clRetainSampler";
+   --  Acquire one additional sampler reference on success (core 1.0).
+   --  @param Item A live sampler.
+   --  @return The native OpenCL status.
+
+   function Release_Sampler
+     (Item : Sampler) return Int
+     with Import, Convention => C, External_Name => "clReleaseSampler";
+   --  Release one sampler reference (core 1.0).
+   --  @param Item A sampler with an owned reference.
+   --  @return The native OpenCL status.
+
+   function Get_Sampler_Info
+     (Item                 : Sampler;
+      Param_Name           : Sampler_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetSamplerInfo";
+   --  Sampler metadata query (core 1.0).
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+   --  @param Item A live sampler.
+   --  @param Param_Name Selector determining the native value layout.
+   --  @param Param_Value_Size Capacity in bytes (zero for a size query).
+   --  @param Param_Value Writable aligned storage or System.Null_Address.
+   --  @param Param_Value_Size_Ret Optional writable byte count.
+   --  @return The native OpenCL status.
+
 private
    type Platform_ID is new System.Address;
    type Device_ID is new System.Address;
@@ -1437,6 +1512,7 @@ private
    type Event is new System.Address;
    type Program is new System.Address;
    type Kernel is new System.Address;
+   type Sampler is new System.Address;
    Null_Platform : constant Platform_ID := Platform_ID (System.Null_Address);
    Null_Device : constant Device_ID := Device_ID (System.Null_Address);
    Null_Context : constant Context := Context (System.Null_Address);
@@ -1445,5 +1521,6 @@ private
    Null_Event : constant Event := Event (System.Null_Address);
    Null_Program : constant Program := Program (System.Null_Address);
    Null_Kernel : constant Kernel := Kernel (System.Null_Address);
+   Null_Sampler : constant Sampler := Sampler (System.Null_Address);
    pragma Convention (C, Image_Desc);
 end OpenCL.Raw;

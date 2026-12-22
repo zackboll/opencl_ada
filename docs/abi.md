@@ -356,7 +356,24 @@ constants on Linux x86-64 and AArch64. Its wrapped calls are separate from the
 actual loader export check. Host FP64 layout does not imply device support.
 `cl_bool` is a host API boolean, not a typed OpenCL C kernel bool argument.
 Half, vectors, structures/unions, arbitrary records and byte/address managed
-setters, samplers, images and SVM are out of scope.
+setters and SVM are out of scope.
+
+Image and sampler arguments use the same indirection as buffers: the address
+of a `cl_mem` or `cl_sampler` object with its `sizeof` (8 bytes, 8-byte
+alignment on the qualified targets). A null handle in storage and a null value
+pointer are different requests.
+
+### Sampler commands
+
+`clCreateSampler`, `clRetainSampler`, `clReleaseSampler` and
+`clGetSamplerInfo` (core 1.0) are generated as `Create_Sampler`,
+`Retain_Sampler`, `Release_Sampler` and `Get_Sampler_Info`. `cl_sampler` is an
+opaque pointer with `Null_Sampler`; `cl_addressing_mode`, `cl_filter_mode` and
+`cl_sampler_info` are distinct unsigned 32-bit types; `normalized_coords` is
+the unsigned `cl_bool`. `clCreateSampler` is deprecated in OpenCL 2.0 and
+remains part of the 1.2 API. `clCreateSamplerWithProperties` is not selected.
+[`sampler_oracle.c`](../tests/samplers/abi/sampler_oracle.c) checks these
+against the pinned `cl.h`. See the [OPENCL-019 record](qualification/opencl-019.md).
 
 ## NDRange enqueue
 

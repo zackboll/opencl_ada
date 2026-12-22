@@ -14,6 +14,11 @@ package OpenCL.Events is
    --  Owns one reference when open; starts closed and cannot be copied.
    --  Finalization attempts one release if open and contains exceptions.
    --  Neither Close nor finalization waits, flushes, finishes, or cancels.
+   --
+   --  An event from OpenCL.Events.Execution.Enqueue whose kernel had sampler
+   --  arguments also owns one reference to each of those samplers, because
+   --  some runtimes do not keep a released sampler alive for a pending
+   --  command. They are released only after the command is observed finished.
 
    type Identity is private;
    --  A copyable borrowed event identity. The default value is null.
@@ -29,10 +34,22 @@ package OpenCL.Events is
    --  @param Owner Keep this owner open or independently ensure native lifetime.
    --  @return The borrowed identity, null when the owner is closed.
 
+   function Holds_Samplers (Owner : Event) return Boolean;
+   --  Inspect the local owner state.
+   --  @param Owner The event owner.
+   --  @return Whether sampler references are still held, without a native call.
+
    procedure Close (Owner : in out Event; Result : out Results.Outcome);
-   --  Release one owned native reference if open.
-   --  @param Owner Remains open on release failure; a closed owner is a no-op.
-   --  @param Result Outcome preserving the original native release failure.
+   --  Release one owned native reference if open. If sampler references are
+   --  held for this command, first query its execution status once. While the
+   --  command has neither completed nor terminated, Close changes nothing and
+   --  returns Invalid_Argument: wait for the event, then close it. A failed
+   --  status query or sampler release also leaves the owner as it was, for
+   --  retry. Finalization never waits: if the command is not observed
+   --  finished, it leaves the sampler references unreleased, permanently.
+   --  @param Owner Remains open on release failure; a closed owner is a no-op
+   --         unless a failed launch left sampler releases to retry.
+   --  @param Result Outcome preserving the original native failure.
 
    type Dependencies is array (Integer range <>) of Identity;
    --  Ordered borrowed identities, possibly from different queues in one
@@ -199,9 +216,24 @@ private
 
    No_Dependencies : constant Dependencies (1 .. 0) := [];
 
+   --  Sampler references retained for one launch; null entries are released.
+   type Sampler_Holds is array (Positive range <>) of Raw.Sampler;
+   type Sampler_Holds_Access is access Sampler_Holds;
+
    type Event is new Ada.Finalization.Limited_Controlled with record
       ID : Raw.Event := Raw.Null_Event;
+      Held : Sampler_Holds_Access;
    end record;
+
+   procedure Release_Holds (Held : in out Sampler_Holds_Access; Result : out Results.Outcome);
+   --  Release every held reference. Stops nothing on failure: each refused
+   --  reference stays held and the first failure is returned.
+   --  @param Held The references; freed and set to null once all are released.
+   --  @param Result Success, or the first native release failure.
+
+   procedure Abandon_Holds (Held : in out Sampler_Holds_Access);
+   --  Forget the references without releasing them: only Ada storage is freed.
+   --  @param Held The references to abandon; null afterwards.
 
    overriding procedure Finalize (Owner : in out Event);
    --  @exclude

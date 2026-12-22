@@ -44,7 +44,10 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clEnqueueCopyImage": "Enqueue_Copy_Image",
             "clEnqueueCopyImageToBuffer": "Enqueue_Copy_Image_To_Buffer",
             "clEnqueueCopyBufferToImage": "Enqueue_Copy_Buffer_To_Image",
-            "clEnqueueFillImage": "Enqueue_Fill_Image"}
+            "clEnqueueFillImage": "Enqueue_Fill_Image",
+            # OPENCL-019: sampler objects (core 1.0; clCreateSampler deprecated in 2.0).
+            "clCreateSampler": "Create_Sampler", "clRetainSampler": "Retain_Sampler",
+            "clReleaseSampler": "Release_Sampler", "clGetSamplerInfo": "Get_Sampler_Info"}
 # Buffer and image commands that enqueue work: same queue and event-output naming.
 BUFFER_ENQUEUES = ("clEnqueueCopyBuffer", "clEnqueueFillBuffer", "clEnqueueReadBufferRect",
                    "clEnqueueWriteBufferRect", "clEnqueueCopyBufferRect",
@@ -78,7 +81,9 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_buffer_create_type": "Buffer_Create_Type", "cl_buffer_region": "Buffer_Region",
          "cl_map_flags": "Map_Flags",
          "cl_channel_order": "Channel_Order", "cl_channel_type": "Channel_Type",
-         "cl_image_info": "Image_Info", "cl_image_format": "Image_Format", "cl_image_desc": "Image_Desc"}
+         "cl_image_info": "Image_Info", "cl_image_format": "Image_Format", "cl_image_desc": "Image_Desc",
+         "cl_sampler": "Sampler", "cl_sampler_info": "Sampler_Info",
+         "cl_addressing_mode": "Addressing_Mode", "cl_filter_mode": "Filter_Mode"}
 
 # Exact record shapes qualified against cl.h and cl_ext.h. The lowering takes
 # member spelling, ordering, scalar representation and extent from the registry.
@@ -116,7 +121,7 @@ FLOAT_TYPEDEFS = {"cl_float": ("float", 4, "Interfaces.C.C_float"),
 NULL_HANDLES = {"cl_platform_id": "Null_Platform", "cl_device_id": "Null_Device",
                 "cl_context": "Null_Context", "cl_command_queue": "Null_Command_Queue",
                 "cl_mem": "Null_Mem", "cl_event": "Null_Event", "cl_program": "Null_Program",
-                "cl_kernel": "Null_Kernel"}
+                "cl_kernel": "Null_Kernel", "cl_sampler": "Null_Sampler"}
 PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateContextFromType", "device_type"): "Kind",
                ("clRetainContext", "context"): "Item", ("clReleaseContext", "context"): "Item",
@@ -150,6 +155,12 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                **{(name, "image_format"): "Format" for name in IMAGE_CONSTRUCTORS},
                ("clCreateImage", "image_desc"): "Descriptor",
                ("clGetImageInfo", "image"): "Item",
+               # Sampler formals that would hide the Addressing_Mode and Filter_Mode subtype marks.
+               ("clCreateSampler", "context"): "On_Context",
+               ("clCreateSampler", "addressing_mode"): "Addressing",
+               ("clCreateSampler", "filter_mode"): "Filtering",
+               **{(name, "sampler"): "Item" for name in
+                  ("clRetainSampler", "clReleaseSampler", "clGetSamplerInfo")},
                **{(name, "event"): "Event_Ret" for name in
                    ("clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel",
                     "clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList", *BUFFER_ENQUEUES)},
@@ -415,6 +426,20 @@ CONSTANTS = {
     "CL_COMMAND_COPY_IMAGE_TO_BUFFER": ("Command_Copy_Image_To_Buffer", "cl_command_type"),
     "CL_COMMAND_COPY_BUFFER_TO_IMAGE": ("Command_Copy_Buffer_To_Image", "cl_command_type"),
     "CL_COMMAND_FILL_IMAGE": ("Command_Fill_Image", "cl_command_type"),
+    # OPENCL-019: the OpenCL 1.2 sampler inventory (no 2.x creation properties or mipmap state).
+    "CL_INVALID_SAMPLER": ("Invalid_Sampler", "cl_int"),
+    "CL_ADDRESS_NONE": ("Address_None", "cl_addressing_mode"),
+    "CL_ADDRESS_CLAMP_TO_EDGE": ("Address_Clamp_To_Edge", "cl_addressing_mode"),
+    "CL_ADDRESS_CLAMP": ("Address_Clamp", "cl_addressing_mode"),
+    "CL_ADDRESS_REPEAT": ("Address_Repeat", "cl_addressing_mode"),
+    "CL_ADDRESS_MIRRORED_REPEAT": ("Address_Mirrored_Repeat", "cl_addressing_mode"),
+    "CL_FILTER_NEAREST": ("Filter_Nearest", "cl_filter_mode"),
+    "CL_FILTER_LINEAR": ("Filter_Linear", "cl_filter_mode"),
+    "CL_SAMPLER_REFERENCE_COUNT": ("Sampler_Reference_Count", "cl_sampler_info"),
+    "CL_SAMPLER_CONTEXT": ("Sampler_Context", "cl_sampler_info"),
+    "CL_SAMPLER_NORMALIZED_COORDS": ("Sampler_Normalized_Coords", "cl_sampler_info"),
+    "CL_SAMPLER_ADDRESSING_MODE": ("Sampler_Addressing_Mode", "cl_sampler_info"),
+    "CL_SAMPLER_FILTER_MODE": ("Sampler_Filter_Mode", "cl_sampler_info"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

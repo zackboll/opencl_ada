@@ -8,8 +8,8 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 51 | 11 | 4 | 46/55 | 183/314 |
-| 1.1 | 8 | 4 | 4 | 0 | 1/1 | 15/32 |
+| 1.0 | 66 | 55 | 7 | 4 | 50/55 | 195/314 |
+| 1.1 | 8 | 4 | 4 | 0 | 1/1 | 16/32 |
 | 1.2 | 15 | 5 | 8 | 2 | 2/9 | 20/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
@@ -19,14 +19,14 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 61 | 145 | 46 |
-| Types | 249 | 56 | 123 | 70 |
-| Constants | 1334 | 238 | 1027 | 69 |
+| Commands | 252 | 65 | 141 | 46 |
+| Types | 249 | 60 | 119 | 70 |
+| Constants | 1334 | 251 | 1014 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
 `void *` uses `System.Address`; there is no separate Ada declaration for `void`.
-Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `OpenCL.Raw.Null_Context`, `OpenCL.Raw.Null_Device`, `OpenCL.Raw.Null_Event`, `OpenCL.Raw.Null_Kernel`, `OpenCL.Raw.Null_Mem`, `OpenCL.Raw.Null_Platform`, `OpenCL.Raw.Null_Program`, `OpenCL.Raw.Context_Notify`, `OpenCL.Raw.Program_Notify`, `OpenCL.Raw.Queue_Properties_Key`, `OpenCL.Raw.Source_Char_Pointer`.
+Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `OpenCL.Raw.Null_Context`, `OpenCL.Raw.Null_Device`, `OpenCL.Raw.Null_Event`, `OpenCL.Raw.Null_Kernel`, `OpenCL.Raw.Null_Mem`, `OpenCL.Raw.Null_Platform`, `OpenCL.Raw.Null_Program`, `OpenCL.Raw.Null_Sampler`, `OpenCL.Raw.Context_Notify`, `OpenCL.Raw.Program_Notify`, `OpenCL.Raw.Queue_Properties_Key`, `OpenCL.Raw.Source_Char_Pointer`.
 
 ## Generated commands
 
@@ -41,6 +41,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clCreateImage3D` → `OpenCL.Raw.Create_Image_3D` (CL_VERSION_1_0)
 - `clCreateKernel` → `OpenCL.Raw.Create_Kernel` (CL_VERSION_1_0)
 - `clCreateProgramWithSource` → `OpenCL.Raw.Create_Program_With_Source` (CL_VERSION_1_0)
+- `clCreateSampler` → `OpenCL.Raw.Create_Sampler` (CL_VERSION_1_0)
 - `clCreateSubBuffer` → `OpenCL.Raw.Create_Sub_Buffer` (CL_VERSION_1_1)
 - `clEnqueueBarrierWithWaitList` → `OpenCL.Raw.Enqueue_Barrier_With_Wait_List` (CL_VERSION_1_2)
 - `clEnqueueCopyBuffer` → `OpenCL.Raw.Enqueue_Copy_Buffer` (CL_VERSION_1_0)
@@ -76,6 +77,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetPlatformInfo` → `OpenCL.Raw.Get_Platform_Info` (CL_VERSION_1_0)
 - `clGetProgramBuildInfo` → `OpenCL.Raw.Get_Program_Build_Info` (CL_VERSION_1_0)
 - `clGetProgramInfo` → `OpenCL.Raw.Get_Program_Info` (CL_VERSION_1_0)
+- `clGetSamplerInfo` → `OpenCL.Raw.Get_Sampler_Info` (CL_VERSION_1_0)
 - `clGetSupportedImageFormats` → `OpenCL.Raw.Get_Supported_Image_Formats` (CL_VERSION_1_0)
 - `clReleaseCommandQueue` → `OpenCL.Raw.Release_Command_Queue` (CL_VERSION_1_0)
 - `clReleaseContext` → `OpenCL.Raw.Release_Context` (CL_VERSION_1_0)
@@ -83,11 +85,13 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clReleaseKernel` → `OpenCL.Raw.Release_Kernel` (CL_VERSION_1_0)
 - `clReleaseMemObject` → `OpenCL.Raw.Release_Mem_Object` (CL_VERSION_1_0)
 - `clReleaseProgram` → `OpenCL.Raw.Release_Program` (CL_VERSION_1_0)
+- `clReleaseSampler` → `OpenCL.Raw.Release_Sampler` (CL_VERSION_1_0)
 - `clRetainCommandQueue` → `OpenCL.Raw.Retain_Command_Queue` (CL_VERSION_1_0)
 - `clRetainContext` → `OpenCL.Raw.Retain_Context` (CL_VERSION_1_0)
 - `clRetainEvent` → `OpenCL.Raw.Retain_Event` (CL_VERSION_1_0)
 - `clRetainKernel` → `OpenCL.Raw.Retain_Kernel` (CL_VERSION_1_0)
 - `clRetainMemObject` → `OpenCL.Raw.Retain_Mem_Object` (CL_VERSION_1_0)
 - `clRetainProgram` → `OpenCL.Raw.Retain_Program` (CL_VERSION_1_0)
+- `clRetainSampler` → `OpenCL.Raw.Retain_Sampler` (CL_VERSION_1_0)
 - `clSetKernelArg` → `OpenCL.Raw.Set_Kernel_Arg` (CL_VERSION_1_0)
 - `clWaitForEvents` → `OpenCL.Raw.Wait_For_Events` (CL_VERSION_1_0)

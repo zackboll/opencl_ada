@@ -3,9 +3,11 @@
 private with Ada.Finalization;
 with OpenCL.Buffers;
 with OpenCL.Discovery;
+with OpenCL.Images;
 with OpenCL.Programs;
 with OpenCL.Raw;
 with OpenCL.Results;
+with OpenCL.Samplers;
 
 package OpenCL.Kernels is
    --  Named kernels, bounded metadata and typed arguments. See OpenCL.Execution
@@ -20,8 +22,8 @@ package OpenCL.Kernels is
    --  the native object if another native reference remains. Finalization
    --  attempts kernel release once. On failure it preserves potentially
    --  active argument references but attempts the independent pending release
-   --  once, if present. After closure it tries each buffer release at most
-   --  twice. It contains exceptions; a refusing runtime may leave native
+   --  once, if present. After closure it tries each memory-object or sampler
+   --  release at most twice. It contains exceptions; a refusing runtime may leave native
    --  references outstanding.
 
    Default_Max_Name_Bytes : constant Discovery.Native_Size := 4_096;
@@ -55,7 +57,7 @@ package OpenCL.Kernels is
 
    function Borrow (Owner : Kernel) return Raw.Kernel;
    --  No retain or ownership transfer. Do not release a borrowed identity.
-   --  Independently retaining a kernel does not retain its argument buffers.
+   --  Independently retaining a kernel does not retain its argument objects.
    --  Raw users must maintain those lifetimes after managed closure. Direct
    --  Raw argument mutation invalidates managed bookkeeping assumptions.
    --  @param Owner The kernel owner.
@@ -80,7 +82,16 @@ package OpenCL.Kernels is
    type Scalar_Representation is
      (Signed_8, Unsigned_8, Signed_16, Unsigned_16, Signed_32, Unsigned_32,
       Signed_64, Unsigned_64, Binary_32, Binary_64);
-   type Binding_Kind is (Unset, Scalar, Buffer, Local_Memory, Uncertain);
+   type Binding_Kind is (Unset, Scalar, Buffer, Local_Memory, Uncertain, Image, Sampler);
+   --  Image and Sampler follow the earlier literals, whose positions are
+   --  unchanged. An exhaustive case statement over this type must add them.
+   --  @enum Unset No managed assignment.
+   --  @enum Scalar A typed scalar value.
+   --  @enum Buffer A buffer memory object.
+   --  @enum Local_Memory A dynamic local memory request.
+   --  @enum Uncertain A resource failure left the native value unknown.
+   --  @enum Image An image memory object.
+   --  @enum Sampler A sampler object.
    type Binding_State (Kind : Binding_Kind := Unset) is record
       case Kind is
          when Scalar => Representation : Scalar_Representation;
@@ -159,6 +170,29 @@ package OpenCL.Kernels is
       Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
    --  On success hold one independent native reference per bound index.
    --  The managed Buffer owner is needed only during this call.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Images.Image;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Pass the image's cl_mem handle. On success hold one independent native
+   --  reference per bound index; the managed Image owner is needed only during
+   --  this call. The kernel signature is not inspected: the parameter must be
+   --  a compatible OpenCL C image type, and the image's kernel access mode
+   --  must suit its access qualifier.
+   --  @param Owner The kernel owner.
+   --  @param Index Zero-based argument index.
+   --  @param Value The open image to bind.
+   --  @param Result Assignment and cleanup outcomes.
+   --  @param Limits Per-call tracked-entry and metadata bounds.
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Samplers.Sampler;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
+   --  Pass the sampler's cl_sampler handle for a sampler_t parameter, with the
+   --  same ownership rules as for an image. The signature is not inspected.
+   --  @param Owner The kernel owner.
+   --  @param Index Zero-based argument index.
+   --  @param Value The open sampler to bind.
+   --  @param Result Assignment and cleanup outcomes.
+   --  @param Limits Per-call tracked-entry and metadata bounds.
    procedure Set_Local_Argument
      (Owner : in out Kernel; Index : Argument_Index; Bytes : Discovery.Byte_Count;
       Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits);
@@ -177,11 +211,20 @@ package OpenCL.Kernels is
    --  debt is reported separately and does not undo a committed assignment.
    function Bound_Local_Memory_Bytes (Owner : Kernel) return Memory_Sizes.Result;
    --  Sum of managed dynamic requests only. Fails if any state is uncertain.
+   type Sampler_Identities is array (Positive range <>) of Raw.Sampler;
+   --  Borrowed sampler identities; copying them retains nothing.
+
+   function Bound_Samplers (Owner : Kernel) return Sampler_Identities;
+   --  One borrowed identity for every index whose managed reference is a
+   --  sampler, including a former sampler of an uncertain slot. No native
+   --  call is made. Synchronize as for Argument_State.
+   --  @param Owner The kernel owner.
+   --  @return The identities in no particular order, possibly repeated.
    function Has_Pending_Cleanup (Owner : Kernel) return Boolean;
    --  Release debt, independent of whether the kernel is open.
    procedure Retry_Cleanup (Owner : in out Kernel; Result : out Results.Outcome);
-   --  Retry only pending releases; when closed, attempt each remaining buffer
-   --  once. Returns the first error, preserving every failed obligation.
+   --  Retry only pending releases; when closed, attempt each remaining object
+   --  once, with the release function of its own family. Returns the first error, preserving every failed obligation.
 
    type Work_Group_Dimensions is array (Positive range 1 .. 3) of Discovery.Native_Size
      with Convention => C;
@@ -277,10 +320,21 @@ package OpenCL.Kernels is
 private
    type Argument_Entry;
    type Entry_Access is access Argument_Entry;
+
+   type Resource_Family is (No_Object, Memory_Object, Sampler_Object);
+   --  One native reference owned by a slot or awaiting release.
+   type Reference (Family : Resource_Family := No_Object) is record
+      case Family is
+         when No_Object      => null;
+         when Memory_Object  => Memory : Raw.Mem;
+         when Sampler_Object => Sampler : Raw.Sampler;
+      end case;
+   end record;
+
    type Argument_Entry is record
       Index : Argument_Index;
       State : Binding_State;
-      Memory : Raw.Mem;
+      Held : Reference;
       Local_Upper_Bound : Discovery.Byte_Count;
       Next : Entry_Access;
    end record;
@@ -289,7 +343,7 @@ private
       ID : Raw.Kernel := Raw.Null_Kernel;
       Entries : Entry_Access;
       Tracked : Tracked_Entry_Limit := 0;
-      Pending : Raw.Mem := Raw.Null_Mem;
+      Pending : Reference;
    end record;
 
    overriding procedure Finalize (Owner : in out Kernel);

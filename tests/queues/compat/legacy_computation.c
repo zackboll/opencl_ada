@@ -440,5 +440,9 @@ REJECT(cl_int, clEnqueueCopyBufferToImage, (cl_command_queue, cl_mem, cl_mem, si
 REJECT(cl_int, clEnqueueFillImage, (cl_command_queue, cl_mem, const void *, const size_t *, const size_t *, cl_uint,
        const cl_event *, cl_event *), CL_INVALID_OPERATION)
 REJECT(cl_int, clReleaseEvent, (cl_event), CL_INVALID_OPERATION)
+REJECT(cl_sampler, clCreateSampler, (cl_context, cl_bool, cl_addressing_mode, cl_filter_mode, cl_int *), NULL)
+REJECT(cl_int, clRetainSampler, (cl_sampler), CL_INVALID_OPERATION)
+REJECT(cl_int, clReleaseSampler, (cl_sampler), CL_INVALID_OPERATION)
+REJECT(cl_int, clGetSamplerInfo, (cl_sampler, cl_sampler_info, size_t, void *, size_t *), CL_INVALID_OPERATION)
 REJECT(cl_int, clRetainCommandQueue, (cl_command_queue), CL_INVALID_OPERATION)
 REJECT(cl_int, clWaitForEvents, (cl_uint, const cl_event *), CL_INVALID_OPERATION)

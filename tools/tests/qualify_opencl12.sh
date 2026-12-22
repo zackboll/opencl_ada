@@ -74,6 +74,11 @@ timeout -k 5 45 "$scratch/opencl12_images"
 cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
     tests/qualification/opencl12_image_operations.c -lOpenCL -o "$scratch/opencl12_image_operations"
 timeout -k 5 45 "$scratch/opencl12_image_operations"
+cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
+    tests/qualification/opencl12_samplers.c -lOpenCL -o "$scratch/opencl12_samplers"
+for mode in keep image sampler; do
+    timeout -k 5 45 "$scratch/opencl12_samplers" "$mode"
+done
 
 live() (
     dir=$1; stem=$2; mode=$3; shift 3
@@ -94,4 +99,10 @@ live events event EVENT --baseline-only
 live transfers transfer TRANSFER --basic-only
 live images image IMAGE --oclgrind-21.10
 live image_operations image_ops IMAGE_OPERATION
+(
+    cd "$root/tests/samplers"
+    alr -n build -- -XSAMPLER_TEST_MODE=live
+    timeout -k 5 90 ./bin/image_kernel_live
+    printf 'PASS: OpenCL 1.2 live image kernels\n'
+)
 sh tools/tests/qualify_consumer.sh --legacy-only

@@ -23,7 +23,7 @@ DEPENDENCIES = {
     "$range": "clGetMemObjectInfo clGetCommandQueueInfo CL_MEM_SIZE CL_MEM_CONTEXT CL_QUEUE_CONTEXT",
     "$dependencies": "clGetEventInfo CL_EVENT_CONTEXT",
     "$observe": "clGetEventInfo CL_EVENT_COMMAND_EXECUTION_STATUS",
-    "$argument": "clSetKernelArg clGetKernelInfo clReleaseMemObject CL_KERNEL_NUM_ARGS",
+    "$argument": "clSetKernelArg clGetKernelInfo clReleaseMemObject clReleaseSampler CL_KERNEL_NUM_ARGS",
     "$dispatch": (
         "clEnqueueNDRangeKernel clGetKernelInfo clGetProgramBuildInfo clGetCommandQueueInfo "
         "clGetDeviceInfo clGetKernelWorkGroupInfo CL_KERNEL_NUM_ARGS CL_KERNEL_CONTEXT CL_KERNEL_PROGRAM "
@@ -78,7 +78,7 @@ OPTIONAL_WITNESSES = {
     "profiling-enabled": "profiling",
     # An optional device capability, independent of any core version floor.
     # Each image package needs its own operation-specific live witness.
-    "image-support": ("image", "image-operations"),
+    "image-support": ("image", "image-operations", "image-arguments", "sampler"),
 }
 
 

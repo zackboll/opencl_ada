@@ -6,6 +6,7 @@ clCreateContextFromType
 clCreateImage
 clCreateKernel
 clCreateProgramWithSource
+clCreateSampler
 clEnqueueBarrierWithWaitList
 clEnqueueCopyBuffer
 clEnqueueCopyBufferToImage
@@ -37,6 +38,7 @@ clGetPlatformIDs
 clGetPlatformInfo
 clGetProgramBuildInfo
 clGetProgramInfo
+clGetSamplerInfo
 clGetSupportedImageFormats
 clReleaseCommandQueue
 clReleaseContext
@@ -44,7 +46,9 @@ clReleaseEvent
 clReleaseKernel
 clReleaseMemObject
 clReleaseProgram
+clReleaseSampler
 clRetainCommandQueue
 clRetainMemObject
+clRetainSampler
 clSetKernelArg
 clWaitForEvents

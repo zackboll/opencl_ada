@@ -34,6 +34,8 @@ CONTRACTS = {
     "OpenCL.Images": ("optional device capability", "not implied by", "not proof", "best-effort",
                       "may have modified"),
     "OpenCL.Images.Operations": ("Completion_Unknown", "can block indefinitely", "No host staging", "out-of-order"),
+    "OpenCL.Samplers": ("deprecated in 2.0", "CL_INVALID_OPERATION", "rejected locally", "best-effort",
+                        "Inconsistent_Response"),
     "OpenCL.Programs": ("failed release leaves the owner open for retry", "May block for an implementation-dependent duration"),
     "OpenCL.Kernels": ("release failure", "cleanup", "synchronize"),
     "OpenCL.Execution": ("Finish can wait indefinitely", "any original native query error"),

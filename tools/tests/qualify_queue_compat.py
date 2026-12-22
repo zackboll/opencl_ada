@@ -84,7 +84,7 @@ class Fixtures:
         self.clean_env = {key: value for key, value in os.environ.items()
                           if key not in {"LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT", "OPENCL_TEST_RESOLVER"}}
         self.inventory = set((QUEUE_TESTS / "compat/baseline.txt").read_text().split())
-        require(len(self.inventory) == 50, "expected the independent 50-command inventory")
+        require(len(self.inventory) == 54, "expected the independent 54-command inventory")
         headers = ROOT / "upstream/khronos/headers"
         for label, level, source, expected in (
             ("legacy", "120", "loader.c", FOCUSED_EXPORTS),

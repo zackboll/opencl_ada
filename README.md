@@ -9,6 +9,7 @@ and nonblocking host transfers, synchronous device-side buffer copy and fill,
 bounded host access to blocking buffer mappings, two-dimensional images
 with capability and format discovery, blocking region transfers and
 synchronous device-side image copy, fill and buffer/image transfers,
+samplers with typed image and sampler kernel arguments,
 source programs with synchronous compilation and bounded
 diagnostics, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
@@ -241,6 +242,19 @@ See the [image operation contract](docs/architecture.md#managed-image-operations
 
 ```sh
 (cd examples/image_operations && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+```
+
+The [image kernel example](examples/image_kernels/src/opencl_image_kernels.adb)
+binds a managed image, sampler and buffer to a kernel, closes the image and
+sampler owners, runs the kernel and checks every output byte.
+`OpenCL.Samplers` creates samplers with `clCreateSampler` and
+`Set_Argument` passes image and sampler handles. The kernel owner keeps its
+own reference to each; the OpenCL C signature is not checked. See the
+[sampler and image argument contract](docs/architecture.md#managed-samplers-and-image-arguments),
+including its in-flight sampler lifetime limits.
+
+```sh
+(cd examples/image_kernels && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
 The [managed program example](examples/programs/src/opencl_managed_program.adb)

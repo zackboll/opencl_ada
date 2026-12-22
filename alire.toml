@@ -73,3 +73,8 @@ command = ["sh", "run.sh"]
 type = "test"
 directory = "tests/image_operations"
 command = ["sh", "run.sh"]
+
+[[actions]]
+type = "test"
+directory = "tests/samplers"
+command = ["sh", "run.sh"]

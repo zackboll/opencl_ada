@@ -29,6 +29,36 @@ jobs:
           python3 tools/generate_bindings.py --check
           python3 tools/tests/validate_managed_compatibility.py
           python3 tools/tests/qualify_compatibility_inventory.py -v
+  # OPENCL-019 controls run beside the native job: the x86-64 native job last
+  # took 34m53s (run 50973137662) of its unchanged 40-minute limit.
+  sampler-controls:
+    name: Sampler negative controls (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the OpenCL loader, headers and CPU implementation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ocl-icd-opencl-dev pocl-opencl-icd
+      - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
+        with:
+          version: '2.1.1'
+          cache: false
+      - name: Exercise sampler, image argument ownership and in-flight lifetime negative controls
+        run: |
+          alr -n build
+          python3 tools/tests/qualify_sampler_mutations.py
   linux:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
@@ -70,6 +100,7 @@ jobs:
           python3 tools/tests/verify_event_loader.py
           python3 tools/tests/verify_transfer_loader.py
           python3 tools/tests/verify_image_loader.py
+          python3 tools/tests/verify_sampler_loader.py
       - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
         with:
           version: '2.1.1'
@@ -111,6 +142,11 @@ jobs:
       - name: Repeat deterministic image copy, fill and buffer transfer scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/image_operations/bin/image_ops_mock || exit; done
+      - name: Repeat deterministic sampler, mixed-argument and argument lifetime scenarios 20 times
+        run: |
+          for suite in sampler_mock mixed_mock lifetime_mock; do
+            for i in $(seq 20); do timeout -k 5 30 ./tests/samplers/bin/$suite || exit; done
+          done
       - name: Repeat deterministic program scenarios 20 times
         run: |
           for i in $(seq 20); do timeout 30 ./tests/programs/bin/program_mock || exit; done
@@ -132,7 +168,7 @@ jobs:
       - name: Repeat deferred host-memory transfer scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/transfers/bin/transfer_mock || exit; done
-      - name: Build the Ada-only distribution and run all seventeen independent Alire consumers
+      - name: Build the Ada-only distribution and run all eighteen independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
@@ -201,7 +237,8 @@ jobs:
             81d914ed123acb57878750803d8bb1f867b8f182 \
             13822f2986d9318a7d9ec2e6aec35c31e9da6a77 \
             24f49e4bf6e48a69972202b240d9480e231d0fe1 \
-            30125a91dafe63105aae116c9adb25f5a50799fc
+            30125a91dafe63105aae116c9adb25f5a50799fc \
+            48bca2ca8aab5580f8fb92925e3f9fceb576e266
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

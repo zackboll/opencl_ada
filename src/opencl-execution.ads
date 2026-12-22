@@ -96,6 +96,9 @@ package OpenCL.Execution is
    --  establish dependencies before calling; Finish does not create them.
    --  On Completion_Unknown, do not assume output is ready or resubmit. Keep
    --  the queue open and explicitly Finish it before conflicting operations.
+   --  In that case only, one reference to each sampler argument is retained and
+   --  never released, so that replacing or closing the kernel cannot free a
+   --  sampler which the unfinished command may still read.
    --  Native release is not cancellation. Callers synchronize execution with
    --  argument mutation, closure, finalization and conflicting buffer use.
    --  @param Queue An open queue whose device has the kernel's executable.
