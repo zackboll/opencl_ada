@@ -1,0 +1,45 @@
+--  SPDX-License-Identifier: Apache-2.0
+with "opencl_ada";
+
+project Image_Tests is
+   type Mode is ("abi", "mock", "live");
+   Target : Mode := external ("IMAGE_TEST_MODE", "abi");
+   for Object_Dir use "obj/" & Target;
+   for Exec_Dir use "bin";
+   for Source_Dirs use (Target);
+   for Main use ("image_" & Target & ".adb");
+   case Target is
+      when "abi" | "mock" =>
+         for Languages use ("Ada", "C");
+      when "live" =>
+         for Languages use ("Ada");
+   end case;
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnata");
+      for Default_Switches ("C") use
+        ("-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread",
+         "-I" & OpenCL_Ada'Project_Dir & "upstream/khronos/headers");
+   end Compiler;
+
+   Image_Wrappers := ("-Wl,--wrap=clCreateImage", "-Wl,--wrap=clCreateImage2D", "-Wl,--wrap=clCreateImage3D",
+                      "-Wl,--wrap=clGetSupportedImageFormats", "-Wl,--wrap=clGetImageInfo",
+                      "-Wl,--wrap=clEnqueueReadImage", "-Wl,--wrap=clEnqueueWriteImage");
+   package Linker is
+      case Target is
+         when "abi" =>
+            for Default_Switches ("Ada") use Image_Wrappers;
+         when "mock" =>
+            --  The legacy constructors are wrapped so that any managed use aborts.
+            for Default_Switches ("Ada") use Image_Wrappers &
+              ("-pthread", "-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetDeviceIDs", "-Wl,--wrap=clGetDeviceInfo",
+               "-Wl,--wrap=clCreateContextFromType", "-Wl,--wrap=clRetainContext", "-Wl,--wrap=clReleaseContext",
+               "-Wl,--wrap=clCreateCommandQueue", "-Wl,--wrap=clRetainCommandQueue",
+               "-Wl,--wrap=clReleaseCommandQueue", "-Wl,--wrap=clGetCommandQueueInfo", "-Wl,--wrap=clFlush",
+               "-Wl,--wrap=clFinish", "-Wl,--wrap=clRetainMemObject", "-Wl,--wrap=clReleaseMemObject",
+               "-Wl,--wrap=clGetMemObjectInfo");
+         when "live" =>
+            null;
+      end case;
+   end Linker;
+end Image_Tests;

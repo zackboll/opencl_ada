@@ -50,6 +50,17 @@ for phrase in 'FINALIZATION MAY BLOCK INDEFINITELY' 'never resubmitted' 'immedia
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed buffer mapping'
+page=$(grep -ilF '<h1>OpenCL.Images</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Image Create_2D Close Is_Open Borrow Width Height Format Element_Size Reference_Count \
+              Associated_Context Supports_Images Max_2D_Size Supported_Formats Managed_Format \
+              Managed_Element_Size Write Read Transfer_Result Transfer_Step; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'optional device capability' 'not proof' 'may have modified' 'No other constructor is ever tried'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes managed images and the capability contract'
 for package in OpenCL.Discovery.Versions OpenCL.Discovery.Platforms OpenCL.Discovery.Devices; do
     page=$(grep -ilF "<h1>$package</h1>" "$out"/*.html)
     case "$package" in

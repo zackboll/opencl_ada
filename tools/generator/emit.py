@@ -2,7 +2,7 @@
 """Assemble the selected binding and return the identities actually emitted."""
 
 from . import commands, policy, target
-from .ada_types import NativeFloat, NativeInteger, Scalar, SizeRecord, VersionRecord, resolve
+from .ada_types import FieldRecord, NativeFloat, NativeInteger, Scalar, SizeRecord, VersionRecord, resolve
 from .constants import literal
 from .dependencies import order
 from .model import RegistryError
@@ -179,7 +179,91 @@ MEMORY_DOCS["clEnqueueUnmapMemObject"] = [
     "@param Memory The mapped live memory object in the queue's context.",
     "@param Mapped_Ptr The exact address returned by the matching map.", *_WAIT_DOCS]
 
+_IMAGE_CREATE_TAIL = ["@param Host_Ptr Null, or host storage only with USE_HOST_PTR or COPY_HOST_PTR.",
+                      "@param Errcode_Ret Optional writable status storage.",
+                      "@return One owned image reference, or Null_Mem on failure."]
+_IMAGE_LEGACY = ["@param On_Context The native parent context.",
+                 "@param Flags Native memory flags; zero selects CL_MEM_READ_WRITE.",
+                 "@param Format Address of one Image_Format, read during the call.",
+                 "@param Image_Width Width in pixels, at least 1.",
+                 "@param Image_Height Height in pixels, at least 1."]
+MEMORY_DOCS["clCreateImage"] = [
+    "Create an image object (core 1.2). Fails with CL_INVALID_OPERATION if no",
+    "device in the context supports images; a version report is not proof.",
+    "@param On_Context The native parent context.",
+    "@param Flags Native memory flags; zero selects CL_MEM_READ_WRITE.",
+    "@param Format Address of one Image_Format, read during the call.",
+    "@param Descriptor Address of one Image_Desc; Num_Mip_Levels and Num_Samples",
+    "   must be zero and Mem_Object null except for image-from-memory types.",
+    *_IMAGE_CREATE_TAIL]
+MEMORY_DOCS["clCreateImage2D"] = [
+    "Create a 2D image (OpenCL 1.0; deprecated by 1.2 in favor of Create_Image).", *_IMAGE_LEGACY,
+    "@param Image_Row_Pitch Zero when Host_Ptr is null; otherwise zero or a",
+    "   multiple of the element size at least width times element size.",
+    *_IMAGE_CREATE_TAIL]
+MEMORY_DOCS["clCreateImage3D"] = [
+    "Create a 3D image (OpenCL 1.0; deprecated by 1.2 in favor of Create_Image).", *_IMAGE_LEGACY,
+    "@param Image_Depth Depth in pixels, greater than 1.",
+    "@param Image_Row_Pitch Zero when Host_Ptr is null; else zero or a valid row pitch.",
+    "@param Image_Slice_Pitch Zero when Host_Ptr is null; else zero or a multiple",
+    "   of the row pitch at least row pitch times height.",
+    *_IMAGE_CREATE_TAIL]
+MEMORY_DOCS["clGetSupportedImageFormats"] = [
+    "List the union of formats supported by all devices in the context for",
+    "one image type and access mode (core 1.0). Presence does not prove that",
+    "every device in a multi-device context supports the format. The list is",
+    "empty when no device supports images.",
+    "@param On_Context The native context.",
+    "@param Flags Kernel access to query, e.g. CL_MEM_READ_WRITE.",
+    "@param Image_Type An image Mem_Object_Type value.",
+    "@param Num_Entries Capacity of Image_Formats; zero for a count query.",
+    "@param Image_Formats Null, or access to the first of Num_Entries records.",
+    "@param Num_Image_Formats Optional writable total count.",
+    "@return The native OpenCL status."]
+MEMORY_DOCS["clGetImageInfo"] = [
+    "Image-specific metadata query (core 1.0). CL_IMAGE_FORMAT returns one",
+    "Image_Format; the size and pitch selectors return native size_t.", *INFO_COMMENT,
+    "@param Item A live native image.",
+    "@param Param_Name Selector determining the native value layout.",
+    "@param Param_Value_Size Capacity in bytes (zero for a size query).",
+    "@param Param_Value Writable aligned storage or System.Null_Address.",
+    "@param Param_Value_Size_Ret Optional writable byte count.",
+    "@return The native OpenCL status."]
+for _direction, _access, _pitch in (("Read", "Writable destination", ""), ("Write", "Read-only source", "Input_")):
+    MEMORY_DOCS[f"clEnqueue{_direction}Image"] = [
+        f"Enqueue an image {_direction.lower()} (core 1.0). Origin and Region each address",
+        "three contiguous native size_t values, in pixels (and slices or layers).",
+        "For a 2D image Origin (2) must be 0 and Region (2) must be 1.",
+        "A blocking call returns only after host memory may be reused or read.",
+        "@param Item A live host command queue in the image's context.",
+        "@param Image A live image.",
+        f"@param Blocking_{_direction} CL_TRUE or CL_FALSE.",
+        "@param Origin Pixel origin X, Y, Z (or array index).",
+        "@param Region Width, height and depth in pixels; none may be zero.",
+        f"@param {_pitch}Row_Pitch Host bytes per row, or zero for width times element size.",
+        f"@param {_pitch}Slice_Pitch Host bytes per slice; must be zero for 1D and 2D images.",
+        f"@param Ptr {_access}; must remain valid until completion.", *_WAIT_DOCS]
+
 TYPE_COMMENTS = {
+    "cl_channel_order": "Native image channel order, including values unknown to this binding.",
+    "cl_channel_type": "Native image channel data type, including values unknown to this binding.",
+    "cl_image_info": "Selector for the type and layout of image information.",
+    "cl_image_format": "Image channel order and data type (core 1.0).\n"
+                       "   --  @field Image_Channel_Order Native cl_channel_order value.\n"
+                       "   --  @field Image_Channel_Data_Type Native cl_channel_type value.",
+    "cl_image_desc": "Image type and dimensions for Create_Image (core 1.2). The pinned cl.h\n"
+                     "   --  declares the final member as `buffer`, or as an anonymous union of\n"
+                     "   --  `buffer` and `mem_object` (OpenCL 2.0); every form is one cl_mem.\n"
+                     "   --  @field Image_Type An image Mem_Object_Type value.\n"
+                     "   --  @field Image_Width Width in pixels.\n"
+                     "   --  @field Image_Height Height in pixels (2D, 2D array and 3D images).\n"
+                     "   --  @field Image_Depth Depth in pixels (3D images).\n"
+                     "   --  @field Image_Array_Size Number of images (image arrays).\n"
+                     "   --  @field Image_Row_Pitch Row pitch in bytes; zero without a host pointer.\n"
+                     "   --  @field Image_Slice_Pitch Slice pitch in bytes; zero without a host pointer.\n"
+                     "   --  @field Num_Mip_Levels Must be zero in core OpenCL.\n"
+                     "   --  @field Num_Samples Must be zero.\n"
+                     "   --  @field Mem_Object Null, or the buffer or image providing storage.",
     "cl_buffer_create_type": "Selector for the layout of sub-buffer creation information.",
     "cl_map_flags": "Full-width unsigned map flag bitfield (core 1.0).",
     "cl_buffer_region": "Sub-buffer origin and size in bytes, both native size_t (core 1.1).\n"
@@ -342,9 +426,15 @@ def raw(registry, pins):
             if "size_t" not in names:
                 raise RegistryError(f"{name}: select Ada mapping for size_t")
             return ("size_t",)
+        if isinstance(representation, FieldRecord):
+            missing = sorted({c_type for _, _, c_type in representation.members} - names.keys())
+            if missing:
+                raise RegistryError(f"{name}: select Ada mappings for {', '.join(missing)}")
+            return tuple(dict.fromkeys(c_type for _, _, c_type in representation.members))
         return tuple(dep for dep in chain[:-1] if dep in names)
 
     private = []
+    conventions = []
     seen_tags = set()
     handles = False
     for name in order(names, selected_parents):
@@ -386,6 +476,22 @@ def raw(registry, pins):
             lines += ["", f"   type {ada} is record",
                       *(f"      {member:<{width}} : {names['size_t']};" for member in members),
                       "   end record with Convention => C;"]
+        elif isinstance(representation, FieldRecord):
+            if name in nulls:
+                raise RegistryError(f"{name}: null handle selected for a record type")
+            handles = False
+            fields = Namespace()
+            members = [(fields.claim(key, candidate=key, override=override), names[c_type])
+                       for key, override, c_type in representation.members]
+            width = max(len(member) for member, _ in members)
+            # A handle member's full view is private; the aspect would freeze
+            # the record first, so give its C convention in the private part.
+            deferred = any(c_type in policy.NULL_HANDLES for _, _, c_type in representation.members)
+            lines += ["", f"   type {ada} is record",
+                      *(f"      {member:<{width}} : {typ};" for member, typ in members),
+                      "   end record;" if deferred else "   end record with Convention => C;"]
+            if deferred:
+                conventions.append(f"   pragma Convention (C, {ada});")
         else:
             if representation.target in seen_tags:
                 raise RegistryError(f"{name}: selected handles must have distinct C struct tags")
@@ -476,5 +582,5 @@ def raw(registry, pins):
         lines.extend(f"   --  {line}" for line in MEMORY_DOCS.get(name, ()))
         lines.extend(f"   --  {line}" for line in PROGRAM_DOCS.get(name, ()))
         emitted["command"][name] = ada
-    lines += ["", "private", *private, "end OpenCL.Raw;", ""]
+    lines += ["", "private", *private, *conventions, "end OpenCL.Raw;", ""]
     return "\n".join(lines), emitted, required

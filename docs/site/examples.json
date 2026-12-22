@@ -51,6 +51,13 @@
     "excerpt": ["      --  Bounded blocking map; the native address is never exposed.", "   end Update_Window;"]
   },
   {
+    "id": "image_objects", "title": "Discover image support and transfer pixels", "milestone": 17,
+    "contract": "managed-images",
+    "description": "Select a device by its image capability and a format from the context's supported list, create an 8x6 RGBA image, write all pixels and then a 3x2 region with blocking transfers, read the image back and check every byte.",
+    "note": "Image support is an optional device capability; an OpenCL version is not proof of it. A device without images is reported as a capability limitation, not a result. Transfers are tightly packed, use no conversions, and are allowed only for reviewed formats whose element size matches the native query.",
+    "excerpt": ["      I.Create_2D (Image, Context, Format, Width, Height, I.Read_Write, Result);", "      I.Close (Image, Result);"]
+  },
+  {
     "id": "programs", "title": "Build OpenCL C from source", "milestone": 8,
     "contract": "managed-source-programs",
     "description": "Create two source programs and build them for an explicit CPU device. One source intentionally fails to compile, so the example demonstrates native build status and per-device diagnostic retrieval.",

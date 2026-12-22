@@ -6,7 +6,8 @@ An Apache-2.0 Ada 2022 library for the host side of OpenCL. The first
 development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
 and nonblocking host transfers, synchronous device-side buffer copy and fill,
-bounded host access to blocking buffer mappings,
+bounded host access to blocking buffer mappings, two-dimensional images
+with capability and format discovery and blocking region transfers,
 source programs with synchronous compilation and bounded
 diagnostics, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
@@ -205,6 +206,26 @@ pinned or faster. See the [qualification record](docs/qualification/opencl-016.m
 
 ```sh
 (cd examples/buffer_mapping && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+```
+
+The [image example](examples/image_objects/src/opencl_image_objects.adb)
+selects a device by `OpenCL.Images.Supports_Images`, lists the context's
+supported 2D read/write formats and picks `RGBA`/`UNSIGNED_INT8` only if it is
+listed. It creates an 8x6 image with `Create_2D`, writes every pixel and then a
+3x2 region with blocking transfers, reads the image back and checks all 192
+bytes against an independent host calculation, then closes every owner. A
+device without images is reported as a capability limitation, not as a result.
+Images are optional per device: an OpenCL 3.x version report is not proof of
+image support, and a listed format is only the union over the context's
+devices. `Create_2D` uses only the OpenCL 1.2 `clCreateImage` and never falls
+back to the deprecated constructors, which are available in `OpenCL.Raw`.
+Managed transfers are tightly packed and allowed only for four reviewed
+formats whose element size matches the native query; there are no hidden
+allocations or conversions. See the [image contract](docs/architecture.md#managed-images)
+and the [qualification record](docs/qualification/opencl-017.md).
+
+```sh
+(cd examples/image_objects && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
 The [managed program example](examples/programs/src/opencl_managed_program.adb)

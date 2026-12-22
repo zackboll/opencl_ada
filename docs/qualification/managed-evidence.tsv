@@ -13,6 +13,10 @@ buffer|PASS|PASS|buffer_live/buffer_live|-
 buffer-open-unobserved|NOT_EXECUTED|NOT_EXECUTED|-/-|Used in live operations, but no independent buffer owner predicate assertion.
 buffer-commands|NOT_EXECUTED|NOT_EXECUTED|buffer_live/buffer_live|Added after the retained COMPAT-003 runs; OPENCL-015 local PoCL and Oclgrind results are in opencl-015.md and are not promoted into these runs.
 buffer-mapping|NOT_EXECUTED|NOT_EXECUTED|buffer_live/buffer_live|Added after the retained COMPAT-003 runs; OPENCL-016 local PoCL and Oclgrind results are in opencl-016.md and are not promoted into these runs.
+image-capability|NOT_EXECUTED|NOT_EXECUTED|image_live/image_live|Added after the retained COMPAT-003 runs; OPENCL-017 local PoCL and Oclgrind results are in opencl-017.md and are not promoted into these runs.
+image|NOT_EXECUTED|NOT_EXECUTED|image_live/image_live|Added after the retained COMPAT-003 runs; OPENCL-017 local PoCL and Oclgrind results are in opencl-017.md and are not promoted into these runs. Requires CL_DEVICE_IMAGE_SUPPORT; a version report is not a witness.
+image-host|NOT_EXECUTED|NOT_EXECUTED|image_mock/image_mock|Host-only format policy; deterministic checks only, no independent runtime effect is claimed.
+image-detail|NOT_EXECUTED|NOT_EXECUTED|-/-|Image finalization and the open predicate are fixture-only; no live witness is claimed.
 program|PASS|PASS|program_live/program_live|-
 kernel|PASS|PASS|kernel_live/kernel_live|Built-program operation paths only; negative cases have a separate disposition.
 kernel-attributes|FAIL|PASS|opencl12_native/kernel_live|The final simulator C probe reproduces invalid attributed bytes. The targeted Ada live run skips that case; empty attributes pass.

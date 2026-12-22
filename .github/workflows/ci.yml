@@ -42,7 +42,9 @@ jobs:
           - runner: ubuntu-24.04-arm
             name: Ada 2022 / PoCL (AArch64)
             arch: aarch64
-    timeout-minutes: 25
+    # Measured on PR #21 (run 50738039447): AArch64 completed in 22m08s;
+    # x86-64 was cancelled at the former 25-minute limit with four steps left.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,7 +59,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ocl-icd-opencl-dev pocl-opencl-icd
-      - name: Verify required queue, buffer, mapping, program, kernel, argument, execution and event symbols in the system OpenCL loader
+      - name: Verify required queue, buffer, mapping, image, program, kernel, argument, execution and event symbols in the system OpenCL loader
         run: |
           python3 tools/tests/verify_queue_loader.py
           python3 tools/tests/verify_buffer_loader.py
@@ -67,6 +69,7 @@ jobs:
           python3 tools/tests/verify_execution_loader.py
           python3 tools/tests/verify_event_loader.py
           python3 tools/tests/verify_transfer_loader.py
+          python3 tools/tests/verify_image_loader.py
       - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
         with:
           version: '2.1.1'
@@ -102,6 +105,9 @@ jobs:
       - name: Repeat deterministic mapped-region scenarios 20 times
         run: |
           for i in $(seq 20); do timeout 30 ./tests/buffers/bin/buffer_map || exit; done
+      - name: Repeat deterministic image scenarios 20 times
+        run: |
+          for i in $(seq 20); do timeout 30 ./tests/images/bin/image_mock || exit; done
       - name: Repeat deterministic program scenarios 20 times
         run: |
           for i in $(seq 20); do timeout 30 ./tests/programs/bin/program_mock || exit; done
@@ -172,6 +178,8 @@ jobs:
         run: python3 tools/tests/qualify_buffer_operation_mutations.py
       - name: Exercise buffer mapping ABI, permission, lifetime and unmap state-machine controls
         run: python3 tools/tests/qualify_buffer_mapping_mutations.py
+      - name: Exercise image ABI, layout, format policy, transfer validation and ownership controls
+        run: python3 tools/tests/qualify_image_mutations.py
       - name: Verify exact prior Raw declarations, license and pins
         run: |
           git fetch --no-tags --depth=1 origin \
@@ -186,7 +194,8 @@ jobs:
             703e7ae9784566187292f5d426c209e4d0155fd8 \
             de3f1a4b9516d793a906461d24e3a4d6589d9ad8 \
             81d914ed123acb57878750803d8bb1f867b8f182 \
-            13822f2986d9318a7d9ec2e6aec35c31e9da6a77
+            13822f2986d9318a7d9ec2e6aec35c31e9da6a77 \
+            24f49e4bf6e48a69972202b240d9480e231d0fe1
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

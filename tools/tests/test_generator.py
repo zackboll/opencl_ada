@@ -958,3 +958,134 @@ class PinnedRegistryTests(unittest.TestCase):
         # CL_MAP_WRITE_INVALIDATE_REGION is required by the 1.2 feature, not 1.0.
         self.assertEqual([m.owner for m in self.api.memberships["enum", "CL_MAP_WRITE_INVALIDATE_REGION"]
                           if m.kind == "feature" and m.action == "require"], ["CL_VERSION_1_2"])
+
+    # OPENCL-017: image objects.
+
+    def test_image_command_signatures_and_membership(self):
+        event = ["UInt", "access constant Event", "access Event"]
+        transfer = ["Command_Queue", "Mem", "Bool", "access constant Size_T", "access constant Size_T",
+                    "Size_T", "Size_T", "System.Address", *event]
+        for name, version, suffix, result, lowered in (
+            ("clCreateImage", "1_2", "1_2", "Mem", ["Context", "Mem_Flags", "access constant Image_Format",
+                                                  "access constant Image_Desc", "System.Address", "access Int"]),
+            ("clCreateImage2D", "1_0", "1_1_DEPRECATED", "Mem",
+             ["Context", "Mem_Flags", "access constant Image_Format", "Size_T", "Size_T", "Size_T",
+              "System.Address", "access Int"]),
+            ("clCreateImage3D", "1_0", "1_1_DEPRECATED", "Mem",
+             ["Context", "Mem_Flags", "access constant Image_Format", *["Size_T"] * 5, "System.Address",
+              "access Int"]),
+            ("clGetSupportedImageFormats", "1_0", "1_0", "Int",
+             ["Context", "Mem_Flags", "Mem_Object_Type", "UInt", "access Image_Format", "access UInt"]),
+            ("clGetImageInfo", "1_0", "1_0", "Int",
+             ["Mem", "Image_Info", "Size_T", "System.Address", "access Size_T"]),
+            ("clEnqueueReadImage", "1_0", "1_0", "Int", transfer),
+            ("clEnqueueWriteImage", "1_0", "1_0", "Int", transfer),
+        ):
+            with self.subTest(name=name):
+                cmd = self.api.commands[name]
+                self.assertIn(("suffix", "CL_API_SUFFIX__VERSION_" + suffix), cmd.annotations)
+                self.assertEqual([m.owner for m in self.api.memberships["command", name]
+                                  if m.kind == "feature" and m.action == "require"], ["CL_VERSION_" + version])
+                lowered_result, args = commands.lower(self.api, cmd)
+                self.assertEqual(lowered_result.render(policy.TYPES), result)
+                self.assertEqual([a.render(policy.TYPES) for a in args], lowered)
+        # Write sources are const void *; read destinations are writable.
+        self.assertTrue(self.api.commands["clEnqueueWriteImage"].parameters[7].type.const)
+        self.assertFalse(self.api.commands["clEnqueueReadImage"].parameters[7].type.const)
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertEqual(emitted["command"]["clCreateImage2D"], "Create_Image_2D")
+        self.assertIn("     (On_Context  : Context;\n      Flags       : Mem_Flags;\n"
+                      "      Format      : access constant Image_Format;\n"
+                      "      Descriptor  : access constant Image_Desc;\n", ada)
+
+    def test_image_records_match_reviewed_shapes(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertEqual((emitted["type"]["cl_image_format"], emitted["type"]["cl_image_desc"]),
+                         ("Image_Format", "Image_Desc"))
+        self.assertIn("   type Image_Format is record\n      Image_Channel_Order     : Channel_Order;\n"
+                      "      Image_Channel_Data_Type : Channel_Type;\n   end record with Convention => C;", ada)
+        self.assertIn("   type Image_Desc is record\n      Image_Type        : Mem_Object_Type;\n"
+                      + "".join(f"      {f:<17} : Size_T;\n" for f in ("Image_Width", "Image_Height", "Image_Depth",
+                                                                     "Image_Array_Size", "Image_Row_Pitch",
+                                                                     "Image_Slice_Pitch"))
+                      + "      Num_Mip_Levels    : UInt;\n      Num_Samples       : UInt;\n"
+                      "      Mem_Object        : Mem;\n   end record;\n", ada)
+        # The handle member's full view is private, so the C convention is
+        # given there, after the handle's completion (an aspect would freeze it).
+        private = ada[ada.index("\nprivate\n"):]
+        self.assertIn("   pragma Convention (C, Image_Desc);\nend OpenCL.Raw;", private)
+        self.assertLess(private.index("type Mem is new System.Address;"),
+                        private.index("pragma Convention (C, Image_Desc);"))
+        for scalar in ("Channel_Order", "Channel_Type", "Image_Info"):
+            self.assertIn(f"   type {scalar} is new Interfaces.Unsigned_32;", ada)
+        # Element types are declared before the records that use them.
+        self.assertLess(ada.index("type Channel_Type is"), ada.index("type Image_Format is record"))
+        self.assertLess(ada.index("type Mem is private"), ada.index("type Image_Desc is record"))
+        # The registry spelling of the union is the reviewed one, and is last.
+        desc = self.api.types["cl_image_desc"]
+        self.assertEqual((desc.raw_members, desc.raw_positions),
+                         (("union { cl_mem buffer; cl_mem mem_object; }",), (9,)))
+
+    def test_image_records_fail_closed(self):
+        types = dict(self.api.types)
+        desc, fmt = types["cl_image_desc"], types["cl_image_format"]
+        width, height = desc.fields[1], desc.fields[2]
+        swapped = (desc.fields[0], height, width, *desc.fields[3:])
+        narrowed = (desc.fields[0], replace(width, type=replace(width.type, base="cl_uint")), *desc.fields[2:])
+        for record, change, diagnostic in (
+            (desc, {"fields": swapped}, "unexpected record members"),
+            (desc, {"fields": narrowed}, "unexpected record members"),
+            (desc, {"fields": desc.fields[:-1]}, "unexpected record members"),
+            (desc, {"raw_members": ()}, "unexpected union member"),
+            (desc, {"raw_members": ("union { cl_mem buffer; cl_uint mem_object; }",)}, "unexpected union member"),
+            (desc, {"raw_positions": (0,)}, "unexpected union member or position"),
+            (fmt, {"fields": fmt.fields[::-1]}, "unexpected record members"),
+            (fmt, {"raw_members": ("union { cl_uint x; }",), "raw_positions": (2,)}, "unexpected unnamed"),
+        ):
+            types[record.name] = replace(record, **change)
+            with self.subTest(change=change), self.assertRaisesRegex(Unsupported, diagnostic):
+                emit.raw(replace(self.api, types=types), self.pins)
+            types[record.name] = record
+        # A narrowed channel scalar typedef is also rejected (only 32/64-bit).
+        types["cl_channel_order"] = replace(types["cl_channel_order"], target="cl_ushort")
+        with self.assertRaisesRegex(Unsupported, "unqualified fixed-width member"):
+            resolve(replace(self.api, types=types), "cl_image_format")
+
+    def test_image_records_are_pointer_only_declarators(self):
+        cmd = self.api.commands["clCreateImage"]
+        fmt = cmd.parameters[2]
+        by_value = replace(fmt, type=replace(fmt.type, pointers=0, const=False))
+        with self.assertRaisesRegex(Unsupported, "record command declarator"):
+            commands.lower(self.api, replace(cmd, parameters=(*cmd.parameters[:2], by_value, *cmd.parameters[3:])))
+        # A by-value record result, and (by the general rule) a record pointer result.
+        for pointers, diagnostic in ((0, "record command declarator"), (1, "pointer result")):
+            with self.subTest(pointers=pointers), self.assertRaisesRegex(Unsupported, diagnostic):
+                commands.lower(self.api, replace(cmd, result=replace(fmt.type, pointers=pointers, const=False)))
+
+    def test_image_constants(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        for name, line, owner in (
+            ("CL_RGBA", "Order_RGBA : constant Channel_Order := 16#10B5#;", "CL_VERSION_1_0"),
+            ("CL_Rx", "Order_Rx : constant Channel_Order := 16#10BA#;", "CL_VERSION_1_1"),
+            ("CL_UNORM_INT8", "Unorm_Int8 : constant Channel_Type := 16#10D2#;", "CL_VERSION_1_0"),
+            ("CL_FLOAT", "Float_Channel : constant Channel_Type := 16#10DE#;", "CL_VERSION_1_0"),
+            ("CL_MEM_OBJECT_IMAGE2D", "Mem_Object_Image2D : constant Mem_Object_Type := 16#10F1#;", "CL_VERSION_1_0"),
+            ("CL_MEM_OBJECT_IMAGE1D_BUFFER", "Mem_Object_Image1D_Buffer : constant Mem_Object_Type := 16#10F6#;",
+             "CL_VERSION_1_2"),
+            ("CL_IMAGE_FORMAT", "Image_Format_Info : constant Image_Info := 16#1110#;", "CL_VERSION_1_0"),
+            ("CL_IMAGE_ELEMENT_SIZE", "Image_Element_Size : constant Image_Info := 16#1111#;", "CL_VERSION_1_0"),
+            ("CL_DEVICE_IMAGE_SUPPORT", "Device_Image_Support : constant Device_Info := 16#1016#;", "CL_VERSION_1_0"),
+            ("CL_DEVICE_IMAGE2D_MAX_WIDTH", "Device_Image2D_Max_Width : constant Device_Info := 16#1011#;",
+             "CL_VERSION_1_0"),
+            ("CL_IMAGE_FORMAT_NOT_SUPPORTED", "Image_Format_Not_Supported : constant Int := -10;", "CL_VERSION_1_0"),
+            ("CL_INVALID_IMAGE_DESCRIPTOR", "Invalid_Image_Descriptor : constant Int := -65;", "CL_VERSION_1_2"),
+        ):
+            with self.subTest(name=name):
+                self.assertIn(name, emitted["enum"])
+                self.assertIn(line, ada)
+                self.assertEqual([m.owner for m in self.api.memberships["enum", name]
+                                  if m.kind == "feature" and m.action == "require"], [owner])
+        # No OpenCL 2.x image constant or the image-map command is selected.
+        for name in ("CL_sRGBA", "CL_DEPTH", "CL_ABGR", "CL_UNORM_INT_101010_2"):
+            self.assertNotIn(name, emitted["enum"])
+        self.assertNotIn("clEnqueueMapImage", emitted["command"])

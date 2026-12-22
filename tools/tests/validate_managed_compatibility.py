@@ -38,6 +38,7 @@ REQUIREMENTS = set("""
     loader:resolved-core allocation-limits valid-buffer-range online-compiler matching-OpenCL-C
     built-executable matching-kernel-parameter fp64-executable matching-local-parameter local-memory-budget
     supported-geometry profiling-enabled completed-command same-context-events dependency-list-budget staging-budget
+    image-support managed-format
 """.split())
 # Explicitly accepted real runtime witnesses, not mocks, linkage or version inference.
 # Changes to a witness's scope need review, not just edits to a status cell.
@@ -75,6 +76,8 @@ OPTIONAL_WITNESSES = {
     "fp64-executable": "execution",
     "loader:resolved-core": "modern-queue",
     "profiling-enabled": "profiling",
+    # An optional device capability, independent of any core version floor.
+    "image-support": "image",
 }
 
 

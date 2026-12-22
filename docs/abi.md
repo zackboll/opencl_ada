@@ -23,6 +23,9 @@ the Raw interfaces and caller responsibilities below are unchanged.
 | Writable `T *` | Nullable `access T` to one aliased object (or to the first element of contiguous storage); a thin pointer |
 | `const T *`, `const char *` | Thin nullable `access constant T` or `access constant Interfaces.C.char`; may designate the first element of contiguous storage |
 | `void *`, `const void *` | `System.Address`; represents `NULL` as `System.Null_Address`, not an access-to-address or an Ada array descriptor. Caller must honor pointee constness. |
+| `cl_channel_order`, `cl_channel_type`, `cl_image_info` | Distinct unsigned 32-bit types; unknown channel values are preserved, not rejected |
+| `cl_buffer_region`, `cl_image_format`, `cl_image_desc` | `Convention => C` records whose member order, spelling and declared types must match a reviewed shape exactly (`FIELD_RECORDS`/`SIZE_RECORDS`); any other shape is `Unsupported`, never translated generically. The oracle checks size, alignment and every field offset against `cl.h` |
+| `cl_image_desc` final member | `Mem_Object : Mem`. The registry spells an anonymous union of `cl_mem buffer` and `cl_mem mem_object`; `cl.h` declares it as that union (OpenCL 2.0 with anonymous-union support) or as a lone `buffer`. Every form is one `cl_mem`, so one handle field is layout-identical; the oracle checks the union alias offset |
 | Context error callback | `Context_Notify`, a nullable access-to-procedure with `Convention => C` and a native `Size_T` argument |
 
 The registry describes C types and shapes; [`target.py`](../tools/generator/target.py)
@@ -50,8 +53,11 @@ the exact integrated revision count as qualification.
 
 Managed code links directly only to core OpenCL 1.2 or earlier exports. The
 1.2 floor comes from `clEnqueueMarkerWithWaitList`,
-`clEnqueueBarrierWithWaitList` and `clEnqueueFillBuffer`; the mapping imports
-`clEnqueueMapBuffer` and `clEnqueueUnmapMemObject` are core 1.0. The generated Raw declarations remain intact:
+`clEnqueueBarrierWithWaitList`, `clEnqueueFillBuffer` and `clCreateImage`;
+the mapping imports `clEnqueueMapBuffer` and `clEnqueueUnmapMemObject` and the
+other four managed image imports are core 1.0. The deprecated
+`clCreateImage2D` and `clCreateImage3D` are Raw-only and never linked by the
+managed library. The generated Raw declarations remain intact:
 calling `OpenCL.Raw.Create_Command_Queue_With_Properties` directly still
 requires its core 2.0 export. Merely using other Raw declarations does not.
 

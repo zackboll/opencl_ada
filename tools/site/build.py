@@ -12,7 +12,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from qualify import (CATEGORIES, COUNTS, GNATDOC, PREFIX, REPO, ROOT, Page,
-                     api_packages, inventory, provenance, qualify, source_metadata)
+                     api_packages, excerpt_range, inventory, provenance, qualify, source_metadata)
 
 
 def export_revision(destination, revision):
@@ -84,9 +84,8 @@ def render_examples(source, info):
         excerpt = ""
         if "excerpt" in example:
             lines = ada.read_text(encoding="utf-8").splitlines()
-            start_marker, end_marker = example["excerpt"]
-            start = lines.index(start_marker)
-            end = lines.index(end_marker, start + 1) + (1 if key == "typed_discovery" else 0)
+            # Validated markers: a missing or reversed pair fails the build with a diagnostic.
+            _, start, end = excerpt_range(source, example)
             excerpt = ('<details><summary>Read the Ada excerpt</summary>'
                        f'<pre tabindex="0"><code>{escape(chr(10).join(lines[start:end]))}</code></pre></details>')
             reference += f"#L{start + 1}-L{end}"
@@ -184,7 +183,8 @@ def render_api(raw, directory, source, info):
         ("Base and Raw", lambda name: name in ("OpenCL", "OpenCL.Raw")),
         ("Typed results and discovery", lambda name: name.startswith(("OpenCL.Results", "OpenCL.Discovery"))),
         ("Owners and synchronous execution", lambda name: name in {
-            "OpenCL.Contexts", "OpenCL.Command_Queues", "OpenCL.Buffers", "OpenCL.Buffers.Mapping", "OpenCL.Programs",
+            "OpenCL.Contexts", "OpenCL.Command_Queues", "OpenCL.Buffers", "OpenCL.Buffers.Mapping", "OpenCL.Images",
+            "OpenCL.Programs",
             "OpenCL.Kernels", "OpenCL.Execution"}),
         ("Events, asynchronous execution and transfers", lambda name: name.startswith("OpenCL.Events")),
     )
@@ -231,7 +231,7 @@ def build(output):
         home = template.substitute(version=escape(info["version"]), license=source_url(info, "LICENSE"),
                                    raw_api=f"api/{raw_api}", architecture=source_url(info, "docs/architecture.md"),
                                    abi=source_url(info, "docs/abi.md"), roadmap=source_url(info, "docs/roadmap.md"),
-                                   qualification=source_url(info, "docs/qualification/opencl-016.md"),
+                                   qualification=source_url(info, "docs/qualification/opencl-017.md"),
                                    repo=REPO, issues=REPO + "/issues")
         write(output / "index.html", shell_page("Documentation", home, info, "Home"))
         (output / "examples").mkdir()
