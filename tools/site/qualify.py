@@ -158,6 +158,34 @@ def inventory(source):
     return report
 
 
+def excerpt_range(source, example):
+    """Resolve an example's excerpt markers to (Ada path, 0-based start, exclusive end).
+
+    Markers are exact source lines. The start marker must occur and the end
+    marker must occur after it; the end marker line is excluded except for
+    typed_discovery, whose excerpt closes with its final line.
+    """
+    key = example["id"]
+    (ada,) = (source / "examples" / key / "src").glob("*.adb")
+    where = f"excerpt for example {key!r} in {ada.relative_to(source).as_posix()}"
+    markers = example["excerpt"]
+    require(isinstance(markers, list) and len(markers) == 2 and all(isinstance(m, str) and m.strip() for m in markers),
+            f"{where}: expected [start line, end line] as two non-blank exact source lines")
+    start_marker, end_marker = markers
+    lines = ada.read_text(encoding="utf-8").splitlines()
+    starts = [n for n, line in enumerate(lines) if line == start_marker]
+    ends = [n for n, line in enumerate(lines) if line == end_marker]
+    require(starts, f"{where}: start marker {start_marker!r} is not an exact line of the source")
+    require(ends, f"{where}: end marker {end_marker!r} is not an exact line of the source")
+    start = starts[0]
+    following = [n for n in ends if n > start]
+    require(following, f"{where}: markers are reversed: end marker {end_marker!r} (line {ends[0] + 1}) "
+            f"does not follow start marker {start_marker!r} (line {start + 1}); select an excerpt "
+            "whose start line precedes its end line")
+    end = following[0] + (1 if key == "typed_discovery" else 0)
+    return ada, start, end
+
+
 def resolve_ref(page, ref, *, asset=False):
     # Use the actual Pages base path, including directory-index URL semantics.
     relative = page.removesuffix("index.html") if page in SITE_PAGES else page
@@ -256,6 +284,19 @@ def qualify(output, source, info, *, forbidden=()):
             "missing or duplicate example source links")
     for name in consumer_names:
         require(name in examples.ids and f"cd examples/{name} &&" in examples.text, f"missing example instructions: {name}")
+    catalog = json.loads((source / "docs/site/examples.json").read_text(encoding="utf-8"))
+    require(sorted(example["id"] for example in catalog) == sorted(consumer_names),
+            "examples.json must list every example consumer exactly once")
+    for example in catalog:
+        if "excerpt" not in example:
+            continue
+        ada, start, end = excerpt_range(source, example)
+        lines = ada.read_text(encoding="utf-8").splitlines()[start:end]
+        pinned = f'{REPO}/blob/{info["revision"]}/{ada.relative_to(source).as_posix()}#L{start + 1}-L{end}'
+        require(pinned in examples.labels["Ada source"],
+                f"excerpt link for {example['id']} does not cite source lines {start + 1}-{end}")
+        require(" ".join(" ".join(lines).split()) in examples.text,
+                f"published excerpt for {example['id']} differs from source lines {start + 1}-{end}")
     report = inventory(source)
     coverage = pages["coverage/index.html"]
     expected_tables = [[["Category", *(state.title() for state in COUNTS)]] + [
@@ -278,7 +319,15 @@ def controls(output, info):
         ("broken anchor", "broken internal anchor", lambda path: replace(path / "index.html", 'href="#getting-started"', 'href="#missing"')),
         ("private artifact", "publication file mismatch", lambda path: (path / "api/opencl-queries.html").touch()),
         ("wrong coverage", "coverage HTML inventory differs", lambda path: replace(path / "coverage/index.html", ">" + str(inventory(ROOT)["totals"]["commands"]["generated"]) + "</td>", ">0</td>")),
+        ("wrong excerpt line range", "excerpt link for image_objects does not cite source lines",
+         lambda path: replace(path / "examples/index.html", f"opencl_image_objects.adb#L{image[1] + 1}-L{image[2]}",
+                              f"opencl_image_objects.adb#L{image[1] + 2}-L{image[2]}")),
+        ("altered excerpt text", "published excerpt for image_objects differs from source lines",
+         lambda path: replace(path / "examples/index.html", "I.Create_2D (Image,", "I.Create_3D (Image,")),
     )
+    image = excerpt_range(ROOT, next(e for e in json.loads((ROOT / "docs/site/examples.json").read_text(encoding="utf-8"))
+                                     if e["id"] == "image_objects"))
+    excerpt_controls(image)
     for label, diagnostic, mutate in mutations:
         with TemporaryDirectory(prefix="opencl-doc-control-") as temp:
             site = Path(temp) / "site"
@@ -288,6 +337,36 @@ def controls(output, info):
                 qualify(site, ROOT, info)
             except ValueError as error:
                 require(diagnostic in str(error), f"{label} failed for the wrong reason: {error}")
+                print(f"PASS: rejected {label}: {error}")
+            else:
+                raise ValueError(f"negative control was not rejected: {label}")
+
+
+def excerpt_controls(image):
+    """Reject missing and reversed excerpt markers before any page is rendered."""
+    ada, start, end = image
+    lines = ada.read_text(encoding="utf-8").splitlines()
+    first, last = lines[start], lines[end]
+    # The reversed pair is the exact OPENCL-017 defect: a start after the end.
+    cases = (
+        ("reversed excerpt markers", ["                  if not Support.Value then", "   end Run;"],
+         "markers are reversed: end marker '   end Run;' (line"),
+        ("reversed valid markers", [last, first], "markers are reversed"),
+        ("missing start marker", ["      I.Create_3D (Image);", last], "start marker '      I.Create_3D (Image);' is not an exact line"),
+        ("missing end marker", [first, "   end Missing;"], "end marker '   end Missing;' is not an exact line"),
+        ("trimmed marker", [first.strip(), last], "is not an exact line of the source"),
+        ("one marker", [first], "expected [start line, end line]"),
+    )
+    for label, markers, diagnostic in cases:
+        with TemporaryDirectory(prefix="opencl-doc-excerpt-") as temp:
+            source = Path(temp)
+            (source / ada.relative_to(ROOT)).parent.mkdir(parents=True)
+            shutil.copy2(ada, source / ada.relative_to(ROOT))
+            try:
+                excerpt_range(source, {"id": "image_objects", "excerpt": markers})
+            except ValueError as error:
+                require(diagnostic in str(error) and "image_objects" in str(error),
+                        f"{label} failed for the wrong reason: {error}")
                 print(f"PASS: rejected {label}: {error}")
             else:
                 raise ValueError(f"negative control was not rejected: {label}")

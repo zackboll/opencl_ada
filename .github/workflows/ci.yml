@@ -42,7 +42,9 @@ jobs:
           - runner: ubuntu-24.04-arm
             name: Ada 2022 / PoCL (AArch64)
             arch: aarch64
-    timeout-minutes: 25
+    # Measured on PR #21 (run 50738039447): AArch64 completed in 22m08s;
+    # x86-64 was cancelled at the former 25-minute limit with four steps left.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

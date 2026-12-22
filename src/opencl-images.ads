@@ -107,9 +107,11 @@ package OpenCL.Images is
    --  union over all devices in the context, so a listed format is not proof
    --  that every device of a multi-device context supports it. An empty list
    --  (for example, when no device supports images) is a success. Unknown
-   --  channel values are preserved. A count that changes between the count
-   --  and fill calls is retried within Budget.Max_Attempts, then reported as
-   --  Retry_Exhausted. Storage is bounded by Budget.Max_Information_Bytes.
+   --  channel values are preserved. If the list grows between the count and
+   --  fill calls, the query is retried with the new count within
+   --  Budget.Max_Attempts, then reported as Retry_Exhausted. If it shrinks,
+   --  the validated written prefix of the new count is returned without
+   --  another retry. Storage is bounded by Budget.Max_Information_Bytes.
    --  @param On_Context An open context owner.
    --  @param Kind Image type to query.
    --  @param Mode Kernel access to query.

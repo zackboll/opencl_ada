@@ -12,7 +12,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from qualify import (CATEGORIES, COUNTS, GNATDOC, PREFIX, REPO, ROOT, Page,
-                     api_packages, inventory, provenance, qualify, source_metadata)
+                     api_packages, excerpt_range, inventory, provenance, qualify, source_metadata)
 
 
 def export_revision(destination, revision):
@@ -84,9 +84,8 @@ def render_examples(source, info):
         excerpt = ""
         if "excerpt" in example:
             lines = ada.read_text(encoding="utf-8").splitlines()
-            start_marker, end_marker = example["excerpt"]
-            start = lines.index(start_marker)
-            end = lines.index(end_marker, start + 1) + (1 if key == "typed_discovery" else 0)
+            # Validated markers: a missing or reversed pair fails the build with a diagnostic.
+            _, start, end = excerpt_range(source, example)
             excerpt = ('<details><summary>Read the Ada excerpt</summary>'
                        f'<pre tabindex="0"><code>{escape(chr(10).join(lines[start:end]))}</code></pre></details>')
             reference += f"#L{start + 1}-L{end}"
