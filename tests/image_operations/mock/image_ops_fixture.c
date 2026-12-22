@@ -7,7 +7,11 @@
  * makes, including any release, is added to a ledger that the test compares. A command is accepted only if
  * it matches the armed expectation, and its effect on the model's bytes is
  * applied only by a successful clFinish. Conditions that no valid managed
- * request can produce are checked independently and named first. */
+ * request can produce are checked independently and named first.
+ *
+ * Concurrent fills and image copies meet twice. Both callers are first held
+ * before either reads an argument, and the live storage they passed must be
+ * disjoint. Both are then held until each has inspected its own arguments. */
 #define CL_TARGET_OPENCL_VERSION 300
 #define CL_USE_DEPRECATED_OPENCL_1_2_APIS
 #include <CL/cl.h>
@@ -54,11 +58,18 @@ static _Thread_local struct {
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t arrived = PTHREAD_COND_INITIALIZER;
-static unsigned arrivals, generation;
+static unsigned arrivals, generation, comparisons;
 
+/* Storage one caller handed to a command: its address and extent only. */
+struct span { const void *base; size_t size; int color; };
+enum { SPANS = 3 };
+static struct { unsigned op; struct span spans[SPANS]; } callers[2];
+
+/* _Exit, because two concurrent callers may fail at once and exit() must not
+ * be entered twice. */
 static void check(int valid, const char *message)
 {
-    if (!valid) { fprintf(stderr, "image operation mock: %s\n", message); fflush(stderr); exit(1); }
+    if (!valid) { fprintf(stderr, "image operation mock: %s\n", message); fflush(NULL); _Exit(1); }
 }
 
 static void note(char call)
@@ -101,6 +112,15 @@ void ops_override_element(cl_mem item, size_t element) { s.element_item = item; 
 void ops_override_format(cl_mem item, cl_channel_order order, cl_channel_type type)
 { s.format_item = item; s.format_override = (cl_image_format){order, type}; }
 void ops_rendezvous(void) { s.rendezvous = 1; }
+unsigned ops_disjoint_meetings(void)
+{
+    check(pthread_mutex_lock(&lock) == 0, "rendezvous lock");
+    unsigned count = comparisons;
+    check(pthread_mutex_unlock(&lock) == 0, "rendezvous unlock");
+    return count;
+}
+/* A failed worker must not leave its peer held in a rendezvous. */
+void ops_abandon(void) { check(0, "concurrent worker failed"); }
 unsigned ops_commands(void) { return s.commands; }
 unsigned ops_pending(void) { return s.pending.op != 0; }
 void ops_load(cl_mem m, const unsigned char *in, size_t n)
@@ -247,13 +267,55 @@ cl_int CL_API_CALL __wrap_clGetImageInfo(cl_mem m, cl_image_info selector, size_
 }
 
 /* --- Commands ------------------------------------------------------------- */
-static void rendezvous(void)
+/* Two-caller barrier, entered with the lock held. The last to arrive runs
+ * `last` while the first is still held. */
+static void meet(void (*last)(void))
+{
+    unsigned current = generation;
+    if (++arrivals == 2) {
+        if (last) last();
+        arrivals = 0;
+        ++generation;
+        check(pthread_cond_broadcast(&arrived) == 0, "signal");
+    }
+    while (current == generation) check(pthread_cond_wait(&arrived, &lock) == 0, "rendezvous wait");
+}
+
+/* Both callers are still inside their commands, so every published range is
+ * live at once and no two of them, one from each caller, may intersect. */
+static void compare_storage(void)
+{
+    check(callers[0].op == callers[1].op, "concurrent callers met inside different commands");
+    for (unsigned i = 0; i < SPANS; ++i)
+        for (unsigned j = 0; j < SPANS; ++j) {
+            const struct span a = callers[0].spans[i], b = callers[1].spans[j];
+            if ((uintptr_t)a.base >= (uintptr_t)b.base + b.size || (uintptr_t)b.base >= (uintptr_t)a.base + a.size)
+                continue;
+            check(!a.color && !b.color, "concurrent fill callers share fill color storage");
+            check(callers[0].op != FILL, "concurrent fill callers share native geometry storage");
+            check(0, "concurrent copy callers share native geometry storage");
+        }
+    ++comparisons;
+}
+
+/* First meeting, before either caller reads any argument contents. */
+static void enter(unsigned op, const struct span spans[SPANS])
+{
+    if (!s.rendezvous) return;
+    for (unsigned i = 0; i < SPANS; ++i) check(spans[i].base != NULL, "concurrent argument missing");
+    check(pthread_mutex_lock(&lock) == 0, "rendezvous lock");
+    callers[arrivals].op = op;
+    memcpy(callers[arrivals].spans, spans, sizeof callers[arrivals].spans);
+    meet(compare_storage);
+    check(pthread_mutex_unlock(&lock) == 0, "rendezvous unlock");
+}
+
+/* Second meeting, after each caller has inspected all of its arguments. */
+static void leave(void)
 {
     if (!s.rendezvous) return;
     check(pthread_mutex_lock(&lock) == 0, "rendezvous lock");
-    unsigned current = generation;
-    if (++arrivals == 2) { arrivals = 0; ++generation; check(pthread_cond_broadcast(&arrived) == 0, "signal"); }
-    while (current == generation) check(pthread_cond_wait(&arrived, &lock) == 0, "rendezvous wait");
+    meet(NULL);
     check(pthread_mutex_unlock(&lock) == 0, "rendezvous unlock");
     s.rendezvous = 0;
 }
@@ -289,7 +351,7 @@ static cl_int accept(unsigned op)
 {
     const struct command e = s.expected;
     check(e.op == op, "unexpected command (local rejection bypassed)");
-    rendezvous();
+    leave();
     ++s.commands;
     note(" CTUL"[op]);
     s.expected.op = 0;
@@ -300,6 +362,9 @@ static cl_int accept(unsigned op)
 cl_int CL_API_CALL __wrap_clEnqueueCopyImage(cl_command_queue q, cl_mem source, cl_mem destination,
     const size_t *from, const size_t *to, const size_t *region, cl_uint count, const cl_event *list, cl_event *event)
 {
+    const struct span spans[SPANS] = {{from, 3 * sizeof *from, 0}, {to, 3 * sizeof *to, 0},
+                                      {region, 3 * sizeof *region, 0}};
+    enter(COPY, spans);
     admit(COPY, q, source, destination, count, list, event);
     check(source && source->is_image && destination->is_image && from && to && region, "copy image operands");
     if (s.expected.op == COPY) {
@@ -352,6 +417,9 @@ cl_int CL_API_CALL __wrap_clEnqueueCopyBufferToImage(cl_command_queue q, cl_mem 
 cl_int CL_API_CALL __wrap_clEnqueueFillImage(cl_command_queue q, cl_mem destination, const void *color,
     const size_t *to, const size_t *region, cl_uint count, const cl_event *list, cl_event *event)
 {
+    const struct span spans[SPANS] = {{color, sizeof(cl_uint4), 1}, {to, 3 * sizeof *to, 0},
+                                      {region, 3 * sizeof *region, 0}};
+    enter(FILL, spans);
     admit(FILL, q, NULL, destination, count, list, event);
     check(destination->is_image && color && to && region, "fill operands");
     if (s.expected.op == FILL) {

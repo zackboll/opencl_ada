@@ -56,6 +56,8 @@ procedure Image_Ops_Mock is
    procedure Override_Format (Item : CL.Mem; Order : CL.Channel_Order; Kind : CL.Channel_Type)
      with Import, Convention => C, External_Name => "ops_override_format";
    procedure Rendezvous with Import, Convention => C, External_Name => "ops_rendezvous";
+   function Disjoint_Meetings return U with Import, Convention => C, External_Name => "ops_disjoint_meetings";
+   procedure Abandon with Import, Convention => C, External_Name => "ops_abandon";
    function Commands return U with Import, Convention => C, External_Name => "ops_commands";
    function Pending return U with Import, Convention => C, External_Name => "ops_pending";
    procedure Native_Load (Item : CL.Mem; Data : System.Address; N : CL.Size_T)
@@ -878,7 +880,8 @@ procedure Image_Ops_Mock is
          function Successes return Natural is (Good);
       end Meeting;
 
-      --  Disjoint geometry and fill colors per task.
+      --  Distinct geometry and fill colors per task. The ledger and allocation
+      --  checks are per thread, so each caller arms and compares its own.
       task type Worker (Seed : Natural);
       task body Worker is
          procedure Exercise is
@@ -903,8 +906,10 @@ procedure Image_Ops_Mock is
             Meeting.Both_Ready;
             Rendezvous;
             Expect_Fill (Queue, First, Words'Address, Size (Seed), 1, 2, 2);
+            Native_Begin;
             O.Fill (Queue, First,
                     O.Unsigned_Color'[Words (1), Words (2), Words (3), Words (4)], Size (Seed), 1, 2, 2, T);
+            Trace (Fill_Trace, "concurrent fill");
             Completed (T, "concurrent fill");
             for Row in 1 .. 2 loop
                for Column in Seed .. Seed + 1 loop
@@ -914,11 +919,15 @@ procedure Image_Ops_Mock is
                   end loop;
                end loop;
             end loop;
+            Contains (I.Borrow (First), Expected, "concurrent fill bytes");
             Rendezvous;
             Expect_Copy (Queue, First, Second, 0, 0, 0, 0, W, H);
+            Native_Begin;
             O.Copy (Queue, First, Second, 0, 0, 0, 0, W, H, T);
+            Trace (Copy_Trace, "concurrent copy");
             Completed (T, "concurrent copy");
             Contains (I.Borrow (Second), Expected, "independent concurrent bytes");
+            Contains (I.Borrow (First), Expected, "concurrent copy source");
             I.Close (First, Result);
             Check (Result);
             I.Close (Second, Result);
@@ -934,7 +943,7 @@ procedure Image_Ops_Mock is
          Meeting.Passed;
       exception
          when others =>
-            Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "concurrent worker failed");
+            Abandon;
       end Worker;
    begin
       declare
@@ -944,7 +953,8 @@ procedure Image_Ops_Mock is
          null;
       end;
       Require (Meeting.Successes = 2, "concurrent workers did not pass");
-      Pass ("independent owners on two tasks meet inside native fills and copies");
+      Require (Disjoint_Meetings = 2, "argument storage was not compared for both the fill and the copy");
+      Pass ("two tasks hold disjoint argument storage inside fills and copies, with exact ledgers and bytes");
    end Concurrent;
 begin
    --  Done checks that every expectation was consumed, no accepted command was

@@ -110,6 +110,52 @@ def body(category, label, old, new, diagnostic):
     return (category, label, [(BODY, ((old, new),))], diagnostic, False)
 
 
+COPY_CALL = ("            Complete (Queue, CL.Enqueue_Copy_Image\n"
+             "                        (Q.Borrow (Queue), Source.ID, Destination.ID, From (1)'Access, To (1)'Access,\n"
+             "                         Region (1)'Access, 0, null, null),\n"
+             "                      Result);\n")
+UNSIGNED_FILL = ("      Fill_Region (Queue, Owner, Native'Address, Unsigned_Components, X, Y, Width, Height, Result,\n"
+                 "                   Max_Transfer_Bytes, Budget);\n")
+LEASE_ANCHOR = "   type Color_Class is (Unsigned_Components, Float_Components);\n"
+
+# One argument object shared by every caller, without a data race: only a
+# caller that finds it unused writes it, inside a protected action, and an
+# overlapping caller borrows the same address without writing. Sequential calls
+# therefore pass correct values and reach the concurrent scenario unchanged.
+LEASE = """
+   Cache : aliased {kind};
+
+   protected Lease is
+      procedure Take (Value : {kind});
+      procedure Give;
+   private
+      Users : Natural := 0;
+   end Lease;
+
+   protected body Lease is
+      procedure Take (Value : {kind}) is
+      begin
+         if Users = 0 then
+            Cache := Value;
+         end if;
+         Users := Users + 1;
+      end Take;
+
+      procedure Give is
+      begin
+         Users := Users - 1;
+      end Give;
+   end Lease;
+"""
+
+
+def shared(category, label, kind, value, call, borrowed, diagnostic):
+    """Replace the per-caller argument `value` of `call` with the leased one."""
+    edits = ((LEASE_ANCHOR, LEASE_ANCHOR + LEASE.format(kind=kind)),
+             (call, f"      Lease.Take ({value});\n" + call.replace(*borrowed) + "      Lease.Give;\n"))
+    return (category, label, [(BODY, edits)], diagnostic, False)
+
+
 BEHAVIOR = (
     body("source/destination handle reversal", "copy handles reversed",
          "(Q.Borrow (Queue), Source.ID, Destination.ID, From (1)'Access",
@@ -217,6 +263,21 @@ BEHAVIOR = (
     body("fabricated success after failed Finish", "Finish status ignored",
          "Result.State := (if Completion = CL.Success then Completed else Completion_Unknown);",
          "Result.State := Completed;", "ASSERTION: failed finish is completion unknown"),
+    # Both fill regions are 2x2: no value check can tell the callers apart.
+    shared("shared native geometry storage", "fill region shared between callers", "Geometry", "Region",
+           FILL_CALL + "                      Result);\n", ("Region (1)'Access", "Cache (1)'Access"),
+           "concurrent fill callers share native geometry storage"),
+    # The copy regions differ, so the address check must precede the value check.
+    shared("shared native geometry storage", "copy region shared between callers", "Geometry", "Region",
+           COPY_CALL, ("Region (1)'Access", "Cache (1)'Access"),
+           "concurrent copy callers share native geometry storage"),
+    # Both copy source origins are (0, 0, 0): only the addresses differ.
+    shared("shared native geometry storage", "copy source origin shared between callers", "Geometry", "From",
+           COPY_CALL, ("From (1)'Access", "Cache (1)'Access"),
+           "concurrent copy callers share native geometry storage"),
+    shared("shared fill-color storage", "unsigned fill color shared between callers", "Unsigned_Color", "Native",
+           UNSIGNED_FILL, ("Native'Address", "Cache'Address"),
+           "concurrent fill callers share fill color storage"),
 )
 
 
