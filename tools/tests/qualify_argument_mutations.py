@@ -12,6 +12,7 @@ from qualify_context_mutations import mutate
 
 RAW = "src/opencl-raw.ads"
 BODY = "src/opencl-kernels.adb"
+FILL_COLOR = "src/opencl-images-operations.ads"
 ABI_DRIVER = "tests/arguments/abi/argument_abi.adb"
 CALL = "CL.Set_Kernel_Arg (Owner.ID, Index, Size, Data)"
 RELEASE = "Code := CL.Release_Mem_Object (ID);"
@@ -28,8 +29,13 @@ ABI = (
     ("integer signedness", [edit(RAW, ("type UShort is new Interfaces.Unsigned_16;",
                                       "type UShort is new Interfaces.Integer_16;")),
                             edit(ABI_DRIVER, ("CL.UShort, 16#FEDC#", "CL.UShort, -292"))], "integer signedness"),
+    # Keep the library buildable: the typed image fill color fixes 32-bit
+    # components, and the argument oracle must be what rejects the wide type.
     ("floating-point representation", [edit(RAW, ("type Float is new Interfaces.C.C_float;",
-                                                 "type Float is new Interfaces.C.double;"))], "argument ABI layout 8"),
+                                                 "type Float is new Interfaces.C.double;")),
+                                       edit(FILL_COLOR, ("of Raw.Float\n     with Component_Size => 32,",
+                                                         "of Raw.Float\n     with Component_Size => 64,"))],
+     "argument ABI layout 8"),
     ("narrow index formal", [edit(RAW, ("Arg_Index : UInt;", "Arg_Index : UShort;")),
                             edit(BODY, (CALL, CALL.replace("Index", "CL.UShort'Mod (Index)"))),
                             edit(ABI_DRIVER, ("Base + Index,", "CL.UShort'Mod (Base + Index),"),
