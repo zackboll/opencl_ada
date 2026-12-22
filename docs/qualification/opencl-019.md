@@ -270,7 +270,7 @@ entry was promoted. `image-support` can now also be witnessed by the
 
 The audited dependency lists of some existing operations grew: kernel closure,
 cleanup and every setter may release a sampler, event closure may query status
-and release samplers, and both launch paths may retain them. Their historical
+and release samplers, and both launch paths may retain and release them. Their historical
 `PASS` observations are of the earlier implementation, on paths without
 samplers, and are not evidence for the new calls.
 
@@ -293,3 +293,50 @@ samplers, and are not evidence for the new calls.
 - Images rely on the specified deferred deletion, observed to hold in the three
   runtimes above.
 - Simulator and CPU results are not conformance or hardware evidence.
+
+## Execution record
+
+All local runs: Debian 13 x86-64, pinned Alire toolchain (GNAT 16.1.0), from
+clean clones. Base `71be65e6096a4a3b84188d61b1b610d64d33081c`.
+
+| Candidate | Role |
+| --- | --- |
+| `231c9979f50e0b1f606b3690d8a9755f705bed7e` | First candidate; full campaign, 60 of 60 steps passed |
+| `aaf758916a28c1450e58fd0f011f26048bbed547` | Review corrections; affected gates re-run |
+| `7ea1ff80047819c99096e786570e3c04b76d4237` | Final code and tests; only `lifetime_mock.adb` and two documents differ from `aaf7589` |
+
+**Newly executed for the corrections** (`aaf7589`): pinned Oclgrind 21.10 gate
+(native witness, live harnesses, 18 consumers), generator tests (108) and input,
+artifact, compatibility, inventory and Raw baseline checks, `alr test` on PoCL
+6.0, 20 repetitions each of the synchronous, asynchronous, sampler, mixed and
+lifetime mocks, the execution, asynchronous, event and sampler mutation runners,
+all consumers, GNATdoc, the PoCL 5.0 container and Pages (two identical builds,
+negative controls, desktop and mobile).
+
+**Newly executed for the final commit** (`7ea1ff8`): the sampler test suite, 20
+lifetime-mock repetitions, and the sampler and resolver mutation runners.
+
+**Retained from `231c997`** because the corrections change none of their inputs
+(the changed library units are `opencl-execution` and
+`opencl-events-execution`, which these do not exercise): the other 14 mutation
+runners, the loader checks, the image,
+buffer-mapping, image-operation and argument mock repetitions, and the
+no-platform check.
+
+**Mutation and control totals**, counted from the completed runners' output:
+
+| Runner | Cases | Runner | Cases |
+| --- | ---: | --- | ---: |
+| ABI | 19 | Event | 24 |
+| Discovery | 16 | Asynchronous | 26 |
+| Capability R1 | 18 | Transfer | 38 |
+| Context | 19 | Resolver | 9 |
+| Queue | 20 | Buffer operation | 48 |
+| Buffer | 25 | Buffer mapping | 46 |
+| Program | 34 | Image | 36 |
+| Kernel | 30 | Image operation | 53 |
+| Argument | 31 | Sampler | 50 |
+| Execution | 34 | **Total** | **576** |
+
+Deterministic checks: sampler 268, mixed 916, lifetime 264. GNATdoc warnings
+487 (baseline 494), none new. Hosted CI results are recorded on the pull request.
