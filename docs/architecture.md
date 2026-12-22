@@ -668,7 +668,9 @@ portable results need care:
   pinned specification says that a buffer-fill pattern may be reused when the
   enqueue returns, but states no such rule for `fill_color`. The binding assumes
   the runtime has read it by then, which matters only after
-  `Completion_Unknown`.
+  `Completion_Unknown`. The Khronos C++ wrapper's by-value
+  `enqueueFillImage` supports that assumption but is not a normative guarantee;
+  see the [OPENCL-018 record](qualification/opencl-018.md#fill-color-lifetime-assumption).
 - For `UNSIGNED_INT8`, the fill section only says the color is converted. The
   clamp to 0 to 255 in the pinned environment specification is stated for
   kernel image write instructions. PoCL 6.0 saturates a fill and Oclgrind 21.10

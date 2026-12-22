@@ -53,12 +53,39 @@ and "C" is
 | Fill color | R L3992-4002: four floats unless the data type is an unnormalized integer type, then four signed or unsigned integers. | `Unsigned_Color` for `UNSIGNED_INT8`; `Float_Color` for `UNORM_INT8` and `FLOAT`, including `CL_R`. |
 | Integer narrowing | E L1062-1115 states clamping for kernel image **write instructions**; the fill section says only "converted". | No restriction imposed; portable range documented. |
 | Normalized conversion | E L840-877: saturate, scale by 255, preferred round-to-nearest-even with 0.6 tolerance; infinity and NaN implementation-defined (stated for write instructions). | No host conversion. Tests use exact products of 255. |
-| Fill color lifetime | R L1615-1616 allows reuse of a **buffer** pattern on return; no such text for `fill_color`. | A private copy lives until `clFinish` returns (see limitations). |
+| Fill color lifetime | R L1615-1616 allows reuse of a **buffer** pattern on return; no such text for `fill_color`. | A private copy lives until `clFinish` returns; see [fill color lifetime](#fill-color-lifetime-assumption). |
 | Events | R L3886-3905, L4028-4047: wait list reusable on return; event optional. | Null wait list and null event. |
 | Ordering and completion | R L14381-14386: no order guarantee on out-of-order queues. R L14638-14654: `clFinish` waits for all previously queued commands. | One `clFinish` after an accepted enqueue; callers order earlier conflicting work. |
 | Kernel access flags | R L3912-3915, L4049-4052, L4176-4179, L4313-4316: ignored by these commands. | Any managed access mode is accepted. |
 | Optional image support | R L3961-3962, L4090-4091, L4227-4228, L4364-4365: `CL_INVALID_OPERATION` without image support. | A capability, not a version; native status preserved. |
 | Host alignment | C L84-97 covers pointers for read/write and similar transfers. | Not applicable to the three copy commands; the managed color types are 16-byte aligned. |
+
+## Fill color lifetime assumption
+
+**What the binding does.** Each `Fill` overload passes `clEnqueueFillImage` the
+address of a private copy of the color that lives until `Fill` returns, which is
+after `clFinish` has returned. When `clFinish` succeeds, the command completed
+while the copy was live and nothing further is assumed.
+
+**What is assumed.** When `clFinish` fails (`Completion_Unknown`), the command
+may still be pending after the copy is gone. The binding assumes the runtime
+finished reading `fill_color` before `clEnqueueFillImage` returned.
+
+**No normative guarantee.** The pinned specification states that the pattern of
+`clEnqueueFillBuffer` may be reused or freed when the call returns (R
+L1615-1616). Its `clEnqueueFillImage` text (R L3975-4101) says nothing about the
+lifetime of `fill_color`.
+
+**Supporting implementation evidence.** The Khronos C++ wrapper makes the same
+assumption. In OpenCL-CLHPP `v2026.05.29`
+(`5661a0efc215b1e05d3b90315c64f670101fdbde`),
+[`CommandQueue::enqueueFillImage`](https://github.com/KhronosGroup/OpenCL-CLHPP/blob/5661a0efc215b1e05d3b90315c64f670101fdbde/include/CL/opencl.hpp#L8610-L8639)
+takes `T fillColor` by value, passes its address to `clEnqueueFillImage` and
+returns without waiting for completion. The event is optional, so the parameter
+can go out of scope while the command is still pending. Separately, the pinned
+Oclgrind 21.10 source reads `fill_color` during the enqueue call to build the
+converted pixel. These are implementation behavior, **not** a specification
+guarantee, and they do not cover every runtime.
 
 ## Generated declarations
 
@@ -106,7 +133,9 @@ command-type constants. Real loader exports are checked separately by
 production imports. Unexpected calls abort, including host transfers, pattern
 fills, maps and retains. Each operation's native calls are compared as an
 exact ledger, including queries, the one command, Finish and any release.
-`__gnat_malloc` is wrapped to reject allocation inside an operation. A
+`__gnat_malloc` is wrapped to reject allocation inside an operation. The ledger
+and allocation checks apply to the sequential scenarios, not to the concurrent
+one (see [concurrency coverage](#concurrency-coverage)). A
 command's bytes change only on a successful `clFinish`. It runs 26 scenarios:
 copies and both buffer directions in all four formats, same-image adjacency
 and overlap, typed fills, closed owners, empty and wrapping regions, byte-count
@@ -115,9 +144,22 @@ mismatch, every information-query failure, context mismatch, six enqueue
 statuses per operation, Finish failure and recovery, and two tasks meeting
 inside native calls.
 
+### Concurrency coverage
+
+The last scenario runs two tasks with separate contexts, queues, images,
+geometry and fill colors, which meet inside a native fill and again inside a
+native copy. It validates each result and every resulting image byte
+independently, and the fixture's per-command checks (handles, geometry, color,
+Finish pairing, forbidden imports) still apply.
+
+It does **not** verify a native call ledger for concurrent execution, and its
+allocation check is not armed. Exact call sequences, call counts and the absence
+of allocation or release are established only by the sequential scenarios.
+
 ### Mutation controls
 
-The 473 prior cases are unchanged.
+The 473 prior cases are preserved. One needed a change to keep testing what it
+tested before: see [the failed gate](#failed-gate-and-correction).
 [`qualify_image_operation_mutations.py`](../../tools/tests/qualify_image_operation_mutations.py)
 adds 49: two unmodified controls and 47 mutations, each requiring its own
 diagnostic. Only the four renamed-symbol cases are linker rejections.
@@ -196,6 +238,63 @@ none is relied on by the managed API and no workaround was added.
 The first two rows are genuine runtime deviations. They are why bounds and
 overlap are checked locally rather than left to the runtime.
 
+## Local execution record
+
+### Full campaign
+
+One sequential run from a clean clone of
+`08a85bb4e4bb5c2dfeab44aba8a1e6c439df0390` (tree
+`4c010409cc6a4d0554ef8efa1728871d62e25e1a`), 2026-12-21, 22:02:26 to 22:32:27
+(-0500). Of its 52 steps, 51 exited 0 and one failed. Logs are in
+`~/opencl-018-evidence/` (not committed).
+
+| Gate | Result |
+| --- | --- |
+| Pinned Oclgrind gate (`qualify_opencl12.sh`): simulator identity, 5 native C probes, 12 live harnesses, 17 consumers from checkout and stage | PASS; 34 consumer runs |
+| Input verification, `--check`, `verify_raw_baseline.py` (14 baselines) | PASS |
+| Generator tests | 106 (104 prior + 2) PASS |
+| Compatibility inventory / fixtures | 196 operations / 14 fixtures PASS |
+| Nine system-loader symbol checks | PASS |
+| `alr build`; `alr test` with isolated PoCL 6.0 (all suites; queue compatibility x20 with 50 imports, the whole-library link and the 74-call ledger) | PASS |
+| `image_mock`, `buffer_map`, `image_ops_mock` 20 consecutive runs each | PASS |
+| 18 mutation runners | 17 PASS; `qualify_argument_mutations.py` FAIL (below) |
+| 17 consumers from the checkout and from the Ada-only stage (PoCL) | 34 PASS |
+| GNATdoc 26.0.0 public HTML | PASS; 494 warnings (the baseline count), none for the new package |
+| Empty ICD directory | PASS (no platforms reported) |
+| Ubuntu 24.04 container, PoCL 5.0: operation mock and live, image live, example, native C witness | PASS |
+| `git diff --check 494a663 HEAD` | PASS |
+
+### Failed gate and correction
+
+The argument control `floating-point representation` widens `Raw.Float` to
+`double` and expects the argument ABI oracle to reject it. The new
+`Float_Color` fixes 32-bit components, so the mutated library no longer
+compiled (`size for "Float" too small`) and the oracle was never reached. The
+runner correctly refused to count that build failure. The focused runs before
+the campaign had not included this older runner.
+
+`e715bb7d3f14b464c4a3bf64225403df187f6061` changes only that runner: the
+disposable mutation also widens the fill color's component size. Its expected
+diagnostic, `argument ABI layout 8`, is unchanged, and no production source
+changed. The whole runner was then executed from a clean clone of `e715bb7`
+(22:33:57 to 22:35:11): 31 of 31 cases passed (9 ABI, 22 mock).
+
+Mutation totals: **473** prior cases (477 `PASS` lines, including the 4 non-case
+lines explained in opencl-015.md) and **49** new, **522** in all.
+
+### Newly executed and retained evidence
+
+| Evidence | Source revision | Status |
+| --- | --- | --- |
+| All campaign gates except the argument runner | `08a85bb` | New; retained for `e715bb7`, which changes no other gate's input |
+| Argument mutation runner | `e715bb7` | New |
+| Native C witness on PoCL 6.0 | `e715bb7` | New |
+| Pages: two byte-identical builds (27 HTML pages, 23 API pages, 17 examples), all 14 negative controls, Chromium 149.0.7827.55 desktop and mobile | `08a85bb` | Run before the campaign; retained. `e715bb7` and this record change no rendered input |
+| OPENCL-017 qualification of the baseline tree | `30125a9` | Retained; baseline inventory was re-measured, not re-qualified |
+
+Commit and tree identities after this record, merge-preview equality,
+whitespace checks and hosted CI links are given in the pull request.
+
 ## Remaining limitations
 
 - Managed images are ordinary 2D images in four formats; other formats stay
@@ -203,9 +302,10 @@ overlap are checked locally rather than left to the runtime.
 - `Completed` rests on the queue-wide `clFinish` status. No event is created,
   so an asynchronous command error that a runtime does not report through
   `clFinish` is not observed. This is the existing buffer Copy/Fill contract.
-- The pinned specification does not say when `fill_color` may be reused. The
-  binding's copy is valid until `clFinish` returns. After
-  `Completion_Unknown` it assumes the runtime read the color during enqueue.
+- After `Completion_Unknown`, a fill relies on the
+  [lifetime assumption](#fill-color-lifetime-assumption), which has supporting
+  implementation evidence but no normative guarantee.
+- Concurrent execution has no native call-ledger verification.
 - Only `UNSIGNED_INT8` components 0 to 255 and `UNORM_INT8` values with an
   integral product with 255 are portable.
 - `Finish` can block indefinitely; there is no timeout or cancellation.
