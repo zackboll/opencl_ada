@@ -135,7 +135,8 @@ fills, maps and retains. Each operation's native calls are compared as an
 exact ledger, including queries, the one command, Finish and any release.
 `__gnat_malloc` is wrapped to reject allocation inside an operation. The ledger
 and allocation checks apply to the sequential scenarios, not to the concurrent
-one (see [concurrency coverage](#concurrency-coverage)). A
+one (see [concurrency coverage](#concurrency-coverage); changed by
+[R1](#opencl-018-r1--concurrent-argument-storage-and-call-ledgers)). A
 command's bytes change only on a successful `clFinish`. It runs 26 scenarios:
 copies and both buffer directions in all four formats, same-image adjacency
 and overlap, typed fills, closed owners, empty and wrapping regions, byte-count
@@ -145,6 +146,9 @@ statuses per operation, Finish failure and recovery, and two tasks meeting
 inside native calls.
 
 ### Concurrency coverage
+
+This describes the reviewed revision `f04dcf1`;
+[R1](#opencl-018-r1--concurrent-argument-storage-and-call-ledgers) supersedes it.
 
 The last scenario runs two tasks with separate contexts, queues, images,
 geometry and fill colors, which meet inside a native fill and again inside a
@@ -305,8 +309,136 @@ whitespace checks and hosted CI links are given in the pull request.
 - After `Completion_Unknown`, a fill relies on the
   [lifetime assumption](#fill-color-lifetime-assumption), which has supporting
   implementation evidence but no normative guarantee.
-- Concurrent execution has no native call-ledger verification.
+- Concurrency coverage is bounded as described in
+  [R1](#opencl-018-r1--concurrent-argument-storage-and-call-ledgers).
 - Only `UNSIGNED_INT8` components 0 to 255 and `UNORM_INT8` values with an
   integral product with 255 are portable.
 - `Finish` can block indefinitely; there is no timeout or cancellation.
 - Simulator and CPU results are not conformance or hardware evidence.
+
+## OPENCL-018-R1 — Concurrent argument storage and call ledgers
+
+### Finding
+
+Independent review of `f04dcf13bbbf2d8eaa7a7633a141ed018a6f00f9`: the
+concurrent rendezvous was inside `accept()`, after each wrapper had read the
+caller's geometry and copied its fill color. The scenario showed overlapping
+native calls with independent results, but not that the two callers' argument
+storage was disjoint. It also armed neither the ledger nor the allocation check.
+
+The finding is confirmed by measurement. The four new shared-storage mutations
+below were applied to the unchanged `f04dcf1` fixture and mock:
+
+| Mutation | `f04dcf1` test | R1 test |
+| --- | --- | --- |
+| Fill region shared between callers | **passed all 26 scenarios** | storage diagnostic |
+| Copy source origin shared between callers | **passed all 26 scenarios** | storage diagnostic |
+| Copy region shared between callers | failed only as `wrong region` | storage diagnostic |
+| Unsigned fill color shared between callers | failed only as `wrong fill color representation` | storage diagnostic |
+
+No production source, generated file, generator or example changed.
+
+### Guarantees before and after
+
+| Property of the concurrent scenario | Before | After |
+| --- | --- | --- |
+| Both callers inside the native fill, then the native copy | Yes | Yes |
+| Rendezvous precedes every read of geometry and fill color | No | Yes |
+| Live native argument ranges compared and disjoint | No | Yes |
+| Both held until each has inspected its arguments | No | Yes |
+| Exact call ledger per caller and operation | No | Yes |
+| Allocation check armed per caller | No | Yes |
+| Results and destination bytes | Checked | Checked, plus filled and copy-source bytes |
+
+**Mechanism.** In the fill and image-copy wrappers, each caller first publishes
+only the address and extent of what it was given: color (16 bytes), origin and
+region for a fill; source origin, destination origin and region for a copy.
+It then waits. The second to arrive compares every range of one caller with
+every range of the other while both are still inside their commands, so all of
+them are live at once. Only then does either read its arguments. A second
+rendezvous, in `accept()`, holds both until each has finished its identity,
+value, alignment and bounds checks. Publication and comparison are under one
+mutex and condition variable. The test also requires that exactly two
+comparisons (fill and copy) occurred.
+
+**Ledgers.** Each task uses the existing thread-local `Native_Begin` and `Trace`.
+The fill ledger must be exactly `FEWHQILN` and the copy ledger
+`FEFEWHWHQIICN`: one enqueue, one Finish and no release. Forbidden imports,
+including every retain, still abort. Allocation inside either operation is
+rejected. Lifetime and leak checks in `Done` are unchanged, as are the
+sequential scenarios; the suite still has 26.
+
+**Failure handling.** A failed worker now ends the process, so its peer cannot
+stay blocked in a rendezvous until the timeout. The fixture ends with `_Exit`,
+because two callers can fail at once.
+
+**Limits.** The comparison covers the pointers passed to the two native
+commands, not other storage inside the binding. The concurrent scenario uses
+unsigned fill colors, `RGBA_UNSIGNED_INT8` and two tasks; `Float_Color` and the
+two buffer transfers are not exercised concurrently.
+
+### Mutation controls
+
+Each new mutation puts one argument into a single object shared by all callers.
+A caller writes it only when no other caller holds it, inside a protected
+action; an overlapping caller receives the same address and writes nothing.
+There is therefore **no data race** in the control, and sequential calls pass
+correct values and reach the concurrent scenario.
+
+| New category | Cases | Required diagnostic |
+| --- | ---: | --- |
+| Shared native geometry storage (fill region, copy region, copy source origin) | 3 | `concurrent {fill,copy} callers share native geometry storage` |
+| Shared fill-color storage (unsigned color) | 1 | `concurrent fill callers share fill color storage` |
+
+The image operation runner now has **53** cases: the previous 49 (2 unmodified
+controls and 47 mutations), all passing as before, and these 4. All 522
+earlier cases are preserved (473 others and these 49), for **526** in all. The
+corrected floating-point ABI mutation in the argument runner is unchanged.
+
+Each of the 4 was also run 20 times: 80 of 80 exited 1 with its own storage
+diagnostic, none by timeout or value mismatch.
+
+One-off probes, not part of the runner or its counts:
+
+- An allocation only for the concurrent callers' colors was rejected as
+  `host allocation inside an image operation`.
+- An extra context query only for those callers was rejected by the concurrent
+  fill ledger (`FEWHQILNQ`, expected `FEWHQILN`).
+- With the C fixture instrumented by ThreadSanitizer (the Ada code was not),
+  the unmodified suite passed 20 runs with no report.
+
+### R1 execution record
+
+Run on 2026-12-21 from a clean clone of
+`6437943f755d7a6cb16257973c401b9abf5e9505` (tree
+`b04c8a177f4763205ddce237193438565307656d`): the single test-only commit on
+`f04dcf1`. Toolchain as above (`alr 2.1.1`, GNATLS 16.1.0, Python 3.13.5).
+
+| Gate | Result |
+| --- | --- |
+| `image_ops_mock`, 20 consecutive runs | PASS; 26 scenarios each |
+| The same in an Ubuntu 24.04 container (ocl-icd 2.3.2-1build1) | PASS; 20 runs |
+| Image operation mutation runner, with its unmodified controls | 53/53 PASS |
+| `--verify-inputs`, `--check`, `verify_raw_baseline.py` (14 baselines) | PASS |
+| Generator tests | 106 PASS |
+| Compatibility inventory / fixtures | 196 operations / 14 fixtures PASS |
+| `git diff --check` against `494a663` and `f04dcf1` | PASS |
+| `src`, `generated`, `upstream`, `tools/generator`, `examples` against `f04dcf1` | No difference |
+
+Re-measured: 61 Raw commands, 56 types, 238 constants, 12 synthesized
+declarations, 50 undefined `cl*` imports in the static library and 17
+consumers. The 60/89 OpenCL 1.2 figure is in the unchanged generated coverage.
+
+**Retained, not re-run.** Since the campaign revision `08a85bb`, the only
+changes outside `docs/` are the two image operation mock sources, the image
+operation mutation runner (all re-executed above) and the argument mutation
+runner.
+
+| Evidence | Source revision |
+| --- | --- |
+| Live harnesses, `alr test`, pinned Oclgrind gate, other mock repetitions, 16 other mutation runners, consumers, loaders, GNATdoc | `08a85bb` |
+| Argument mutation runner (31/31) | `e715bb7` |
+| Pages builds, negative controls and browser checks | `08a85bb` |
+
+`alr test` and the whole local campaign were not repeated. R1 commit, tree,
+merge-preview identity and hosted CI are reported in the pull request.
