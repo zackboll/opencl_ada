@@ -1,0 +1,12 @@
+{
+  "architectures": [
+    {"arch": "x86_64", "runner": "ubuntu-24.04"},
+    {"arch": "aarch64", "runner": "ubuntu-24.04-arm"}
+  ],
+  "shards": {
+    "1": ["buffer_mapping", "image", "async", "context", "abi"],
+    "2": ["image_operation", "argument", "event", "queue"],
+    "3": ["transfer", "execution", "kernel", "discovery"],
+    "4": ["buffer_operation", "program", "buffer", "capability_r1"]
+  }
+}

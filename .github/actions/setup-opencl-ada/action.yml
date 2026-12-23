@@ -1,0 +1,42 @@
+name: Set up native OpenCL and Ada
+description: Install the system loader, PoCL and the pinned Alire release without caching
+inputs:
+  expected-arch:
+    description: Expected uname -m on the native runner
+    required: true
+  verify-loader:
+    description: Run the native qualification job's loader export checks
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Install the OpenCL loader, headers and CPU implementation
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends ocl-icd-opencl-dev pocl-opencl-icd
+    - name: Verify required symbols in the system OpenCL loader
+      if: inputs.verify-loader == 'true'
+      shell: bash
+      run: |
+        python3 tools/tests/verify_queue_loader.py
+        python3 tools/tests/verify_buffer_loader.py
+        python3 tools/tests/verify_program_loader.py
+        python3 tools/tests/verify_kernel_loader.py
+        python3 tools/tests/verify_argument_loader.py
+        python3 tools/tests/verify_execution_loader.py
+        python3 tools/tests/verify_event_loader.py
+        python3 tools/tests/verify_transfer_loader.py
+        python3 tools/tests/verify_image_loader.py
+        python3 tools/tests/verify_sampler_loader.py
+    - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
+      with:
+        version: '2.1.1'
+        cache: false
+    - name: Verify the native architecture
+      shell: bash
+      env:
+        EXPECTED_ARCH: ${{ inputs.expected-arch }}
+      run: |
+        uname -m
+        test "$(uname -m)" = "$EXPECTED_ARCH"

@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# Only newer CI runs for the same PR supersede each other. Give every push or
+# dispatch a distinct group so even pending main runs cannot be displaced.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   python-minimum:
     name: Generator / Python 3.10
@@ -29,8 +35,55 @@ jobs:
           python3 tools/generate_bindings.py --check
           python3 tools/tests/validate_managed_compatibility.py
           python3 tools/tests/qualify_compatibility_inventory.py -v
-  # OPENCL-019 controls run beside the native job: the x86-64 native job last
-  # took 34m53s (run 50973137662) of its unchanged 40-minute limit.
+  qualification-inventory:
+    name: Mutation qualification inventory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.inventory.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the inventory and its negative controls
+        id: inventory
+        run: |
+          python3 -m unittest discover -s tools/tests -p test_ci_inventory.py -v
+          python3 tools/tests/qualify_ci_inventory.py
+          matrix=$(python3 tools/tests/qualify_ci_inventory.py --matrix)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+  mutation-controls:
+    name: Mutation shard ${{ matrix.shard }} (${{ matrix.arch }})
+    needs: qualification-inventory
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.qualification-inventory.outputs.matrix) }}
+    timeout-minutes: 25
+    # Each matrix cell emits a distinct, nonempty output only after it passes.
+    outputs:
+      x86-1: ${{ matrix.arch == 'x86_64' && matrix.shard == '1' && steps.qualified.outputs.passed || '' }}
+      x86-2: ${{ matrix.arch == 'x86_64' && matrix.shard == '2' && steps.qualified.outputs.passed || '' }}
+      x86-3: ${{ matrix.arch == 'x86_64' && matrix.shard == '3' && steps.qualified.outputs.passed || '' }}
+      x86-4: ${{ matrix.arch == 'x86_64' && matrix.shard == '4' && steps.qualified.outputs.passed || '' }}
+      arm-1: ${{ matrix.arch == 'aarch64' && matrix.shard == '1' && steps.qualified.outputs.passed || '' }}
+      arm-2: ${{ matrix.arch == 'aarch64' && matrix.shard == '2' && steps.qualified.outputs.passed || '' }}
+      arm-3: ${{ matrix.arch == 'aarch64' && matrix.shard == '3' && steps.qualified.outputs.passed || '' }}
+      arm-4: ${{ matrix.arch == 'aarch64' && matrix.shard == '4' && steps.qualified.outputs.passed || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-opencl-ada
+        with:
+          expected-arch: ${{ matrix.arch }}
+      - name: Run the assigned mutation suites and record timings
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: python3 tools/tests/qualify_ci_inventory.py --run-shard "$SHARD"
+      - name: Record successful qualification
+        id: qualified
+        run: echo 'passed=success' >> "$GITHUB_OUTPUT"
   sampler-controls:
     name: Sampler negative controls (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
@@ -43,22 +96,23 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: aarch64
     timeout-minutes: 15
+    outputs:
+      x86: ${{ matrix.arch == 'x86_64' && steps.qualified.outputs.passed || '' }}
+      arm: ${{ matrix.arch == 'aarch64' && steps.qualified.outputs.passed || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the OpenCL loader, headers and CPU implementation
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ocl-icd-opencl-dev pocl-opencl-icd
-      - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
+      - uses: ./.github/actions/setup-opencl-ada
         with:
-          version: '2.1.1'
-          cache: false
+          expected-arch: ${{ matrix.arch }}
       - name: Exercise sampler, image argument ownership and in-flight lifetime negative controls
         run: |
           alr -n build
           python3 tools/tests/qualify_sampler_mutations.py
+      - name: Record successful qualification
+        id: qualified
+        run: echo 'passed=success' >> "$GITHUB_OUTPUT"
   linux:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
@@ -72,9 +126,10 @@ jobs:
           - runner: ubuntu-24.04-arm
             name: Ada 2022 / PoCL (AArch64)
             arch: aarch64
-    # Measured on PR #21 (run 50738039447): AArch64 completed in 22m08s;
-    # x86-64 was cancelled at the former 25-minute limit with four steps left.
     timeout-minutes: 40
+    outputs:
+      x86: ${{ matrix.arch == 'x86_64' && steps.qualified.outputs.passed || '' }}
+      arm: ${{ matrix.arch == 'aarch64' && steps.qualified.outputs.passed || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,32 +140,12 @@ jobs:
           python3 tools/generate_bindings.py --verify-inputs
           PYTHONPATH=tools python3 -m unittest discover -s tools/tests -v
           python3 tools/generate_bindings.py --check
-      - name: Install the OpenCL loader, headers and CPU implementation
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ocl-icd-opencl-dev pocl-opencl-icd
-      - name: Verify required queue, buffer, mapping, image, program, kernel, argument, execution and event symbols in the system OpenCL loader
-        run: |
-          python3 tools/tests/verify_queue_loader.py
-          python3 tools/tests/verify_buffer_loader.py
-          python3 tools/tests/verify_program_loader.py
-          python3 tools/tests/verify_kernel_loader.py
-          python3 tools/tests/verify_argument_loader.py
-          python3 tools/tests/verify_execution_loader.py
-          python3 tools/tests/verify_event_loader.py
-          python3 tools/tests/verify_transfer_loader.py
-          python3 tools/tests/verify_image_loader.py
-          python3 tools/tests/verify_sampler_loader.py
-      - uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
+      - uses: ./.github/actions/setup-opencl-ada
         with:
-          version: '2.1.1'
-          cache: false
+          expected-arch: ${{ matrix.arch }}
+          verify-loader: 'true'
       - name: Build the static library
-        env:
-          EXPECTED_ARCH: ${{ matrix.arch }}
         run: |
-          uname -m
-          test "$(uname -m)" = "$EXPECTED_ARCH"
           alr --version
           dpkg-query -W ocl-icd-libopencl1 ocl-icd-opencl-dev pocl-opencl-icd
           alr -n build
@@ -187,40 +222,6 @@ jobs:
           empty=$(mktemp -d)
           trap 'rmdir "$empty"' EXIT
           OCL_ICD_VENDORS="$empty" ./tests/bin/opencl_smoke --expect-no-platform
-      - name: Exercise independent ABI mutation checks
-        run: python3 tools/tests/qualify_abi_mutations.py
-      - name: Exercise discovery identity and concurrent fill negative controls
-        run: python3 tools/tests/qualify_discovery_mutations.py
-      - name: Exercise R1 comparison, selector, and resource negative controls
-        run: python3 tools/tests/qualify_capability_r1_mutations.py
-      - name: Exercise context ABI and lifecycle negative controls
-        run: python3 tools/tests/qualify_context_mutations.py
-      - name: Exercise queue ABI and parent-child lifetime negative controls
-        run: python3 tools/tests/qualify_queue_mutations.py
-      - name: Exercise buffer ABI, ownership and transfer negative controls
-        run: python3 tools/tests/qualify_buffer_mutations.py
-      - name: Exercise program ABI, ownership, build and diagnostic negative controls
-        run: python3 tools/tests/qualify_program_mutations.py
-      - name: Exercise kernel ABI, ownership and metadata negative controls
-        run: python3 tools/tests/qualify_kernel_mutations.py
-      - name: Exercise argument ABI and ownership transaction negative controls
-        run: python3 tools/tests/qualify_argument_mutations.py
-      - name: Exercise execution ABI and synchronous dispatch negative controls
-        run: python3 tools/tests/qualify_execution_mutations.py
-      - name: Exercise event ABI and managed synchronization negative controls
-        run: python3 tools/tests/qualify_event_mutations.py
-      - name: Exercise asynchronous execution and separately identify fixture-model controls
-        run: python3 tools/tests/qualify_async_mutations.py
-      - name: Exercise transfer production, model and allocation instrumentation controls
-        run: python3 tools/tests/qualify_transfer_mutations.py
-      - name: Exercise buffer region ABI, copy/fill forwarding, validation and completion controls
-        run: python3 tools/tests/qualify_buffer_operation_mutations.py
-      - name: Exercise buffer mapping ABI, permission, lifetime and unmap state-machine controls
-        run: python3 tools/tests/qualify_buffer_mapping_mutations.py
-      - name: Exercise image ABI, layout, format policy, transfer validation and ownership controls
-        run: python3 tools/tests/qualify_image_mutations.py
-      - name: Exercise image copy, fill and buffer transfer ABI, forwarding, validation and completion controls
-        run: python3 tools/tests/qualify_image_operation_mutations.py
       - name: Verify exact prior Raw declarations, license and pins
         run: |
           git fetch --no-tags --depth=1 origin \
@@ -250,18 +251,32 @@ jobs:
           else
             git diff-tree --root --check -r HEAD
           fi
-  # A skipped job does not fail a workflow run by itself. This job fails unless
-  # every qualification job ran and succeeded, on every matrix architecture.
+      - name: Record successful qualification
+        id: qualified
+        run: echo 'passed=success' >> "$GITHUB_OUTPUT"
+  # Require each job result and every individual matrix cell's success marker.
   qualification-complete:
     name: Qualification complete
-    needs: [python-minimum, sampler-controls, linux]
+    needs: [python-minimum, qualification-inventory, mutation-controls, sampler-controls, linux]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require every qualification job to have succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          JOB_RESULTS: ${{ join(needs.*.result, ' ') }}
+          NATIVE_RESULTS: ${{ format('{0} {1}', needs.linux.outputs.x86, needs.linux.outputs.arm) }}
+          SAMPLER_RESULTS: ${{ format('{0} {1}', needs.sampler-controls.outputs.x86, needs.sampler-controls.outputs.arm) }}
+          X86_SHARD_RESULTS: ${{ format('{0} {1} {2} {3}', needs.mutation-controls.outputs.x86-1, needs.mutation-controls.outputs.x86-2, needs.mutation-controls.outputs.x86-3, needs.mutation-controls.outputs.x86-4) }}
+          ARM_SHARD_RESULTS: ${{ format('{0} {1} {2} {3}', needs.mutation-controls.outputs.arm-1, needs.mutation-controls.outputs.arm-2, needs.mutation-controls.outputs.arm-3, needs.mutation-controls.outputs.arm-4) }}
         run: |
-          echo "python-minimum, sampler-controls, linux: $RESULTS"
-          test "$RESULTS" = "success success success"
+          printf '%s\n' "Jobs: $JOB_RESULTS" "Native: $NATIVE_RESULTS" "Sampler: $SAMPLER_RESULTS" \
+            "x86-64 shards: $X86_SHARD_RESULTS" "AArch64 shards: $ARM_SHARD_RESULTS"
+          if [ "$JOB_RESULTS" != "success success success success success" ] ||
+             [ "$NATIVE_RESULTS" != "success success" ] ||
+             [ "$SAMPLER_RESULTS" != "success success" ] ||
+             [ "$X86_SHARD_RESULTS" != "success success success success" ] ||
+             [ "$ARM_SHARD_RESULTS" != "success success success success" ]; then
+            echo 'Not all required qualification jobs succeeded' >&2
+            exit 1
+          fi

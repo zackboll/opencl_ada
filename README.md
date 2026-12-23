@@ -418,4 +418,7 @@ not a claim of complete support for any OpenCL version. See the
 [image operation qualification record](docs/qualification/opencl-018.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
+See [CI qualification](docs/qualification/opencl-ci-001.md) for the native
+runner matrix, mutation shards, and instructions for adding a suite.
+
 Licensed under [Apache 2.0](LICENSE).
