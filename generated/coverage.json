@@ -24,14 +24,14 @@
     },
     {
       "commands": {
-        "deferred": 4,
-        "generated": 4,
+        "deferred": 2,
+        "generated": 6,
         "registered": 8,
         "unsupported": 0
       },
       "constants": {
-        "deferred": 11,
-        "generated": 16,
+        "deferred": 10,
+        "generated": 17,
         "registered": 32,
         "unsupported": 5
       },
@@ -2511,7 +2511,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_1"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Create_User_Event",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_context",
@@ -2526,8 +2526,8 @@
             "owner": "CL_VERSION_1_1"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clDeinitLayer": {
         "abi_annotations": {},
@@ -6885,7 +6885,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_1"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Set_User_Event_Status",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_event",
@@ -6899,8 +6899,8 @@
             "owner": "CL_VERSION_1_1"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clSharedMemAllocINTEL": {
         "abi_annotations": {},
@@ -10804,7 +10804,7 @@
         "status": "generated"
       },
       "CL_COMMAND_USER": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_User",
         "expression": "0x1204",
         "form": "value",
         "group": "cl_device_info",
@@ -10816,8 +10816,8 @@
             "owner": "CL_VERSION_1_1"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_WRITE_BUFFER": {
         "ada": "OpenCL.Raw.Command_Write_Buffer",
@@ -32955,14 +32955,14 @@
   "target": "GNAT/Linux C ABI with OpenCL ICD; qualification recorded separately",
   "totals": {
     "commands": {
-      "deferred": 141,
-      "generated": 65,
+      "deferred": 139,
+      "generated": 67,
       "registered": 252,
       "unsupported": 46
     },
     "constants": {
-      "deferred": 1014,
-      "generated": 251,
+      "deferred": 1013,
+      "generated": 252,
       "registered": 1334,
       "unsupported": 69
     },

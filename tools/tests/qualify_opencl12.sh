@@ -79,6 +79,19 @@ cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
 for mode in keep image sampler; do
     timeout -k 5 45 "$scratch/opencl12_samplers" "$mode"
 done
+cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
+    tests/qualification/opencl12_user_events.c -lOpenCL -o "$scratch/opencl12_user_events"
+for mode in complete fail; do
+    timeout -k 5 45 "$scratch/opencl12_user_events" "$mode"
+done
+# An observation, not a qualification: a blocked clFlush is reported as such.
+flush=0
+timeout -k 5 10 "$scratch/opencl12_user_events" flush || flush=$?
+case $flush in
+    0) ;;
+    124) echo 'OBSERVATION: clFlush blocked behind an unsignaled user event (unsupported here)' ;;
+    *) exit "$flush" ;;
+esac
 
 live() (
     dir=$1; stem=$2; mode=$3; shift 3
@@ -96,6 +109,7 @@ live kernels kernel KERNEL --oclgrind-21.10
 live arguments argument ARGUMENT
 live execution execution EXECUTION
 live events event EVENT --baseline-only
+live user_events user_event USER_EVENT --oclgrind-21.10
 live transfers transfer TRANSFER --basic-only
 live images image IMAGE --oclgrind-21.10
 live image_operations image_ops IMAGE_OPERATION

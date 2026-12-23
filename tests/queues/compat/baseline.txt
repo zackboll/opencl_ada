@@ -7,6 +7,7 @@ clCreateImage
 clCreateKernel
 clCreateProgramWithSource
 clCreateSampler
+clCreateUserEvent
 clEnqueueBarrierWithWaitList
 clEnqueueCopyBuffer
 clEnqueueCopyBufferToImage
@@ -51,4 +52,5 @@ clRetainCommandQueue
 clRetainMemObject
 clRetainSampler
 clSetKernelArg
+clSetUserEventStatus
 clWaitForEvents

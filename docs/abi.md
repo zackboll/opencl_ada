@@ -375,6 +375,17 @@ remains part of the 1.2 API. `clCreateSamplerWithProperties` is not selected.
 [`sampler_oracle.c`](../tests/samplers/abi/sampler_oracle.c) checks these
 against the pinned `cl.h`. See the [OPENCL-019 record](qualification/opencl-019.md).
 
+### User event commands
+
+`clCreateUserEvent` and `clSetUserEventStatus` (core 1.1) are generated as
+`Create_User_Event` and `Set_User_Event_Status`: a context and a nullable
+`access Int` returning `Event`, and an `Event` with a signed `Int` execution
+status returning `Int`. `CL_COMMAND_USER` is `Command_User` (`16#1204#`) in the
+unsigned `Command_Type`.
+[`user_event_oracle.c`](../tests/user_events/abi/user_event_oracle.c) checks
+the prototypes, representations, constants and full-width status forwarding
+against the pinned `cl.h`. See the [OPENCL-020 record](qualification/opencl-020.md).
+
 ## NDRange enqueue
 
 The generated `Enqueue_ND_Range_Kernel` directly imports

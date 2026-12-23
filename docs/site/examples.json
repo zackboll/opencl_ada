@@ -107,6 +107,13 @@
     "note": "Wait is per command, not queue-wide Finish, and does not release its event. Keep the producer event live through consumer enqueue. Profile a completed event from a profiling-enabled queue; a status query may succeed while reporting a negative command status."
   },
   {
+    "id": "user_events", "title": "Gate a computation with a user event", "milestone": 20,
+    "contract": "managed-user-events",
+    "description": "Enqueue two dependent kernels on two queues and a nonblocking read behind one application-controlled user event, confirm nothing has started, signal completion and check all 256 bytes against a CPU calculation.",
+    "note": "While commands wait on an unsignaled user event, releasing any non-event OpenCL object is undefined, and some runtimes block in Flush. Declare the User_Event after the owners its commands use. Finalization of an unsignaled event fails it; it never signals success.",
+    "excerpt": ["      U.Create (Start, Context, Result); Check (\"user event\", Result);", "      T.Copy_Result (Read, Host, Result); Check (\"copy result\", Result);"]
+  },
+  {
     "id": "async_execution", "title": "Launch an asynchronous kernel graph", "milestone": 13,
     "contract": "managed-asynchronous-execution",
     "description": "Launch two kernels on same-context queues, explicitly flush the producer, and queue the consumer with the producer event as a dependency. Wait for the consumer and verify the computed bytes and sentinels.",

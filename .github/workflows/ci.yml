@@ -197,13 +197,16 @@ jobs:
       - name: Repeat deterministic event scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/events/bin/event_mock || exit; done
+      - name: Repeat deterministic user event scenarios 20 times
+        run: |
+          for i in $(seq 20); do timeout -k 5 30 ./tests/user_events/bin/user_event_mock || exit; done
       - name: Repeat deterministic asynchronous execution scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/execution/bin/execution_mock --async || exit; done
       - name: Repeat deferred host-memory transfer scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/transfers/bin/transfer_mock || exit; done
-      - name: Build the Ada-only distribution and run all eighteen independent Alire consumers
+      - name: Build the Ada-only distribution and run all nineteen independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
@@ -239,7 +242,8 @@ jobs:
             13822f2986d9318a7d9ec2e6aec35c31e9da6a77 \
             24f49e4bf6e48a69972202b240d9480e231d0fe1 \
             30125a91dafe63105aae116c9adb25f5a50799fc \
-            48bca2ca8aab5580f8fb92925e3f9fceb576e266
+            48bca2ca8aab5580f8fb92925e3f9fceb576e266 \
+            dcb038c22b04d87efe9f21ccac50314c68d03cbc
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

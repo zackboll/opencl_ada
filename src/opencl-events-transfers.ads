@@ -52,7 +52,7 @@ package OpenCL.Events.Transfers is
    --  with explicit dependencies. Submit producer queues (e.g. Flush) where
    --  cross-queue progress requires it. Event release does not cancel a
    --  transfer and queue release may implicitly submit work. Satisfy any
-   --  waited-on native user events before non-event releases (including
+   --  waited-on user events before non-event releases (including
    --  enqueue failure rollback and finalization). Wait,
    --  Synchronize and finalization may block indefinitely; there is no
    --  timeout or cancellation. Raw callers remain responsible for any host
@@ -332,7 +332,7 @@ package OpenCL.Events.Transfers is
    --  refuse with Invalid_Argument without any native call, keeping every
    --  resource needed for completion or recovery. Releasing the queue
    --  reference releases a non-event object: as for every owner, first
-   --  satisfy native user events that queued commands still wait on.
+   --  satisfy user events that queued commands still wait on.
    --  @param Owner Transfer owner.
    --  @param Result Overall and per-reference release outcomes.
 

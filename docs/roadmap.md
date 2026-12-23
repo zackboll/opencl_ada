@@ -100,3 +100,9 @@ OPENCL-019 adds samplers and typed image and sampler kernel arguments.
 mapping, asynchronous image host transfers, format conversion, kernel argument
 introspection, SVM, device-side enqueue and graphics interoperability remain
 deferred.
+
+OPENCL-020 adds managed user events (`clCreateUserEvent`,
+`clSetUserEventStatus`) with explicit one-time signaling. Event callbacks,
+background signaling workers, timeouts, cancellation and OpenCL 2.x
+dependencies remain out of scope, and the binding does not track which owners
+have commands waiting on a user event.

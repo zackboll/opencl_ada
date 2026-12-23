@@ -1172,6 +1172,36 @@ class PinnedRegistryTests(unittest.TestCase):
                      "CL_DEVICE_MAX_SAMPLERS"):
             self.assertNotIn(name, emitted["enum"])
 
+    # OPENCL-020: application-controlled user events.
+
+    def test_user_event_command_signatures_and_membership(self):
+        for name, result, lowered in (
+            ("clCreateUserEvent", "Event", ["Context", "access Int"]),
+            ("clSetUserEventStatus", "Int", ["Event", "Int"]),
+        ):
+            with self.subTest(name=name):
+                cmd = self.api.commands[name]
+                self.assertIn(("suffix", "CL_API_SUFFIX__VERSION_1_1"), cmd.annotations)
+                self.assertEqual([m.owner for m in self.api.memberships["command", name]
+                                  if m.kind == "feature" and m.action == "require"], ["CL_VERSION_1_1"])
+                lowered_result, args = commands.lower(self.api, cmd)
+                self.assertEqual(lowered_result.render(policy.TYPES), result)
+                self.assertEqual([a.render(policy.TYPES) for a in args], lowered)
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertEqual(emitted["command"]["clCreateUserEvent"], "Create_User_Event")
+        self.assertEqual(emitted["command"]["clSetUserEventStatus"], "Set_User_Event_Status")
+        self.assertIn("     (On_Context  : Context;\n      Errcode_Ret : access Int) return Event\n", ada)
+        self.assertIn("      Execution_Status : Int) return Int\n", ada)
+
+    def test_user_event_command_type_constant(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertIn("CL_COMMAND_USER", emitted["enum"])
+        self.assertIn("Command_User : constant Command_Type := 16#1204#;", ada)
+        self.assertEqual([m.owner for m in self.api.memberships["enum", "CL_COMMAND_USER"]
+                          if m.kind == "feature" and m.action == "require"], ["CL_VERSION_1_1"])
+        # Event callbacks remain outside the selection.
+        self.assertNotIn("clSetEventCallback", emitted["command"])
+
     def test_image_operation_constants(self):
         ada, emitted, _ = emit.raw(self.api, self.pins)
         for name, line, owner in (

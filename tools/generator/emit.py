@@ -396,6 +396,17 @@ for _command in ("clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList"):
                                "@return The native OpenCL status."]
 
 PROGRAM_DOCS.update({
+    "clCreateUserEvent": [
+        "Create one owned user event (core 1.1). Its initial execution status is",
+        "CL_SUBMITTED. Errcode_Ret is optional; the result is null on failure.",
+        "@param On_Context A live context.", "@param Errcode_Ret Optional writable status storage.",
+        "@return One owned event reference, or Null_Event on failure."],
+    "clSetUserEventStatus": [
+        "Set the execution status of a user event once (core 1.1) to CL_COMPLETE or",
+        "a negative error value, which terminates commands waiting on it. Set waited-on",
+        "user events before releasing any non-event OpenCL object.",
+        "@param Item A live user event.", "@param Execution_Status CL_COMPLETE or negative.",
+        "@return The native OpenCL status."],
     "clCreateSampler": [
         "Create one owned sampler reference on success (core 1.0). Deprecated in",
         "OpenCL 2.0, which is not removal: it remains the OpenCL 1.2 constructor.",

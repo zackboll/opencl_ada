@@ -10,9 +10,9 @@ with the generator and inventory; only mutation shards wait for the inventory.
 | --- | --- |
 | Generator / Python 3.10 | Pinned inputs, generator tests and committed output, managed compatibility, compatibility inventory and its negative controls. |
 | Mutation qualification inventory | Check the assignment and both runner mappings, run inventory negative controls, and emit the validated eight-cell matrix. |
-| Ada 2022 / PoCL (two native runners) | Generator checks on each architecture; ten loader export checks; runner identity and toolchain versions; Ada library build, C ABI, mocks and live PoCL; 13 repetition steps (15 mock invocations, each repeated 20 times); 18 independent Alire consumers; isolated OpenCL 1.2 simulator; public GNATdoc; empty ICD; historical Raw API baseline; integrated whitespace. The queue test still runs the resolver negative controls inside `alr test`. |
+| Ada 2022 / PoCL (two native runners) | Generator checks on each architecture; eleven loader export checks; runner identity and toolchain versions; Ada library build, C ABI, mocks and live PoCL; 14 repetition steps (16 mock invocations, each repeated 20 times); 19 independent Alire consumers; isolated OpenCL 1.2 simulator; public GNATdoc; empty ICD; historical Raw API baseline; integrated whitespace. The queue test still runs the resolver negative controls inside `alr test`. |
 | Sampler negative controls (two native runners) | Independent unmodified library build, then the sampler, image argument and command lifetime controls. |
-| Mutation shards (four per native runner) | All 17 mutation suites formerly in each native job, once per architecture. Suites still stage isolated source copies, run the original controls and require the original rejection diagnostics. |
+| Mutation shards (four per native runner) | All 17 mutation suites formerly in each native job and the later OPENCL-020 `user_event` suite, once per architecture. Suites still stage isolated source copies, run the original controls and require the original rejection diagnostics. |
 | Qualification complete | Runs with `always()`. Requires success from each direct dependency and a separate success marker from each of the 12 native, sampler and shard matrix cells. Failure, cancellation, or a missing/skipped cell cannot pass. |
 
 The native matrices use `ubuntu-24.04` (x86-64) and `ubuntu-24.04-arm`
@@ -79,6 +79,10 @@ On a completed first attempt, calculate wall-clock as `updatedAt - createdAt`
 (includes queueing), and runner time as the sum of `completedAt - startedAt`
 for all CI jobs. Compare the separate documentation build job duration to
 4m 21s, and confirm that its deploy job was skipped on the PR.
+
+The counts in the table above describe the current workflow; the measurements
+and shard table below are the 17-suite CI-001 baseline. OPENCL-020 added
+`user_event` to shard 2.
 
 ## Local gate equivalence
 

@@ -51,6 +51,7 @@ project Image_Operation_Tests is
         "-Wl,--wrap=clCreateImage2D", "-Wl,--wrap=clCreateImage3D", "-Wl,--wrap=__gnat_malloc", "-pthread",
         "-Wl,--wrap=clCreateSampler", "-Wl,--wrap=clRetainSampler", "-Wl,--wrap=clReleaseSampler",
         "-Wl,--wrap=clGetSamplerInfo",
+        "-Wl,--wrap=clCreateUserEvent", "-Wl,--wrap=clSetUserEventStatus",
                "-lm");
          when "live" =>
             null;
