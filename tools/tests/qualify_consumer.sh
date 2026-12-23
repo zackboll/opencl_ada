@@ -131,6 +131,9 @@ qualify_example() (
         for stage in QUEUED SUBMITTED START ENDED; do
             printf '%s\n' "$output" | grep -Eq "^  Profiling $stage: [0-9]+ device ns$"
         done
+    elif [ "$2" = opencl_image_kernels ]; then
+        printf '%s\n' "$output" | grep -Fxq '  All 256 output bytes match the host calculation'
+        printf '%s\n' "$output" | grep -Fxq 'Image kernel verified; every owner released'
     elif [ "$2" = opencl_async_transfers ]; then
         printf '%s\n' "$output" | grep -Fxq '  Graph submitted: 2 nonblocking writes -> kernel -> nonblocking read'
         printf '%s\n' "$output" | grep -Fxq '  All 256 results match the independent CPU calculation'
@@ -157,6 +160,7 @@ qualify_example "$root/examples/async_execution" opencl_async_execution
 qualify_example "$root/examples/async_transfers" opencl_async_transfers
 qualify_example "$root/examples/image_objects" opencl_image_objects
 qualify_example "$root/examples/image_operations" opencl_image_operations
+qualify_example "$root/examples/image_kernels" opencl_image_kernels
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -165,7 +169,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer buffer_operations:opencl_buffer_operations buffer_mapping:opencl_buffer_mapping programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers image_objects:opencl_image_objects image_operations:opencl_image_operations; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer buffer_operations:opencl_buffer_operations buffer_mapping:opencl_buffer_mapping programs:opencl_managed_program kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers image_objects:opencl_image_objects image_operations:opencl_image_operations image_kernels:opencl_image_kernels; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

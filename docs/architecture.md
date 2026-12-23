@@ -680,6 +680,115 @@ portable results need care:
   implementation-defined. PoCL stores 127 and Oclgrind 128 for 0.5, so only
   values whose product with 255 is an integer are portable.
 
+## Managed samplers and image arguments
+
+`OpenCL.Samplers.Sampler` is a limited owner of one `cl_sampler` reference,
+with the same ownership rules as images: validated success acquires one
+reference, a contradictory creation reply acquires none, a failed release
+keeps the owner open, and finalization attempts one release. There is no
+context retain, Ada parent pointer, Flush or Finish.
+
+### Mode selection
+
+`Addressing` is `None`, `Clamp_To_Edge`, `Clamp`, `Repeat` or
+`Mirrored_Repeat`; `Filtering` is `Nearest` or `Linear`. Only `Repeat` and
+`Mirrored_Repeat` without normalized coordinates are rejected locally, because
+OpenCL C restricts those modes to normalized coordinates. Every other
+combination reaches the runtime. Creation success does not make a sampler
+suitable for every read: integer reads (`read_imagei`, `read_imageui`) need
+nearest filtering, and with integer coordinates an unnormalized, nearest,
+non-repeating sampler. Precision is specified only for unnormalized nearest
+sampling with `None`, `Clamp` or `Clamp_To_Edge`.
+
+Image support is an optional device capability, reported by
+`Images.Supports_Images` and never inferred from a version. Without it,
+creation returns the native `CL_INVALID_OPERATION`. Device limits such as
+`CL_DEVICE_MAX_SAMPLERS` are enforced by the runtime at launch.
+
+Metadata queries validate the returned width and value. A native addressing or
+filter value outside the reviewed set, a Boolean other than 0 or 1, a null
+context or a zero reference count is `Inconsistent_Response`, never converted.
+
+### Argument representation
+
+`Set_Argument` passes the address of one `cl_mem` (image) or `cl_sampler`
+with `sizeof` that handle. A sampler is never cast to a memory handle. The
+setters check the open owners, index, context and limits, not the kernel
+signature, image dimensionality or access qualifier; the runtime reports what
+it detects. `Binding_Kind` gains `Image` and `Sampler` after the existing
+literals. **Source compatibility:** an exhaustive `case` over `Binding_Kind`
+without `others` must add both.
+
+### Replacement and cleanup
+
+Each slot records the family of the one reference it owns. The transaction is
+the one used for buffers: reserve the node, retain the candidate, assign,
+commit, then release the superseded reference. A failed assignment releases
+the candidate; an uncertain one keeps the old reference and state. A refused
+release stays pending with its family and is retried with the matching
+function. A refused kernel release releases no active reference of any family.
+
+### In-flight lifetime
+
+Assignment copies the handle, not ownership: the specification says a kernel
+object does not retain its memory or sampler arguments. For enqueued commands
+it says a memory object and a sampler are deleted only after their reference
+count is zero **and** queued commands using them have finished.
+
+Buffers and images rely on that guarantee. **Samplers do not**, because it was
+not observed: PoCL 5.0 and 6.0 destroy a released sampler while a command using
+it is pending, and that command then reads through freed or reused storage. The binding
+therefore retains samplers itself:
+
+| Execution | Extra sampler references (one per bound slot, retained before enqueue) |
+| --- | --- |
+| `Events.Execution.Enqueue`, accepted with an event | Held by the `Event` |
+| Enqueue failed without an event | Released at once; refusals stay in the destination for `Close` |
+| A retain fails (nothing is enqueued) | Earlier ones released; refusals stay in the destination for `Close` |
+| Success without an event, or failure that wrote one | Abandoned; counted in `Submission_Result.Abandoned_Samplers` |
+| `Execution.Run`, `Completed` or `Enqueue_Failed` | Released; a refusal is abandoned and counted |
+| `Execution.Run`, `Completion_Unknown` | Abandoned; counted in `Execution_Result.Abandoned_Samplers` |
+| `Execution.Run`, a retain fails (`Sampler_Retention`, nothing enqueued) | Earlier ones released; a refusal is abandoned and counted |
+
+"Abandoned" means never released by the binding. `Sampler_Cleanup` preserves
+the first refused release. `Run` has no owner to keep a refusal for retry.
+
+`Events.Close` on an event holding samplers queries its status once. Until the
+command has completed or failed, it changes nothing and returns
+`Invalid_Argument`. **This differs from events without samplers**, which close
+at any time: call `Events.Wait` first. Event finalization never waits; for an
+unfinished command it releases the event and leaves the sampler references
+unreleased for the life of the process. Events without sampler holds behave as
+before. Commands enqueued through `Raw` receive no such protection.
+
+Sampler cleanup is not all-or-nothing. When a release is refused:
+
+- every other held reference is still tried, and successful releases are
+  committed;
+- only the refused references stay held, so a retry never releases one twice;
+- an open event stays open, and a destination left by a rejected launch keeps
+  the obligation without an event;
+- `Close` returns the first failure and can be called again.
+
+If all samplers are released and only the event release fails, the event stays
+open with `Holds_Samplers` false, and the retry releases just the event.
+
+Four facts are separate:
+
+| Fact | Established by | What it permits |
+| --- | --- | --- |
+| Terminal command status | `CL_COMPLETE` or negative execution status | Releasing the samplers |
+| Successful execution | `CL_COMPLETE` only | Treating the command as done |
+| Host synchronization | Successful `Wait` or `Finish`, or `Wait` returning -14 for a failed command | Relying on memory contents |
+| Safe sampler reclamation | Terminal status seen by `Close`, or successful `Finish` in `Run` | Releasing the retained references |
+
+A successful `Wait` releases nothing by itself; `Close` does. A failed wait or
+status query establishes nothing. Release relies on a terminal status meaning
+the command no longer uses its arguments; OpenCL calls such a command complete.
+It is not a host synchronization point.
+A launch that is not accepted releases its references immediately, so satisfy
+waited-on native user events first, as for any non-event release.
+
 ## Managed source programs
 
 `OpenCL.Programs.Program` starts empty and is limited. `Create_From_Source`
@@ -783,15 +892,16 @@ and [kernel qualification record](qualification/opencl-009.md).
 ## Managed kernel arguments
 
 `Set_Argument` overloads take zero-based `Argument_Index` (`cl_uint`) and a
-typed scalar or managed Buffer. `Set_Local_Argument` requests positive local
+typed scalar, managed Buffer, Image or Sampler. `Set_Local_Argument` requests positive local
 bytes. The native argument count is validated without narrowing; no dense
 allocation depends on that count. Managed scalar typing ensures size, layout
 and representation, not that the declared OpenCL C type matches. A matching
 OpenCL C executable is the caller's responsibility. See the [scalar ABI](abi.md#kernel-argument-storage).
 
 Each sparse slot stores its index, a binding kind (`Unset`, `Scalar`, `Buffer`,
-`Local_Memory`, `Uncertain`), scalar representation or local byte count when
-known, and at most one owned buffer reference. Untracked indices are unset.
+`Local_Memory`, `Uncertain`, `Image`, `Sampler`), scalar representation or local
+byte count when known, and at most one owned memory-object or sampler
+reference (see [samplers and image arguments](#managed-samplers-and-image-arguments)). Untracked indices are unset.
 Setters validate the open owner, index, metadata and limits before reserving
 any needed slot. Buffer setters require an open non-null Buffer with the same
 native context; metadata failures are preserved. No managed argument points
@@ -821,7 +931,7 @@ active argument reference and makes one best-effort release attempt for
 the independent pending candidate or superseded reference, if present.
 That reference is distinct from active references even when another slot
 holds the same native buffer identity. If the owner is closed, finalization
-makes at most two buffer cleanup passes. It contains exceptions. A runtime
+makes at most two object cleanup passes. It contains exceptions. A runtime
 refusing release can still leave native references outstanding.
 
 `Argument_Limits` defaults to 128 tracked entries (configurable 0–4096),
@@ -882,6 +992,12 @@ from the native query. This policy still rejects an oversized dynamic request,
 but it may double-count dynamic bytes on runtimes that report them, rejecting
 otherwise valid launches. The bound is not actual memory consumption and
 acceptance does not guarantee native resource availability.
+
+A kernel with sampler arguments first retains one reference per bound slot; a
+refused retain is `Sampler_Retention` and nothing is enqueued. Those references
+are released after a failed enqueue or a successful Finish, and abandoned after
+a failed Finish (see [in-flight lifetime](#in-flight-lifetime)). A kernel
+without samplers makes no such call.
 
 Successful validation calls enqueue exactly once with zero event count and
 null event pointers, followed by exactly one Finish only if enqueue succeeded.
@@ -979,7 +1095,7 @@ An empty list does not create extra ordering on out-of-order queues.
 | State | Meaning and next step |
 | --- | --- |
 | `Validation_Rejected` | No dispatch. Inspect the phase, launch rejection step if applicable, and binding outcome. |
-| `Metadata_Failed` | No dispatch. The validation outcome has the original native query error. |
+| `Metadata_Failed` | No dispatch. The validation outcome has the original native query error, or the sampler retain error when the phase is `Sampler_Retention`. |
 | `Enqueue_Failed` | Native enqueue rejected the command. The original enqueue status is in `Acquisition.Status`. |
 | `Accepted` | Enqueue succeeded and the destination owns one reference. Wait and inspect the command event before consuming results. |
 | `Accepted_Without_Event` | Native success, no owned event. Keep the queue; explicitly synchronize the same queue, e.g. `Finish`, before conflicting use. Do not resubmit; successful queue synchronization does not recover per-command diagnostics. |
@@ -993,14 +1109,15 @@ releases the event. Check wait and execution status independently, including
 the exact negative command status. Profiling remains optional, uses device
 timestamps, and should not be compared across different devices.
 
-OpenCL defers deletion of a kernel or buffer needed by an enqueued command,
+OpenCL defers deletion of a kernel, memory object or sampler needed by an enqueued command,
 of a program until attached kernels are deleted, of a context while objects
 are attached, and of a queue while work requires it. An event needed by a
 pending command or a dependency is not destroyed merely by releasing the
 application reference. Queue release itself implicitly flushes under OpenCL;
 the asynchronous binding does not call `Flush`. These are lifetime guarantees,
 not promises of observable native reference-count increments. The binding
-adds no retain per command or Ada reference to parent owners. If using a
+adds no Ada reference to parent owners, and its only per-command retain is for
+sampler arguments (see [in-flight lifetime](#in-flight-lifetime)). If using a
 borrowed native user event, first set the status of waited-on user events
 before releasing any non-event OpenCL objects (including replacement cleanup),
 as required by `clSetUserEventStatus`.

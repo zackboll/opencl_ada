@@ -2,21 +2,21 @@
   "core_versions": [
     {
       "commands": {
-        "deferred": 11,
-        "generated": 51,
+        "deferred": 7,
+        "generated": 55,
         "registered": 66,
         "unsupported": 4
       },
       "constants": {
-        "deferred": 86,
-        "generated": 183,
+        "deferred": 74,
+        "generated": 195,
         "registered": 314,
         "unsupported": 45
       },
       "feature": "CL_VERSION_1_0",
       "types": {
-        "deferred": 7,
-        "generated": 46,
+        "deferred": 3,
+        "generated": 50,
         "registered": 55,
         "unsupported": 2
       },
@@ -30,8 +30,8 @@
         "unsupported": 0
       },
       "constants": {
-        "deferred": 12,
-        "generated": 15,
+        "deferred": 11,
+        "generated": 16,
         "registered": 32,
         "unsupported": 5
       },
@@ -2370,7 +2370,7 @@
           "prefix": "CL_API_PREFIX__VERSION_1_1_DEPRECATED",
           "suffix": "CL_API_SUFFIX__VERSION_1_2_DEPRECATED"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Create_Sampler",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_addressing_mode",
@@ -2388,8 +2388,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clCreateSamplerWithProperties": {
         "abi_annotations": {
@@ -5300,7 +5300,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Get_Sampler_Info",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_int",
@@ -5317,8 +5317,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clGetSemaphoreHandleForTypeKHR": {
         "abi_annotations": {
@@ -6030,7 +6030,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Release_Sampler",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_int",
@@ -6044,8 +6044,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clReleaseSemaphoreKHR": {
         "abi_annotations": {
@@ -6303,7 +6303,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Retain_Sampler",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_int",
@@ -6317,8 +6317,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clRetainSemaphoreKHR": {
         "abi_annotations": {
@@ -7212,7 +7212,7 @@
         "status": "deferred"
       },
       "CL_ADDRESS_CLAMP": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Address_Clamp",
         "expression": "0x1132",
         "form": "value",
         "group": "cl_device_info",
@@ -7224,11 +7224,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_ADDRESS_CLAMP_TO_EDGE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Address_Clamp_To_Edge",
         "expression": "0x1131",
         "form": "value",
         "group": "cl_device_info",
@@ -7240,11 +7240,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_ADDRESS_MIRRORED_REPEAT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Address_Mirrored_Repeat",
         "expression": "0x1134",
         "form": "value",
         "group": "cl_device_info",
@@ -7256,11 +7256,11 @@
             "owner": "CL_VERSION_1_1"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_ADDRESS_NONE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Address_None",
         "expression": "0x1130",
         "form": "value",
         "group": "cl_device_info",
@@ -7272,11 +7272,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_ADDRESS_REPEAT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Address_Repeat",
         "expression": "0x1133",
         "form": "value",
         "group": "cl_device_info",
@@ -7288,8 +7288,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_AFFINITY_DOMAIN_L1_CACHE_EXT": {
         "ada": null,
@@ -17285,7 +17285,7 @@
         "status": "generated"
       },
       "CL_FILTER_LINEAR": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Filter_Linear",
         "expression": "0x1141",
         "form": "value",
         "group": "cl_device_info",
@@ -17297,11 +17297,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_FILTER_NEAREST": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Filter_Nearest",
         "expression": "0x1140",
         "form": "value",
         "group": "cl_device_info",
@@ -17313,8 +17313,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_FLOAT": {
         "ada": "OpenCL.Raw.Float_Channel",
@@ -19653,7 +19653,7 @@
         "status": "generated"
       },
       "CL_INVALID_SAMPLER": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Sampler",
         "expression": "-41",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -19665,8 +19665,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_SEMAPHORE_KHR": {
         "ada": null,
@@ -26264,7 +26264,7 @@
         "status": "deferred"
       },
       "CL_SAMPLER_ADDRESSING_MODE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Sampler_Addressing_Mode",
         "expression": "0x1153",
         "form": "value",
         "group": "cl_device_info",
@@ -26276,11 +26276,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_SAMPLER_CONTEXT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Sampler_Context",
         "expression": "0x1151",
         "form": "value",
         "group": "cl_device_info",
@@ -26292,11 +26292,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_SAMPLER_FILTER_MODE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Sampler_Filter_Mode",
         "expression": "0x1154",
         "form": "value",
         "group": "cl_device_info",
@@ -26308,8 +26308,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_SAMPLER_LOD_MAX": {
         "ada": null,
@@ -26408,7 +26408,7 @@
         "status": "deferred"
       },
       "CL_SAMPLER_NORMALIZED_COORDS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Sampler_Normalized_Coords",
         "expression": "0x1152",
         "form": "value",
         "group": "cl_device_info",
@@ -26420,8 +26420,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_SAMPLER_PROPERTIES": {
         "ada": null,
@@ -26440,7 +26440,7 @@
         "status": "deferred"
       },
       "CL_SAMPLER_REFERENCE_COUNT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Sampler_Reference_Count",
         "expression": "0x1150",
         "form": "value",
         "group": "cl_device_info",
@@ -26452,8 +26452,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_SCHAR_MAX": {
         "ada": null,
@@ -29418,7 +29418,7 @@
         "status": "deferred"
       },
       "cl_addressing_mode": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Addressing_Mode",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -29432,8 +29432,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_bitfield": {
         "ada": "OpenCL.Raw.Bitfield",
@@ -30676,7 +30676,7 @@
         "status": "deferred"
       },
       "cl_filter_mode": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Filter_Mode",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -30690,8 +30690,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_float": {
         "ada": "OpenCL.Raw.Float",
@@ -32091,7 +32091,7 @@
         "status": "deferred"
       },
       "cl_sampler": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Sampler",
         "constant_dependencies": [],
         "dependencies": [],
         "kind": "handle",
@@ -32103,11 +32103,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_sampler_info": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Sampler_Info",
         "constant_dependencies": [],
         "dependencies": [
           "cl_uint"
@@ -32121,8 +32121,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_sampler_properties": {
         "ada": null,
@@ -32922,6 +32922,11 @@
       "kind": "null handle"
     },
     {
+      "ada": "OpenCL.Raw.Null_Sampler",
+      "for": "cl_sampler",
+      "kind": "null handle"
+    },
+    {
       "ada": "OpenCL.Raw.Context_Notify",
       "for": [
         "clCreateContext.pfn_notify",
@@ -32950,20 +32955,20 @@
   "target": "GNAT/Linux C ABI with OpenCL ICD; qualification recorded separately",
   "totals": {
     "commands": {
-      "deferred": 145,
-      "generated": 61,
+      "deferred": 141,
+      "generated": 65,
       "registered": 252,
       "unsupported": 46
     },
     "constants": {
-      "deferred": 1027,
-      "generated": 238,
+      "deferred": 1014,
+      "generated": 251,
       "registered": 1334,
       "unsupported": 69
     },
     "types": {
-      "deferred": 123,
-      "generated": 56,
+      "deferred": 119,
+      "generated": 60,
       "registered": 249,
       "unsupported": 70
     }

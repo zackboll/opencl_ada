@@ -87,3 +87,8 @@ Events.Transfers|Poll Wait|transfer-basic|Basic observes a pending read, then su
 Events.Transfers|Synchronize|transfer-basic|Independent retained queue survives original close; Finish and recovered bytes are asserted.
 Events.Transfers|Close|transfer-basic|Finish_Close asserts successful cleanup and empty owner; not a live fault-injection claim.
 Events.Transfers|Finalize|transfer-detail|No live assertion isolates scope cleanup of an armed transfer. Completed or failed example owners are explicitly closed.
+Kernels|Set_Argument#12 Set_Argument#13 Bound_Samplers|image-arguments|OPENCL-019 image_kernel_live binds managed images and samplers, executes after their owners close or finalize, replaces them and compares every output byte with a CPU model and direct C.
+Events|Holds_Samplers|image-arguments|image_kernel_live holds two commands pending, checks their events keep sampler references and refuse Close, then completes and closes them.
+Samplers|Create Close Borrow|sampler|image_kernel_live creates every defined mode combination for nearest and linear filtering and closes owners before execution.
+Samplers|Reference_Count Associated_Context Normalized_Coordinates Addressing_Mode Filter_Mode|sampler|image_kernel_live checks the three mode queries, the creating context and a positive reference count per sampler.
+Samplers|Is_Open Finalize|sampler-detail|No explicit live observation; release on scope exit and refused-release containment are fixture-only.

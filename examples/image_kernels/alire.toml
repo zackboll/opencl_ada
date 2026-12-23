@@ -1,0 +1,11 @@
+name = "opencl_image_kernels"
+description = "Standalone OpenCL image and sampler kernel argument example"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_image_kernels"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

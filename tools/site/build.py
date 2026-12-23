@@ -185,7 +185,7 @@ def render_api(raw, directory, source, info):
         ("Owners and synchronous execution", lambda name: name in {
             "OpenCL.Contexts", "OpenCL.Command_Queues", "OpenCL.Buffers", "OpenCL.Buffers.Mapping", "OpenCL.Images",
             "OpenCL.Images.Operations",
-            "OpenCL.Programs",
+            "OpenCL.Samplers", "OpenCL.Programs",
             "OpenCL.Kernels", "OpenCL.Execution"}),
         ("Events, asynchronous execution and transfers", lambda name: name.startswith("OpenCL.Events")),
     )
@@ -232,7 +232,7 @@ def build(output):
         home = template.substitute(version=escape(info["version"]), license=source_url(info, "LICENSE"),
                                    raw_api=f"api/{raw_api}", architecture=source_url(info, "docs/architecture.md"),
                                    abi=source_url(info, "docs/abi.md"), roadmap=source_url(info, "docs/roadmap.md"),
-                                   qualification=source_url(info, "docs/qualification/opencl-018.md"),
+                                   qualification=source_url(info, "docs/qualification/opencl-019.md"),
                                    repo=REPO, issues=REPO + "/issues")
         write(output / "index.html", shell_page("Documentation", home, info, "Home"))
         (output / "examples").mkdir()

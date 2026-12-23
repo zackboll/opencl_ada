@@ -49,6 +49,8 @@ project Image_Operation_Tests is
         "-Wl,--wrap=clRetainEvent", "-Wl,--wrap=clRetainKernel", "-Wl,--wrap=clRetainMemObject",
         "-Wl,--wrap=clRetainProgram", "-Wl,--wrap=clSetKernelArg", "-Wl,--wrap=clWaitForEvents",
         "-Wl,--wrap=clCreateImage2D", "-Wl,--wrap=clCreateImage3D", "-Wl,--wrap=__gnat_malloc", "-pthread",
+        "-Wl,--wrap=clCreateSampler", "-Wl,--wrap=clRetainSampler", "-Wl,--wrap=clReleaseSampler",
+        "-Wl,--wrap=clGetSamplerInfo",
                "-lm");
          when "live" =>
             null;

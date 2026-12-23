@@ -71,6 +71,16 @@ for phrase in 'Completion_Unknown' 'can block indefinitely' 'out-of-order' 'cl_u
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed image operations and the completion contract'
+page=$(grep -ilF '<h1>OpenCL.Samplers</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Sampler Addressing Filtering Create Close Is_Open Borrow Reference_Count Associated_Context \
+              Normalized_Coordinates Addressing_Mode Filter_Mode Mirrored_Repeat; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'deprecated in 2.0' 'CL_INVALID_OPERATION' 'rejected locally' 'Inconsistent_Response'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes managed samplers'
 for package in OpenCL.Discovery.Versions OpenCL.Discovery.Platforms OpenCL.Discovery.Devices; do
     page=$(grep -ilF "<h1>$package</h1>" "$out"/*.html)
     case "$package" in
@@ -100,7 +110,7 @@ done
 printf '%s\n' 'PASS: GNATdoc public HTML includes the managed kernel API'
 for entity in Argument_Index Scalar_Representation Binding_State Argument_Limits Assignment_Result \
               Set_Argument Set_Local_Argument Argument_State Number_Of_Assigned_Arguments Arguments_Ready \
-              Bound_Local_Memory_Bytes Has_Pending_Cleanup Retry_Cleanup; do
+              Bound_Local_Memory_Bytes Has_Pending_Cleanup Retry_Cleanup Sampler_Identities Bound_Samplers; do
     grep -Eiq ">$entity<" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes the managed argument API'
@@ -130,7 +140,7 @@ printf '%s\n' 'PASS: GNATdoc public HTML includes managed events and the borrowi
 page=$(grep -ilF '<h1>OpenCL.Events.Execution</h1>' "$out"/*.html)
 test -n "$page"
 for entity in Enqueue Submission_State Preflight_Phase Submission_Result Accepted_Without_Event Failure_With_Event \
-              Metadata_Failed Acquisition Dependency_Budget Launch_Budget; do
+              Metadata_Failed Acquisition Dependency_Budget Launch_Budget Sampler_Retention Sampler_Cleanup; do
     grep -Fqi "$entity" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes asynchronous NDRange execution'

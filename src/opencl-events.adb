@@ -1,5 +1,6 @@
 --  SPDX-License-Identifier: Apache-2.0
 
+with Ada.Unchecked_Deallocation;
 with OpenCL.Queries;
 with System;
 
@@ -18,8 +19,66 @@ package body OpenCL.Events is
    function Report (Code : CL.Int) return R.Outcome is
      (if Code = CL.Success then (R.Success, No_Status) else (R.Runtime_Failure, (True, Code)));
 
+   function Holds_Samplers (Owner : Event) return Boolean is (Owner.Held /= null);
+
+   procedure Free is new Ada.Unchecked_Deallocation (Sampler_Holds, Sampler_Holds_Access);
+
+   procedure Abandon_Holds (Held : in out Sampler_Holds_Access) is
+   begin
+      Free (Held);
+   end Abandon_Holds;
+
+   procedure Release_Holds (Held : in out Sampler_Holds_Access; Result : out R.Outcome) is
+      use type CL.Sampler;
+      Code : CL.Int;
+   begin
+      Result := Report (CL.Success);
+      if Held = null then
+         return;
+      end if;
+      for Item of Held.all loop
+         if Item /= CL.Null_Sampler then
+            Code := CL.Release_Sampler (Item);
+            if Code = CL.Success then
+               Item := CL.Null_Sampler;
+            elsif Result.Kind = R.Success then
+               Result := Report (Code);
+            end if;
+         end if;
+      end loop;
+      if (for all Item of Held.all => Item = CL.Null_Sampler) then
+         Free (Held);
+      end if;
+   end Release_Holds;
+
+   --  A command that completed or terminated abnormally no longer uses its
+   --  arguments. Without an event, no command was accepted for these holds.
+   procedure Release_Finished (Owner : in out Event; Result : out R.Outcome) is
+   begin
+      if Is_Open (Owner) then
+         declare
+            Status : constant Execution_Statuses.Result := Execution_Status (Borrow (Owner));
+         begin
+            if Status.Kind /= R.Success then
+               Result := (Status.Kind, Status.Status);
+               return;
+            elsif Status.Value.State not in Complete | Failed then
+               Result := (R.Invalid_Argument, No_Status);
+               return;
+            end if;
+         end;
+      end if;
+      Release_Holds (Owner.Held, Result);
+   end Release_Finished;
+
    procedure Close (Owner : in out Event; Result : out R.Outcome) is
    begin
+      if Owner.Held /= null then
+         Release_Finished (Owner, Result);
+         if Result.Kind /= R.Success then
+            return;
+         end if;
+      end if;
       if Is_Open (Owner) then
          Result := Report (CL.Release_Event (Owner.ID));
          if Result.Kind = R.Success then
@@ -34,6 +93,12 @@ package body OpenCL.Events is
       Ignored : R.Outcome;
    begin
       Close (Owner, Ignored);
+      if Owner.Held /= null then
+         --  Never wait here. Leaving the native references is safe; releasing
+         --  them under an unfinished command is not.
+         Abandon_Holds (Owner.Held);
+         Close (Owner, Ignored);
+      end if;
    exception
       when others => null;
    end Finalize;
@@ -45,7 +110,7 @@ package body OpenCL.Events is
       ID : aliased CL.Event := CL.Null_Event;
       Code : CL.Int;
    begin
-      if Is_Open (Owner) then
+      if Is_Open (Owner) or else Owner.Held /= null then
          Result := (R.Invalid_Argument, No_Status);
          return;
       end if;

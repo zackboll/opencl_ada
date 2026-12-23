@@ -19,7 +19,7 @@ class InventoryFixtures(unittest.TestCase):
 
     def test_positive(self):
         inventory = validate(self.managed, self.evidence)
-        self.assertEqual(len(inventory), 196)
+        self.assertEqual(len(inventory), 210)
         self.assertEqual(inventory["Images.Create_2D"]["minimum_core"], "1.2")
         self.assertIn("image-support", inventory["Images.Read"]["requirements"])
         self.assertIn("clRetainMemObject", inventory["Buffers.Mapping.Map#1"]["commands"])
@@ -228,6 +228,36 @@ class InventoryFixtures(unittest.TestCase):
                     ValueError, "unsupported promotion or non-live witness: image-operations"):
                 validate(self.managed, self.changed(
                     self.evidence, line, f"image-operations|PASS|PASS|{ref}|-"))
+
+    def test_opencl019_sampler_controls(self):
+        rows = {line.split("|")[1]: line for line in self.managed.splitlines() if line.startswith("Samplers|")}
+        create, addressing = rows["Create"], rows["Addressing_Mode"]
+        image, sampler = (next(l for l in self.managed.splitlines() if l.startswith(f"Kernels|Set_Argument#{n}|"))
+                          for n in (12, 13))
+        for old, new, diagnostic in (
+            # The 2.0 constructor is not a silent replacement or fallback.
+            (create, create.replace("clCreateSampler|", "clCreateSampler clCreateSamplerWithProperties|"),
+             r"unknown native command or selector: clCreateSamplerWithProperties"),
+            (create, create.replace("|1.0|", "|1.2|"), r"inconsistent core minimum: Samplers\.Create"),
+            (create, create.replace("|image-support|", "|-|"),
+             r"audited native dependency mismatch: Samplers\.Create/requirements"),
+            (addressing, addressing.replace("CL_SAMPLER_ADDRESSING_MODE", "CL_SAMPLER_FILTER_MODE"),
+             r"audited native dependency mismatch: Samplers\.Addressing_Mode/selectors"),
+            (image, image.replace(" clRetainMemObject", ""),
+             r"audited native dependency mismatch: Kernels\.Set_Argument#12/commands"),
+            (sampler, sampler.replace("clRetainSampler", "clRetainMemObject"),
+             r"audited native dependency mismatch: Kernels\.Set_Argument#13/commands"),
+            (sampler, sampler.replace("|image-arguments", "|execution"),
+             r"image-support requires a capability-checked witness"),
+        ):
+            with self.subTest(new=new), self.assertRaisesRegex(ValueError, diagnostic):
+                validate(self.changed(self.managed, old, new), self.evidence)
+        for profile in ("image-arguments", "sampler"):
+            line = next(l for l in self.evidence.splitlines() if l.startswith(profile + "|"))
+            with self.subTest(profile=profile), self.assertRaisesRegex(
+                    ValueError, f"unsupported promotion or non-live witness: {profile}"):
+                validate(self.managed, self.changed(
+                    self.evidence, line, f"{profile}|PASS|PASS|image_kernel_live/image_kernel_live|-"))
 
     def test_r1_alias_erasure(self):
         with patch.dict(DEPENDENCIES, {"$range": DEPENDENCIES["$range"].replace(" CL_MEM_CONTEXT", "")}):

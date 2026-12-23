@@ -265,3 +265,14 @@ existing `const void *` mapping. This brings the inventory to 61 commands, 56
 registry types, 238 registry constants and 12 synthesized declarations. Typed
 fill colors belong to the handwritten `OpenCL.Images.Operations`, not to
 generator policy.
+
+### OPENCL-019: sampler objects
+
+Select `clCreateSampler`, `clRetainSampler`, `clReleaseSampler` and
+`clGetSamplerInfo` with `cl_sampler`, `cl_sampler_info`, `cl_addressing_mode`
+and `cl_filter_mode`; `CL_INVALID_SAMPLER`, the five addressing modes, two
+filter modes and five information selectors; and the `Null_Sampler` helper.
+`CL_ADDRESS_MIRRORED_REPEAT` is a 1.1 value, the rest are 1.0. No new lowering
+rule is required. This brings the inventory to 65 commands, 60 registry types,
+251 registry constants and 13 synthesized declarations. 2.x creation
+properties and mipmap state are not selected.

@@ -13,7 +13,7 @@ package body OpenCL.Kernels is
    package D renames Discovery;
    package Views renames D.Borrowing;
    package R renames Results;
-   use type CL.Kernel, CL.Program, CL.Context, CL.Device_ID, CL.Int, CL.Size_T, CL.Mem, CL.UInt,
+   use type CL.Kernel, CL.Program, CL.Context, CL.Device_ID, CL.Int, CL.Size_T, CL.Mem, CL.Sampler, CL.UInt,
             Interfaces.Unsigned_32, Interfaces.Unsigned_64, R.Outcome_Kind;
 
    package Characters is new Queries.Scratch (C.char_array);
@@ -21,7 +21,7 @@ package body OpenCL.Kernels is
    function Is_Open (Owner : Kernel) return Boolean is (Owner.ID /= CL.Null_Kernel);
    function Borrow (Owner : Kernel) return CL.Kernel is (Owner.ID);
    function Has_Pending_Cleanup (Owner : Kernel) return Boolean is
-     (Owner.Pending /= CL.Null_Mem or else (not Is_Open (Owner) and then Owner.Entries /= null));
+     (Owner.Pending.Family /= No_Object or else (not Is_Open (Owner) and then Owner.Entries /= null));
 
    procedure Free is new Ada.Unchecked_Deallocation (Argument_Entry, Entry_Access);
 
@@ -77,16 +77,19 @@ package body OpenCL.Kernels is
    end Create;
 
    procedure Retry_Cleanup (Owner : in out Kernel; Result : out R.Outcome) is
-      procedure Release (ID : in out CL.Mem) is
+      --  Each obligation keeps its family until the matching release succeeds.
+      procedure Release (Item : in out Reference) is
          Code : CL.Int;
       begin
-         if ID /= CL.Null_Mem then
-            Code := CL.Release_Mem_Object (ID);
-            if Code = CL.Success then
-               ID := CL.Null_Mem;
-            elsif Result.Kind = R.Success then
-               Result := (R.Runtime_Failure, (True, Code));
-            end if;
+         case Item.Family is
+            when No_Object      => return;
+            when Memory_Object  => Code := CL.Release_Mem_Object (Item.Memory);
+            when Sampler_Object => Code := CL.Release_Sampler (Item.Sampler);
+         end case;
+         if Code = CL.Success then
+            Item := (Family => No_Object);
+         elsif Result.Kind = R.Success then
+            Result := (R.Runtime_Failure, (True, Code));
          end if;
       end Release;
 
@@ -97,8 +100,8 @@ package body OpenCL.Kernels is
       Release (Owner.Pending);
       if not Is_Open (Owner) then
          while Current /= null loop
-            Release (Current.Memory);
-            if Current.Memory = CL.Null_Mem then
+            Release (Current.Held);
+            if Current.Held.Family = No_Object then
                declare
                   Next : constant Entry_Access := Current.Next;
                begin
@@ -155,7 +158,7 @@ package body OpenCL.Kernels is
          end;
       end if;
       --  A refusing runtime can leave native references outstanding. If the
-      --  kernel was never released, do not drop its potentially live buffers.
+      --  kernel was never released, do not drop its potentially live objects.
       --  The Ada owner cannot be retried once gone; reclaim its Ada nodes.
       while Owner.Entries /= null loop
          Current := Owner.Entries;
@@ -245,7 +248,7 @@ package body OpenCL.Kernels is
          return Counts.Failed (R.Invalid_Argument);
       end if;
       while Node /= null loop
-         if Node.State.Kind in Scalar | Buffer | Local_Memory then
+         if Node.State.Kind in Scalar | Buffer | Local_Memory | Image | Sampler then
             Count := Count + 1;
          end if;
          Node := Node.Next;
@@ -281,6 +284,21 @@ package body OpenCL.Kernels is
       return (Kind => R.Success, Status => <>, Value => Total);
    end Bound_Local_Memory_Bytes;
 
+   function Bound_Samplers (Owner : Kernel) return Sampler_Identities is
+      Node : Entry_Access := Owner.Entries;
+      Found : Sampler_Identities (1 .. Owner.Tracked);
+      Last : Natural := 0;
+   begin
+      while Node /= null loop
+         if Node.Held.Family = Sampler_Object then
+            Last := Last + 1;
+            Found (Last) := Node.Held.Sampler;
+         end if;
+         Node := Node.Next;
+      end loop;
+      return Found (1 .. Last);
+   end Bound_Samplers;
+
    function Check_Context (Owner : Kernel; Value : Buffers.Buffer; Budget : D.Limits) return R.Outcome is
       K_Context : constant Context_Identities.Result := Associated_Context (Owner, Budget);
    begin
@@ -293,6 +311,42 @@ package body OpenCL.Kernels is
          if B_Context.Kind /= R.Success then
             return (B_Context.Kind, B_Context.Status);
          elsif K_Context.Value /= B_Context.Value then
+            return (Kind => R.Invalid_Argument, Status => <>);
+         end if;
+      end;
+      return (Kind => R.Success, Status => <>);
+   end Check_Context;
+
+   function Check_Context (Owner : Kernel; Value : Images.Image; Budget : D.Limits) return R.Outcome is
+      K_Context : constant Context_Identities.Result := Associated_Context (Owner, Budget);
+   begin
+      if K_Context.Kind /= R.Success then
+         return (K_Context.Kind, K_Context.Status);
+      end if;
+      declare
+         I_Context : constant Images.Context_Identities.Result := Images.Associated_Context (Value, Budget);
+      begin
+         if I_Context.Kind /= R.Success then
+            return (I_Context.Kind, I_Context.Status);
+         elsif K_Context.Value /= I_Context.Value then
+            return (Kind => R.Invalid_Argument, Status => <>);
+         end if;
+      end;
+      return (Kind => R.Success, Status => <>);
+   end Check_Context;
+
+   function Check_Context (Owner : Kernel; Value : Samplers.Sampler; Budget : D.Limits) return R.Outcome is
+      K_Context : constant Context_Identities.Result := Associated_Context (Owner, Budget);
+   begin
+      if K_Context.Kind /= R.Success then
+         return (K_Context.Kind, K_Context.Status);
+      end if;
+      declare
+         S_Context : constant Samplers.Context_Identities.Result := Samplers.Associated_Context (Value, Budget);
+      begin
+         if S_Context.Kind /= R.Success then
+            return (S_Context.Kind, S_Context.Status);
+         elsif K_Context.Value /= S_Context.Value then
             return (Kind => R.Invalid_Argument, Status => <>);
          end if;
       end;
@@ -339,7 +393,7 @@ package body OpenCL.Kernels is
    --  caller's stack and is never retained. No allocation after native retain.
    procedure Assign
      (Owner : in out Kernel; Index : Argument_Index; State : Binding_State;
-      Size : CL.Size_T; Data : System.Address; Memory : CL.Mem;
+      Size : CL.Size_T; Data : System.Address; Candidate : Reference;
       Result : in out Assignment_Result; Limits : Argument_Limits)
    is
       Node : Entry_Access;
@@ -364,7 +418,7 @@ package body OpenCL.Kernels is
       end if;
       if Node = null then
          begin
-            Node := new Argument_Entry'(Index, (Kind => Unset), CL.Null_Mem, 0, Owner.Entries);
+            Node := new Argument_Entry'(Index, (Kind => Unset), (Family => No_Object), 0, Owner.Entries);
          exception
             when Storage_Error =>
                Result.Assignment := (Kind => R.Resource_Limit, Status => <>);
@@ -375,22 +429,25 @@ package body OpenCL.Kernels is
          Created := True;
       end if;
 
-      if Memory /= CL.Null_Mem then
-         Code := CL.Retain_Mem_Object (Memory);
+      if Candidate.Family /= No_Object then
+         Code := (case Candidate.Family is
+                     when Memory_Object  => CL.Retain_Mem_Object (Candidate.Memory),
+                     when Sampler_Object => CL.Retain_Sampler (Candidate.Sampler),
+                     when No_Object      => CL.Success);
          if Code /= CL.Success then
             Discard_Reservation;
             Result.Assignment := (R.Runtime_Failure, (True, Code));
             return;
          end if;
-         Owner.Pending := Memory;
+         Owner.Pending := Candidate;
       end if;
 
       Code := CL.Set_Kernel_Arg (Owner.ID, Index, Size, Data);
       if Code = CL.Success then
          --  Transfer the candidate to the slot and the superseded reference
          --  to the single cleanup slot, even for equal native identities.
-         Owner.Pending := Node.Memory;
-         Node.Memory := Memory;
+         Owner.Pending := Node.Held;
+         Node.Held := Candidate;
          Node.State := State;
          Node.Local_Upper_Bound := (if State.Kind = Local_Memory then State.Bytes else 0);
          Result.Assignment := (R.Success, (True, Code));
@@ -423,7 +480,7 @@ package body OpenCL.Kernels is
       Result := (Assignment => Validate_Assignment (Owner, Index, Limits), others => <>);
       if Result.Assignment.Kind = R.Success then
          Assign (Owner, Index, (Scalar, Representation), Data'Size / System.Storage_Unit,
-                 Data'Address, CL.Null_Mem, Result, Limits);
+                 Data'Address, (Family => No_Object), Result, Limits);
       end if;
    end Assign_Scalar;
 
@@ -484,7 +541,49 @@ package body OpenCL.Kernels is
          Result.Assignment := Check_Context (Owner, Value, Limits.Metadata);
       end if;
       if Result.Assignment.Kind = R.Success then
-         Assign (Owner, Index, (Kind => Buffer), Data'Size / System.Storage_Unit, Data'Address, Data, Result, Limits);
+         Assign (Owner, Index, (Kind => Buffer), Data'Size / System.Storage_Unit, Data'Address,
+                 (Memory_Object, Data), Result, Limits);
+      end if;
+   end Set_Argument;
+
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Images.Image;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits)
+   is
+      Handle : aliased constant CL.Mem := Images.Borrow (Value);
+   begin
+      Result := (others => <>);
+      if not Images.Is_Open (Value) or else Handle = CL.Null_Mem then
+         return;
+      end if;
+      Result.Assignment := Validate_Assignment (Owner, Index, Limits);
+      if Result.Assignment.Kind = R.Success then
+         Result.Assignment := Check_Context (Owner, Value, Limits.Metadata);
+      end if;
+      if Result.Assignment.Kind = R.Success then
+         Assign (Owner, Index, (Kind => Image), Handle'Size / System.Storage_Unit, Handle'Address,
+                 (Memory_Object, Handle), Result, Limits);
+      end if;
+   end Set_Argument;
+
+   procedure Set_Argument
+     (Owner : in out Kernel; Index : Argument_Index; Value : Samplers.Sampler;
+      Result : out Assignment_Result; Limits : Argument_Limits := Default_Argument_Limits)
+   is
+      --  A cl_sampler is its own type: it is never passed or released as cl_mem.
+      Object : aliased constant CL.Sampler := Samplers.Borrow (Value);
+   begin
+      Result := (others => <>);
+      if not Samplers.Is_Open (Value) or else Object = CL.Null_Sampler then
+         return;
+      end if;
+      Result.Assignment := Validate_Assignment (Owner, Index, Limits);
+      if Result.Assignment.Kind = R.Success then
+         Result.Assignment := Check_Context (Owner, Value, Limits.Metadata);
+      end if;
+      if Result.Assignment.Kind = R.Success then
+         Assign (Owner, Index, (Kind => Sampler), Object'Size / System.Storage_Unit, Object'Address,
+                 (Sampler_Object, Object), Result, Limits);
       end if;
    end Set_Argument;
 
@@ -502,7 +601,7 @@ package body OpenCL.Kernels is
          Result.Assignment := (Kind => R.Resource_Limit, Status => <>);
       else
          Assign (Owner, Index, (Local_Memory, Bytes), Native_Bytes, System.Null_Address,
-                 CL.Null_Mem, Result, Limits);
+                 (Family => No_Object), Result, Limits);
       end if;
    end Set_Local_Argument;
 

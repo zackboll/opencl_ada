@@ -65,6 +65,18 @@
     "excerpt": ["      --  Typed native fills: four cl_uint components for an unsigned format.", "      Paint (Expected_Source, 0, 0, Width, Height, [10, 20, 30, 40]);"]
   },
   {
+    "id": "image_kernels",
+    "title": "Sample an image in a kernel",
+    "milestone": 19,
+    "contract": "managed-samplers-and-image-arguments",
+    "description": "Create an image, a sampler and an output buffer, bind all three as kernel arguments, close the image and sampler owners, run the kernel and check every output byte, including the coordinates that fall outside the image.",
+    "note": "Image support and formats are optional device capabilities. The kernel owner keeps its own reference to each bound object. The typed setters do not check the OpenCL C signature, and integer image reads support only nearest filtering. A device without images or the format is reported as a capability limitation, not a result.",
+    "excerpt": [
+      "         K.Set_Argument (Kernel, 0, Image, Argument);",
+      "         Check (\"sampler close\", Result);"
+    ]
+  },
+  {
     "id": "programs", "title": "Build OpenCL C from source", "milestone": 8,
     "contract": "managed-source-programs",
     "description": "Create two source programs and build them for an explicit CPU device. One source intentionally fails to compile, so the example demonstrates native build status and per-device diagnostic retrieval.",

@@ -15,8 +15,9 @@ BODY = "src/opencl-kernels.adb"
 FILL_COLOR = "src/opencl-images-operations.ads"
 ABI_DRIVER = "tests/arguments/abi/argument_abi.adb"
 CALL = "CL.Set_Kernel_Arg (Owner.ID, Index, Size, Data)"
-RELEASE = "Code := CL.Release_Mem_Object (ID);"
-BIND = "Data'Size / System.Storage_Unit, Data'Address, Data, Result, Limits"
+RELEASE = "when Memory_Object  => Code := CL.Release_Mem_Object (Item.Memory);"
+NO_RELEASE = "when Memory_Object  => Code := CL.Success;"
+BIND = "Data'Size / System.Storage_Unit, Data'Address,\n                 (Memory_Object, Data)"
 
 
 def edit(path, *changes):
@@ -58,24 +59,25 @@ ABI = (
 )
 
 MOCK = (
-    ("missing candidate retain", [edit(BODY, ("Code := CL.Retain_Mem_Object (Memory);", "Code := CL.Success;"))],
+    ("missing candidate retain", [edit(BODY, ("when Memory_Object  => CL.Retain_Mem_Object (Candidate.Memory),",
+                                             "when Memory_Object  => CL.Success,"))],
      "candidate retain precedes assignment"),
-    ("missing buffer release", [edit(BODY, (RELEASE, "Code := CL.Success;"))], "same-slot retain/release balance"),
-    ("duplicate release", [edit(BODY, (RELEASE, RELEASE + "\n            " + RELEASE))],
+    ("missing buffer release", [edit(BODY, (RELEASE, NO_RELEASE))], "same-slot retain/release balance"),
+    ("duplicate release", [edit(BODY, (RELEASE, RELEASE + "\n               Code := CL.Release_Mem_Object (Item.Memory);"))],
      "same-slot retain/release balance"),
     ("premature old release", [edit(BODY, ("      Code := " + CALL + ";",
-                                         "      if Node.Memory /= CL.Null_Mem then\n"
-                                         "         Code := CL.Release_Mem_Object (Node.Memory);\n"
-                                         "         Node.Memory := CL.Null_Mem;\n"
+                                         "      if Node.Held.Family = Memory_Object then\n"
+                                         "         Code := CL.Release_Mem_Object (Node.Held.Memory);\n"
+                                         "         Node.Held := (Family => No_Object);\n"
                                          "      end if;\n      Code := " + CALL + ";"))], "retain failure is inert|candidate rollback preserves old binding"),
     ("forgotten candidate rollback", [edit(BODY, ("         Result.Assignment := (R.Runtime_Failure, (True, Code));\n"
                                                  "         if Code in",
-                                                 "         Owner.Pending := CL.Null_Mem;\n"
+                                                 "         Owner.Pending := (Family => No_Object);\n"
                                                  "         Result.Assignment := (R.Runtime_Failure, (True, Code));\n"
                                                  "         if Code in"))], "candidate rollback preserves old binding"),
-    ("lost failed-cleanup obligation", [edit(BODY, ("               Result := (R.Runtime_Failure, (True, Code));",
-                                                   "               ID := CL.Null_Mem;\n"
-                                                   "               Result := (R.Runtime_Failure, (True, Code));"))],
+    ("lost failed-cleanup obligation", [edit(BODY, ("         elsif Result.Kind = R.Success then\n",
+                                                   "         elsif Result.Kind = R.Success then\n"
+                                                   "            Item := (Family => No_Object);\n"))],
      "failed candidate cleanup kept"),
     ("commit on failure", [edit(BODY, ("Code := " + CALL + ";\n      if Code = CL.Success then",
                                       "Code := " + CALL + ";\n      if Code /= CL.Invalid_Kernel then"))],
@@ -91,7 +93,7 @@ MOCK = (
     ("incorrect argument index", [edit(BODY, (CALL, CALL.replace("Index", "Index + 1")))], "exact argument index"),
     ("wrong kernel identity", [edit(BODY, (CALL, CALL.replace("Owner.ID", "CL.Null_Kernel")))],
      "unexpected assignment or kernel identity"),
-    ("wrong buffer identity", [edit(BODY, (BIND, BIND.replace("Data'Address", "Wrong'Address")),
+    ("wrong buffer identity", [edit(BODY, (BIND, BIND.replace("Data'Address,", "Wrong'Address,")),
                                     ("      Data : aliased constant CL.Mem := Buffers.Borrow (Value);",
                                      "      Data : aliased constant CL.Mem := Buffers.Borrow (Value);\n"
                                      "      Wrong : aliased constant CL.Mem := CL.Null_Mem;"))],
@@ -108,7 +110,7 @@ MOCK = (
                                        "if Node.Local_Upper_Bound > Remaining and then\n"
                                        "              Limits.Max_Local_Total_Bytes /= D.Byte_Count'Last then"))],
      "unexpected assignment or kernel identity"),
-    ("uncertain considered assigned", [edit(BODY, ("if Node.State.Kind in Scalar | Buffer | Local_Memory then",
+    ("uncertain considered assigned", [edit(BODY, ("if Node.State.Kind in Scalar | Buffer | Local_Memory | Image | Sampler then",
                                                    "if Node.State.Kind /= Unset then"))], "uncertain assignment not ready"),
     ("missing entry bound", [edit(BODY, ("if Owner.Tracked > Limits.Max_Entries or else (Node = null and then Owner.Tracked = Limits.Max_Entries)\n"
                                          "        or else (State.Kind = Local_Memory and then not Check_Local_Budget (Owner, Index, State.Bytes, Limits))",
