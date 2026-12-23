@@ -282,14 +282,11 @@ samplers, and are not evidence for the new calls.
   release of borrowed handles.
 - Retained references are deliberately leaked when completion cannot be known.
   No API reclaims them later, even after a successful `Finish`.
-- On the development host's default AMD GPU runtime (AMD-APP 3590.0, `gfx1100`,
-  not a qualified platform) live case B fails: after a successful blocking
-  `clEnqueueWriteImage` from the harness's source array, an immediate native read
-  returns 160 of 192 bytes wrong, while the same bytes rewritten from another
-  buffer read back correctly. The binding passes the correct pointer, region and
-  pitch, and its image transfer code is unchanged here. A standalone C program did
-  not reproduce it, so the cause is not established. Case F needs native kernels,
-  which that device lacks.
+- On the development host's AMD GPU runtime (not a qualified platform) an image
+  write from read-only-mapped host memory reports success but changes only part
+  of the image, so live case B fails there. See
+  [OPENCL-019-R1](#opencl-019-r1). Case F needs native kernels, which that
+  device lacks.
 - Images rely on the specified deferred deletion, observed to hold in the three
   runtimes above.
 - Simulator and CPU results are not conformance or hardware evidence.
@@ -340,3 +337,92 @@ no-platform check.
 
 Deterministic checks: sampler 268, mixed 916, lifetime 264. GNATdoc warnings
 487 (baseline 494), none new. Hosted CI results are recorded on the pull request.
+
+## OPENCL-019-R1
+
+AMD image readback isolation and an `Events.Close` documentation correction, on
+reviewed head `686b32130e734c7071d4a96dd302cb97c07e04aa`. No production
+statement changes.
+
+### AMD image write
+
+**Classification: reproduced on the merged baseline, and independently
+reproduced without the binding, as a runtime deviation.** OPENCL-019 did not
+introduce it. No workaround is made and no
+image check is weakened or skipped: live case B still fails on this runtime.
+
+Host: Debian 13, kernel `6.12.122+deb13-amd64`, `OpenCL 2.1 AMD-APP (3590.0)`,
+driver `3590.0 (HSA1.1,LC)`, ICD `libamdocl64.so` from `rocm-opencl-icd`
+5.7.1-6+deb13u1 (SHA-256 `67a9339ed30a32c5b939000a91ff09131399dfbd41a2357a18bb1cbdc88b13a8`),
+`libhsa-runtime64-1` 6.1.2-3. Devices `gfx1100` (`1002:744c`) and `gfx1036`.
+
+Every test creates a write-only 8 x 6 `RGBA, UNSIGNED_INT8` image, makes a
+blocking write and a blocking read of the whole image at row pitch 32, and
+compares all 192 bytes. No kernel or sampler is involved. In the poisoned
+variants the image is first filled with `0x3C` from writable memory.
+
+**Ada**, [`image_readback.adb`](../../tests/qualification/image_readback/image_readback.adb),
+the same file built against baseline `71be65e` and the reviewed head, `gfx1100`,
+five runs per storage, plain and poisoned (60 runs per build, same results):
+
+| Source storage | Mapping | Result, both builds |
+| --- | --- | --- |
+| `aliased constant`, as live case B | `r-xp` | **160 of 192 wrong, 10 of 10** |
+| `aliased constant`, `Alignment => 16` | `r-xp` | **160 of 192 wrong, 10 of 10** |
+| Variable, library level, heap, aligned variable | `rw-p` | 0 wrong, 10 of 10 each |
+
+**C**, [`opencl12_image_host_memory.c`](../../tests/qualification/opencl12_image_host_memory.c),
+no binding, `gfx1100`, offsets 0, 8 and 16, three runs each, plain and poisoned
+(216 runs):
+
+| Source mapping | Result |
+| --- | --- |
+| Not writable: constant data (`r--p`, and `r-xp` when linked with `-z noseparate-code`), anonymous `r--p` and `r-xp`, file `r--p` and `r-xp` | **160 of 192 wrong, 108 of 108** |
+| Writable: data, BSS, stack, heap, anonymous `rw-p` and `rwxp` | 0 wrong, 108 of 108 |
+
+- The write returns `CL_SUCCESS` and the source is unchanged. Only the first 16
+  bytes of rows 0 and 1 are written; poisoned bytes stay `0x3C`.
+- Both builds and the original harness make the same native calls: platform
+  context property, queue properties 0, flags 2, region 8 x 6, pitch 32.
+- No earlier operation is needed, so it does not depend on prior runtime state.
+  In the original harness, case A writes from a `rw-p` mapping and passes; case
+  B writes from `r-xp`, where GNAT placed its constant, and fails.
+- `gfx1036`, one poisoned run each: the same results for the Ada constant and
+  variable (both builds) and for C constant, anonymous read-only and writable.
+- Controls: the C constant, data, anonymous and file cases and the Ada constant
+  (both builds) are correct on PoCL 6.0. Buffer writes from constant data of
+  192 bytes and 1 MiB are correct on `gfx1100`.
+
+This establishes the behavior of this driver stack for read-only host sources.
+Its cause inside the stack is not established, and other AMD releases were not
+tested. Nothing has been reported upstream.
+
+**Correction.** The statement above that a C program did not reproduce the
+failure was wrong. Those programs wrote from writable memory, or wrote constant
+data after a writable write of the same bytes into reused image memory, so stale
+content passed the comparison.
+
+### Over-aligned arrays and aliased formals (pre-existing, not fixed)
+
+Found while comparing aligned storage. It is independent of OpenCL runtimes and
+of OPENCL-019:
+
+```ada
+Source : aliased constant Byte_Array := [0 .. 191 => 16#A5#] with Alignment => 64;
+```
+
+Passed to an `aliased` formal of the unconstrained type, the callee sees wrong
+bounds. With GNAT 16.1.0 and 14.2.0, alignment 16 is correct; 32 and 64 give
+`'Length = 1` at `-O0`, and a small probe raised `Storage_Error` at `-O2`. On
+the merged baseline, `Buffers.Write` of this `Source` reports `Success` and
+transfers one unrelated byte. `Images.Write` rejects it as `Host_Length`. Reads
+were not tested. This appears to be a compiler defect; it has not been confirmed
+or reported. The repository declares no such object. The public contract is
+unchanged here and needs a separate decision.
+
+### `Events.Close`
+
+The specification and architecture notes now state that sampler cleanup can
+make partial progress: successful releases are committed and not repeated,
+refused ones stay held for retry, and an open event stays open. The lifetime
+suite already checks this.

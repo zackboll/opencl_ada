@@ -44,9 +44,16 @@ package OpenCL.Events is
    --  held for this command, first query its execution status once. While the
    --  command has neither completed nor terminated, Close changes nothing and
    --  returns Invalid_Argument: wait for the event, then close it. A failed
-   --  status query or sampler release also leaves the owner as it was, for
-   --  retry. Finalization never waits: if the command is not observed
-   --  finished, it leaves the sampler references unreleased, permanently.
+   --  status query also changes nothing.
+   --
+   --  Sampler cleanup can make partial progress. Every held reference is tried;
+   --  successful releases are committed and never repeated, refused ones stay
+   --  held, the first failure is returned, and the event, if open, stays open.
+   --  Calling Close again retries only what remains. If every sampler is
+   --  released but the event release fails, the event stays open and holds no
+   --  samplers. Finalization makes one attempt and never waits: references it
+   --  cannot release, including those of a command not observed finished, stay
+   --  unreleased permanently.
    --  @param Owner Remains open on release failure; a closed owner is a no-op
    --         unless a failed launch left sampler releases to retry.
    --  @param Result Outcome preserving the original native failure.

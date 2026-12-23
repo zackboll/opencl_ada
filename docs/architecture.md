@@ -761,6 +761,18 @@ unfinished command it releases the event and leaves the sampler references
 unreleased for the life of the process. Events without sampler holds behave as
 before. Commands enqueued through `Raw` receive no such protection.
 
+Sampler cleanup is not all-or-nothing. When a release is refused:
+
+- every other held reference is still tried, and successful releases are
+  committed;
+- only the refused references stay held, so a retry never releases one twice;
+- an open event stays open, and a destination left by a rejected launch keeps
+  the obligation without an event;
+- `Close` returns the first failure and can be called again.
+
+If all samplers are released and only the event release fails, the event stays
+open with `Holds_Samplers` false, and the retry releases just the event.
+
 Four facts are separate:
 
 | Fact | Established by | What it permits |

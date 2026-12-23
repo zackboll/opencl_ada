@@ -1,0 +1,15 @@
+--  SPDX-License-Identifier: Apache-2.0
+--  Build against the enclosing tree:
+--    alr -n exec -- gprbuild -p -P tests/qualification/image_readback/image_readback.gpr
+with "../../../opencl_ada.gpr";
+
+project Image_Readback is
+   for Source_Dirs use (".");
+   for Object_Dir use "obj";
+   for Exec_Dir use "bin";
+   for Main use ("image_readback.adb");
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnata");
+   end Compiler;
+end Image_Readback;
