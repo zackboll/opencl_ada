@@ -426,3 +426,16 @@ The specification and architecture notes now state that sampler cleanup can
 make partial progress: successful releases are committed and not repeated,
 refused ones stay held for retry, and an open event stays open. The lifetime
 suite already checks this.
+
+### R1 qualification
+
+Focused gates on a clean clone of `5aaa69a`, PoCL 6.0, all passed: pinned
+inputs, 108 generator tests, artifact check, compatibility contract and
+inventory (210 operations), build, the sampler suite (ABI, mocks 268 / 916 /
+264, live kernels), the event suite, both new diagnostics, GNATdoc (487
+warnings, unchanged) and Pages (two identical builds, desktop and mobile).
+
+Retained: the local campaign above and the seven hosted qualification jobs,
+which passed on `686b321`. No generated artifact, production statement or
+mutation target changed, so the 576 mutation and control cases and the 18
+consumers were not re-run. The two diagnostics are not part of CI.
