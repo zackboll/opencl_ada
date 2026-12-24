@@ -205,6 +205,17 @@ jobs:
       - name: Repeat deterministic user event scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/user_events/bin/user_event_mock || exit; done
+      - name: Repeat deterministic device partitioning scenarios 20 times
+        run: |
+          for i in $(seq 20); do timeout -k 5 30 ./tests/partitioning/bin/partitioning_mock || exit; done
+      - name: Require equal and by-counts partitioning on the native runtime
+        env:
+          OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
+        run: |
+          timeout -k 5 90 ./tests/partitioning/bin/partitioning_live --require-equally-and-counts
+          cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
+              tests/qualification/opencl12_partitioning.c -lOpenCL -o "$RUNNER_TEMP/opencl12_partitioning"
+          timeout -k 5 45 "$RUNNER_TEMP/opencl12_partitioning"
       - name: Repeat deterministic asynchronous execution scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/execution/bin/execution_mock --async || exit; done

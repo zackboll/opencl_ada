@@ -46,21 +46,21 @@
     },
     {
       "commands": {
-        "deferred": 8,
-        "generated": 5,
+        "deferred": 5,
+        "generated": 8,
         "registered": 15,
         "unsupported": 2
       },
       "constants": {
-        "deferred": 63,
-        "generated": 23,
+        "deferred": 45,
+        "generated": 41,
         "registered": 91,
         "unsupported": 5
       },
       "feature": "CL_VERSION_1_2",
       "types": {
-        "deferred": 7,
-        "generated": 2,
+        "deferred": 5,
+        "generated": 4,
         "registered": 9,
         "unsupported": 0
       },
@@ -2465,7 +2465,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_2"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Create_Sub_Devices",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_device_id",
@@ -2481,8 +2481,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clCreateSubDevicesEXT": {
         "abi_annotations": {
@@ -5904,7 +5904,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_2"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Release_Device",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_device_id",
@@ -5918,8 +5918,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clReleaseDeviceEXT": {
         "abi_annotations": {
@@ -6177,7 +6177,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_2"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Retain_Device",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_device_id",
@@ -6191,8 +6191,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clRetainDeviceEXT": {
         "abi_annotations": {
@@ -11915,7 +11915,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_AFFINITY_DOMAIN_L1_CACHE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Affinity_L1_Cache",
         "expression": "4",
         "form": "bitpos",
         "group": "cl_device_affinity_domain",
@@ -11927,11 +11927,11 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_AFFINITY_DOMAIN_L2_CACHE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Affinity_L2_Cache",
         "expression": "3",
         "form": "bitpos",
         "group": "cl_device_affinity_domain",
@@ -11943,11 +11943,11 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_AFFINITY_DOMAIN_L3_CACHE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Affinity_L3_Cache",
         "expression": "2",
         "form": "bitpos",
         "group": "cl_device_affinity_domain",
@@ -11959,11 +11959,11 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_AFFINITY_DOMAIN_L4_CACHE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Affinity_L4_Cache",
         "expression": "1",
         "form": "bitpos",
         "group": "cl_device_affinity_domain",
@@ -11975,11 +11975,11 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_AFFINITY_DOMAIN_NEXT_PARTITIONABLE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Affinity_Next_Partitionable",
         "expression": "5",
         "form": "bitpos",
         "group": "cl_device_affinity_domain",
@@ -11991,11 +11991,11 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_AFFINITY_DOMAIN_NUMA": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Affinity_NUMA",
         "expression": "0",
         "form": "bitpos",
         "group": "cl_device_affinity_domain",
@@ -12007,8 +12007,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_ATOMIC_FENCE_CAPABILITIES": {
         "ada": null,
@@ -14744,7 +14744,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_PARENT_DEVICE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Parent_Device",
         "expression": "0x1042",
         "form": "value",
         "group": "cl_device_info",
@@ -14756,8 +14756,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PARENT_DEVICE_EXT": {
         "ada": null,
@@ -14776,7 +14776,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_PARTITION_AFFINITY_DOMAIN": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Partition_Affinity_Domain",
         "expression": "0x1045",
         "form": "value",
         "group": "cl_device_info",
@@ -14788,11 +14788,11 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PARTITION_BY_AFFINITY_DOMAIN": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Partition_By_Affinity_Domain",
         "expression": "0x1088",
         "form": "value",
         "group": "cl_device_info",
@@ -14804,8 +14804,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PARTITION_BY_AFFINITY_DOMAIN_EXT": {
         "ada": null,
@@ -14824,7 +14824,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_PARTITION_BY_COUNTS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Partition_By_Counts",
         "expression": "0x1087",
         "form": "value",
         "group": "cl_device_info",
@@ -14836,8 +14836,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PARTITION_BY_COUNTS_EXT": {
         "ada": null,
@@ -14856,7 +14856,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_PARTITION_BY_COUNTS_LIST_END": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Partition_By_Counts_List_End",
         "expression": "0x0",
         "form": "value",
         "group": "MiscNumbers",
@@ -14868,8 +14868,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PARTITION_BY_NAMES_EXT": {
         "ada": null,
@@ -14904,7 +14904,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_PARTITION_EQUALLY": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Partition_Equally",
         "expression": "0x1086",
         "form": "value",
         "group": "cl_device_info",
@@ -14916,8 +14916,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PARTITION_EQUALLY_EXT": {
         "ada": null,
@@ -14936,7 +14936,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_PARTITION_FAILED": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Partition_Failed",
         "expression": "-18",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -14948,8 +14948,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PARTITION_FAILED_EXT": {
         "ada": null,
@@ -14968,7 +14968,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_PARTITION_MAX_SUB_DEVICES": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Partition_Max_Sub_Devices",
         "expression": "0x1043",
         "form": "value",
         "group": "cl_device_info",
@@ -14980,11 +14980,11 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PARTITION_PROPERTIES": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Partition_Properties",
         "expression": "0x1044",
         "form": "value",
         "group": "cl_device_info",
@@ -14996,8 +14996,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PARTITION_STYLE_EXT": {
         "ada": null,
@@ -15016,7 +15016,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_PARTITION_TYPE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Partition_Type",
         "expression": "0x1046",
         "form": "value",
         "group": "cl_device_info",
@@ -15028,8 +15028,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_PARTITION_TYPES_EXT": {
         "ada": null,
@@ -15592,7 +15592,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_REFERENCE_COUNT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Reference_Count",
         "expression": "0x1047",
         "form": "value",
         "group": "cl_device_info",
@@ -15604,8 +15604,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_REFERENCE_COUNT_EXT": {
         "ada": null,
@@ -19077,7 +19077,7 @@
         "status": "generated"
       },
       "CL_INVALID_DEVICE_PARTITION_COUNT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Device_Partition_Count",
         "expression": "-68",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -19089,8 +19089,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_DEVICE_QUEUE": {
         "ada": null,
@@ -29953,7 +29953,7 @@
         "status": "deferred"
       },
       "cl_device_affinity_domain": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Affinity_Domain",
         "constant_dependencies": [],
         "dependencies": [
           "cl_bitfield"
@@ -29967,8 +29967,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_device_atomic_capabilities": {
         "ada": null,
@@ -30275,7 +30275,7 @@
         "status": "deferred"
       },
       "cl_device_partition_property": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Partition_Property",
         "constant_dependencies": [],
         "dependencies": [
           "intptr_t"
@@ -30289,8 +30289,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "cl_device_partition_property_ext": {
         "ada": null,
@@ -32960,20 +32960,20 @@
   "target": "GNAT/Linux C ABI with OpenCL ICD; qualification recorded separately",
   "totals": {
     "commands": {
-      "deferred": 139,
-      "generated": 68,
+      "deferred": 136,
+      "generated": 71,
       "registered": 252,
       "unsupported": 45
     },
     "constants": {
-      "deferred": 1008,
-      "generated": 257,
+      "deferred": 990,
+      "generated": 275,
       "registered": 1334,
       "unsupported": 69
     },
     "types": {
-      "deferred": 120,
-      "generated": 60,
+      "deferred": 118,
+      "generated": 62,
       "registered": 249,
       "unsupported": 69
     }

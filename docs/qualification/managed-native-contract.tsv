@@ -104,7 +104,7 @@ Programs|Associated_Context|1.0|clGetProgramInfo|CL_PROGRAM_CONTEXT|-
 Programs|Reference_Count|1.0|clGetProgramInfo|CL_PROGRAM_REFERENCE_COUNT|-
 Programs|Number_Of_Devices|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES|-
 Programs|Associated_Devices|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES|-
-Programs|Build|1.0|clBuildProgram clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES|online-compiler matching-OpenCL-C
+Programs|Build|1.0|clBuildProgram clGetProgramInfo clGetDeviceInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_DEVICE_PARENT_DEVICE@1.2|online-compiler matching-OpenCL-C
 Programs|Build_Status|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_STATUS|-
 Programs|Build_Options|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_OPTIONS|-
 Programs|Build_Log|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_LOG|-
@@ -177,3 +177,16 @@ Programs.Binaries|Binary_Sizes Binary_Size|1.0|clGetProgramInfo|CL_PROGRAM_NUM_D
 Programs.Binaries|Binary_Type|1.2|clGetProgramInfo clGetProgramBuildInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_TYPE|-
 Programs.Binaries|Export_Binary|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_SIZES CL_PROGRAM_BINARIES|allocation-limits
 Programs.Binaries|Create_From_Binary|1.1|clCreateProgramWithBinary clReleaseProgram clGetContextInfo|CL_CONTEXT_NUM_DEVICES CL_CONTEXT_DEVICES|allocation-limits
+Discovery.Devices|Parent|1.2|clGetDeviceInfo|CL_DEVICE_PARENT_DEVICE|-
+Discovery.Devices|Max_Sub_Devices|1.2|clGetDeviceInfo|CL_DEVICE_PARTITION_MAX_SUB_DEVICES|-
+Discovery.Devices|Partition_Properties|1.2|clGetDeviceInfo|CL_DEVICE_PARTITION_PROPERTIES|-
+Discovery.Devices|Partition_Affinity_Domains|1.2|clGetDeviceInfo|CL_DEVICE_PARTITION_AFFINITY_DOMAIN|-
+Discovery.Devices|Partition_Type|1.2|clGetDeviceInfo|CL_DEVICE_PARTITION_TYPE|-
+Discovery.Devices|Reference_Count|1.2|clGetDeviceInfo|CL_DEVICE_REFERENCE_COUNT|-
+Devices.Partitioning|Partition_Equally Partition_By_Counts|1.2|clCreateSubDevices clGetDeviceInfo|CL_DEVICE_PARTITION_PROPERTIES CL_DEVICE_MAX_COMPUTE_UNITS CL_DEVICE_PARTITION_MAX_SUB_DEVICES|partition-support
+Devices.Partitioning|Partition_By_Affinity_Domain|1.2|clCreateSubDevices clGetDeviceInfo|CL_DEVICE_PARTITION_PROPERTIES CL_DEVICE_MAX_COMPUTE_UNITS CL_DEVICE_PARTITION_MAX_SUB_DEVICES CL_DEVICE_PARTITION_AFFINITY_DOMAIN|partition-support affinity-domain-support
+Devices.Partitioning|Retain|1.2|clRetainDevice clGetDeviceInfo|CL_DEVICE_PARENT_DEVICE|-
+Devices.Partitioning|Close|1.2|clReleaseDevice|-|-
+Devices.Partitioning|Finalize|1.2|clReleaseDevice|-|-
+Devices.Partitioning|Is_Open Length Borrow Borrow_All|-|-|-|-
+Devices.Partitioning|Held_References|-|-|-|-

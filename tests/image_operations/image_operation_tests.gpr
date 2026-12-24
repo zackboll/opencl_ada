@@ -52,6 +52,7 @@ project Image_Operation_Tests is
         "-Wl,--wrap=clCreateSampler", "-Wl,--wrap=clRetainSampler", "-Wl,--wrap=clReleaseSampler",
         "-Wl,--wrap=clGetSamplerInfo",
         "-Wl,--wrap=clCreateUserEvent", "-Wl,--wrap=clSetUserEventStatus",
+        "-Wl,--wrap=clCreateSubDevices", "-Wl,--wrap=clRetainDevice", "-Wl,--wrap=clReleaseDevice",
                "-lm");
          when "live" =>
             null;

@@ -192,6 +192,41 @@ package body OpenCL.Programs is
          return DD.Lists.Failed (R.Resource_Limit);
    end Associated_Devices;
 
+   --  Deeper chains than this are not plausible partitionings of one device.
+   Max_Lineage : constant := 64;
+
+   --  Success when Device, or a device it was partitioned from, is listed. The
+   --  parent is queried only when the identity itself is not listed: some
+   --  runtimes report only the root device for a program of a sub-device
+   --  context, and a program built for a parent serves its sub-devices.
+   function Membership (Device : D.Device; Associated : DD.Device_List; Budget : D.Limits)
+                        return R.Outcome
+   is
+      Current : D.Device := Device;
+   begin
+      for Level in 1 .. Max_Lineage loop
+         if (for some Item of Associated => Views.Borrow (Item) = Views.Borrow (Current)) then
+            return (Kind => R.Success, Status => <>);
+         end if;
+         declare
+            Origin : constant DD.Lineages.Result := DD.Parent (Current, Budget);
+         begin
+            if Origin.Kind /= R.Success then
+               --  Before OpenCL 1.2 the selector is invalid: there are no
+               --  sub-devices, so the device is simply not a member.
+               if Origin.Status.Present and then Origin.Status.Code = CL.Invalid_Value then
+                  return (Kind => R.Invalid_Argument, Status => <>);
+               end if;
+               return (Origin.Kind, Origin.Status);
+            elsif Origin.Value.Is_Root then
+               return (Kind => R.Invalid_Argument, Status => <>);
+            end if;
+            Current := Origin.Value.Parent;
+         end;
+      end loop;
+      return (Kind => R.Inconsistent_Response, Status => <>);
+   end Membership;
+
    function Build
      (Owner : Program; Devices : DD.Device_List; Options : String := "";
       Budget : Build_Limits := Default_Build_Limits) return R.Outcome
@@ -234,9 +269,13 @@ package body OpenCL.Programs is
             return (Kind => Associated.Kind, Status => Associated.Status);
          end if;
          for Device of Devices loop
-            if not (for some Item of Associated.Value => Views.Borrow (Item) = Views.Borrow (Device)) then
-               return (Kind => R.Invalid_Argument, Status => <>);
-            end if;
+            declare
+               Member : constant R.Outcome := Membership (Device, Associated.Value, Budget.Information);
+            begin
+               if Member.Kind /= R.Success then
+                  return Member;
+               end if;
+            end;
          end loop;
       end;
 

@@ -175,3 +175,21 @@ for phrase in 'BINARIES ARE NOT PORTABLE' 'opaque' 'released exactly once'; do
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed program binaries and their portability limit'
+page=$(grep -ilF '<h1>OpenCL.Devices.Partitioning</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Sub_Devices Compute_Unit_Counts Limits Partition_Stage Partition_Result Partition_Equally \
+              Partition_By_Counts Partition_By_Affinity_Domain Retain Close Is_Open Length Held_References \
+              Borrow Borrow_All; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'never releases an identity it did not acquire' 'PENDING USER EVENTS RESTRICT RELEASE' \
+              'ONE RELEASE PASS'; do
+    grep -Fqi "$phrase" "$page"
+done
+page=$(grep -ilF '<h1>OpenCL.Discovery.Devices</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Parent Lineage Max_Sub_Devices Partition_Properties Partition_Affinity_Domains Partition_Type \
+              Reference_Count Affinity_Domain Partition_Property; do
+    grep -Eiq ">$entity<" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes device partitioning and managed sub-device ownership'

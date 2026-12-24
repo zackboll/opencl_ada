@@ -460,3 +460,4 @@ FORBID(clEnqueueMapBuffer) FORBID(clEnqueueReadImage) FORBID(clEnqueueUnmapMemOb
 FORBID(clEnqueueWriteImage) FORBID(clGetContextInfo) FORBID(clGetImageInfo) FORBID(clGetPlatformInfo)
 FORBID(clGetProgramInfo) FORBID(clGetSamplerInfo) FORBID(clGetSupportedImageFormats) FORBID(clReleaseSampler)
 FORBID(clRetainMemObject) FORBID(clRetainSampler) FORBID(clSetKernelArg)
+FORBID(clCreateSubDevices) FORBID(clRetainDevice) FORBID(clReleaseDevice)

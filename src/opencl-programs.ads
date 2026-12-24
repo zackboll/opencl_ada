@@ -110,9 +110,12 @@ package OpenCL.Programs is
    --  The exact native build return status, including success, is present
    --  when compilation was called. Failure leaves the owner and diagnostics available.
    --  @param Owner An open program, independent of its original Ada context owner.
-   --  @param Devices Distinct non-null borrowed identities associated with Owner.
+   --  @param Devices Distinct non-null borrowed identities, each associated
+   --         with Owner or partitioned (OpenCL 1.2) from a device that is. The
+   --         second form is checked with CL_DEVICE_PARENT_DEVICE queries only
+   --         when the identity is not listed; a failed query keeps its status.
    --  @param Options Compiler options, not parsed or rewritten.
-   --  @param Budget Bounds input allocations and the membership query.
+   --  @param Budget Bounds input allocations and the membership queries.
    --  @return The build outcome (not a build-info result).
 
    type Build_State is (None, Success, Error, In_Progress, Unrecognized);

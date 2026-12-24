@@ -10,7 +10,7 @@ The inventory does not establish runtime coverage or device feature support.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1.0 | 66 | 56 | 7 | 3 | 50/55 | 197/314 |
 | 1.1 | 8 | 6 | 2 | 0 | 1/1 | 17/32 |
-| 1.2 | 15 | 5 | 8 | 2 | 2/9 | 23/91 |
+| 1.2 | 15 | 8 | 5 | 2 | 4/9 | 41/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 68 | 139 | 45 |
-| Types | 249 | 60 | 120 | 69 |
-| Constants | 1334 | 257 | 1008 | 69 |
+| Commands | 252 | 71 | 136 | 45 |
+| Types | 249 | 62 | 118 | 69 |
+| Constants | 1334 | 275 | 990 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -44,6 +44,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clCreateProgramWithSource` → `OpenCL.Raw.Create_Program_With_Source` (CL_VERSION_1_0)
 - `clCreateSampler` → `OpenCL.Raw.Create_Sampler` (CL_VERSION_1_0)
 - `clCreateSubBuffer` → `OpenCL.Raw.Create_Sub_Buffer` (CL_VERSION_1_1)
+- `clCreateSubDevices` → `OpenCL.Raw.Create_Sub_Devices` (CL_VERSION_1_2)
 - `clCreateUserEvent` → `OpenCL.Raw.Create_User_Event` (CL_VERSION_1_1)
 - `clEnqueueBarrierWithWaitList` → `OpenCL.Raw.Enqueue_Barrier_With_Wait_List` (CL_VERSION_1_2)
 - `clEnqueueCopyBuffer` → `OpenCL.Raw.Enqueue_Copy_Buffer` (CL_VERSION_1_0)
@@ -83,6 +84,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetSupportedImageFormats` → `OpenCL.Raw.Get_Supported_Image_Formats` (CL_VERSION_1_0)
 - `clReleaseCommandQueue` → `OpenCL.Raw.Release_Command_Queue` (CL_VERSION_1_0)
 - `clReleaseContext` → `OpenCL.Raw.Release_Context` (CL_VERSION_1_0)
+- `clReleaseDevice` → `OpenCL.Raw.Release_Device` (CL_VERSION_1_2)
 - `clReleaseEvent` → `OpenCL.Raw.Release_Event` (CL_VERSION_1_0)
 - `clReleaseKernel` → `OpenCL.Raw.Release_Kernel` (CL_VERSION_1_0)
 - `clReleaseMemObject` → `OpenCL.Raw.Release_Mem_Object` (CL_VERSION_1_0)
@@ -90,6 +92,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clReleaseSampler` → `OpenCL.Raw.Release_Sampler` (CL_VERSION_1_0)
 - `clRetainCommandQueue` → `OpenCL.Raw.Retain_Command_Queue` (CL_VERSION_1_0)
 - `clRetainContext` → `OpenCL.Raw.Retain_Context` (CL_VERSION_1_0)
+- `clRetainDevice` → `OpenCL.Raw.Retain_Device` (CL_VERSION_1_2)
 - `clRetainEvent` → `OpenCL.Raw.Retain_Event` (CL_VERSION_1_0)
 - `clRetainKernel` → `OpenCL.Raw.Retain_Kernel` (CL_VERSION_1_0)
 - `clRetainMemObject` → `OpenCL.Raw.Retain_Mem_Object` (CL_VERSION_1_0)

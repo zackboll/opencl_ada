@@ -97,9 +97,19 @@ BEHAVIOR = (
                                           "for Index in 1 .. Length => "
                                           "Views.Borrow (Devices (Devices'Last - (Index - 1)))")],
      "build device identity/order"),
-    ("missing membership check", [edit(BODY, "if not (for some Item of Associated.Value => "
-                                       "Views.Borrow (Item) = Views.Borrow (Device)) then", "if False then")],
+    ("missing membership check", [edit(BODY, "if Member.Kind /= R.Success then", "if False then")],
      "unexpected build call"),
+    # OPENCL-021: the sub-device ancestry path of the membership check.
+    ("any sub-device treated as a member", [edit(BODY, "elsif Origin.Value.Is_Root then\n"
+                                                 "               return (Kind => R.Invalid_Argument,",
+                                                 "elsif Origin.Value.Is_Root then\n"
+                                                 "               return (Kind => R.Success,")],
+     "outcome SUCCESS expected INVALID_ARGUMENT|unexpected build call"),
+    ("only the immediate device compared", [edit(BODY, "Current := Origin.Value.Parent;", "null;")],
+     "outcome INCONSISTENT_RESPONSE expected INVALID_ARGUMENT"),
+    ("failed parent query status dropped", [edit(BODY, "return (Origin.Kind, Origin.Status);",
+                                                 "return (Kind => Origin.Kind, Status => <>);")],
+     "native outcome status"),
     ("missing options terminator", [edit(BODY, "Bytes.Data (CL.Size_T (Option_Bytes)) := C.nul;",
                                           "Bytes.Data (CL.Size_T (Option_Bytes)) := C.To_C ('?');")],
      "exact build options and NUL"),

@@ -55,7 +55,7 @@ Images.Operations|Copy_To_Buffer Copy_From_Buffer|image-operations|image_ops_liv
 
 Programs|Create_From_Source Close Finalize Is_Open|program|Successful and failed-source owners are exercised; failed-build owners also leave scope open on alternate cycles.
 Programs|Borrow Associated_Context Reference_Count Number_Of_Devices Associated_Devices|program|Inspect uses the borrowed handle for independent identity, count and device checks.
-Programs|Build Build_Status Build_Options Build_Log|program|Successful and intentionally invalid source builds check native status, options and logs, with exact budget boundaries. Attached-kernel rebuild is separate.
+Programs|Build Build_Status Build_Options Build_Log|program|Successful and intentionally invalid source builds check native status, options and logs, with exact budget boundaries. Attached-kernel rebuild is separate. The sub-device membership path of Build postdates these runs and is witnessed only by partitioning_live and fixtures.
 Kernels|Create|kernel|Built named kernels and unknown-name error; unbuilt-program error adjudicated separately, not qualified by this PASS.
 Kernels|Is_Open Borrow|kernel|Unsuccessful creation and explicit close leave owner closed; borrowed handle used for metadata and independent retain.
 Kernels|Close Finalize|arguments|Explicit close and unwinding each reduce retained argument references measured by an independent observer.
@@ -99,3 +99,9 @@ Events.User_Events|Is_Open|user-event-detail|The live harness only observes it o
 Programs.Binaries|Binary_Sizes Binary_Size Binary_Type|program-binary|program_binary_live queries the sizes and type of built and imported programs and compares the size with a native query.
 Programs.Binaries|Export_Binary|program-binary|program_binary_live compares the exported bytes with an independent native retrieval.
 Programs.Binaries|Create_From_Binary|program-binary|program_binary_live imports, builds and executes exported binaries, rejects garbage and checks context references.
+Discovery.Devices|Parent Max_Sub_Devices Partition_Properties Partition_Affinity_Domains Partition_Type Reference_Count|partitioning|partitioning_live queries a real root CPU device and its sub-devices and compares parent, partition type and reference count with independent native queries.
+Devices.Partitioning|Partition_Equally Partition_By_Counts|partitioning|partitioning_live creates sub-devices, checks parent identity and compute units natively, and computes on each through managed contexts and queues.
+Devices.Partitioning|Retain Close|partitioning|partitioning_live retains a sub-device, releases the creating owner and computes on the retained device before releasing it.
+Devices.Partitioning|Is_Open Length Borrow Borrow_All|partitioning|partitioning_live asserts the collection size, borrowed identities and the empty state after Close.
+Devices.Partitioning|Partition_By_Affinity_Domain|partition-affinity|Fixture only: no qualified runtime advertises a domain.
+Devices.Partitioning|Finalize Held_References|partition-detail|Fixture only: release at scope exit and partial release counts.

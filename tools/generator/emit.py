@@ -337,6 +337,8 @@ TYPE_COMMENTS = {
     "cl_sampler_info": "Selector for the type and layout of sampler information.",
     "cl_addressing_mode": "Treatment of out-of-range image coordinates.",
     "cl_filter_mode": "Image sampling filter.",
+    "cl_device_partition_property": "One native signed element of a partition property list (core 1.2).",
+    "cl_device_affinity_domain": "Full-width unsigned affinity domain bitfield (core 1.2).",
 }
 
 PROGRAM_DOCS = {
@@ -442,6 +444,28 @@ PROGRAM_DOCS.update({
                          "@param Param_Value Writable aligned storage or System.Null_Address.",
                          "@param Param_Value_Size_Ret Optional writable byte count.",
                          "@return The native OpenCL status."],
+})
+
+PROGRAM_DOCS.update({
+    "clCreateSubDevices": [
+        "Partition a device (core 1.2). Pass zero and null Out_Devices for a count",
+        "query. A creating call supplies at least as many elements as the count and",
+        "yields one owned reference per sub-device.",
+        "@param In_Device The device to partition; it may itself be a sub-device.",
+        "@param Properties Access to the first word of the zero-terminated list. A",
+        "   by-counts list also ends its counts with Device_Partition_By_Counts_List_End.",
+        "@param Num_Devices Capacity of Out_Devices.",
+        "@param Out_Devices Null, or access to the first of Num_Devices identities.",
+        "@param Num_Devices_Ret Optional writable sub-device count.",
+        "@return The native OpenCL status."],
+    "clRetainDevice": [
+        "Acquire one reference to a sub-device (core 1.2). A root device's count is",
+        "unchanged and the call still succeeds.",
+        "@param Item A live device.", "@return The native OpenCL status."],
+    "clReleaseDevice": [
+        "Release one owned sub-device reference (core 1.2). A root device's count is",
+        "unchanged. Releasing a reference that was not obtained is undefined.",
+        "@param Item A sub-device with an owned reference.", "@return The native OpenCL status."],
 })
 
 

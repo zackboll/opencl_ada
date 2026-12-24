@@ -27,7 +27,8 @@ preserved and there is no implicit fallback.
 | [`OpenCL.Results`](../src/opencl-results.ads) | Shared outcome kinds, optional original status, generic scalar/sequence results, and a common string result |
 | [`OpenCL.Discovery`](../src/opencl-discovery.ads) | Distinct private borrowed `Platform` and `Device` identities, native-width numeric subtypes and per-call limits |
 | [`OpenCL.Discovery.Platforms`](../src/opencl-discovery-platforms.ads) | `Enumerate` and all 5 generated platform selectors: `Name`, `Vendor`, `Version`, `Profile`, `Extensions` |
-| [`OpenCL.Discovery.Devices`](../src/opencl-discovery-devices.ads) | Filtered `Enumerate` and all 14 generated device selectors: `Name`, `Vendor`, `Driver_Version`, `Version`, `Profile`, `Extensions`, `Kind`, `Vendor_ID`, `Compute_Units`, `Max_Work_Item_Dimensions`, `Max_Work_Group_Size`, `Max_Work_Item_Sizes`, `Global_Memory_Size`, `Available` |
+| [`OpenCL.Discovery.Devices`](../src/opencl-discovery-devices.ads) | Filtered `Enumerate` and all 14 generated device selectors: `Name`, `Vendor`, `Driver_Version`, `Version`, `Profile`, `Extensions`, `Kind`, `Vendor_ID`, `Compute_Units`, `Max_Work_Item_Dimensions`, `Max_Work_Group_Size`, `Max_Work_Item_Sizes`, `Global_Memory_Size`, `Available`; the OpenCL 1.2 partition queries `Parent`, `Max_Sub_Devices`, `Partition_Properties`, `Partition_Affinity_Domains`, `Partition_Type`, `Reference_Count` |
+| [`OpenCL.Devices.Partitioning`](../src/opencl-devices-partitioning.ads) | Limited `Sub_Devices` owner: `Partition_Equally`, `Partition_By_Counts`, `Partition_By_Affinity_Domain`, `Retain`, `Borrow`, `Borrow_All`, `Length`, `Held_References`, `Is_Open`, `Close` |
 | [`OpenCL.Discovery.Borrowing`](../src/opencl-discovery-borrowing.ads) | Exact raw `Borrow` overloads and `View` of a trusted raw device; no transfer or retain |
 | [`OpenCL.Contexts`](../src/opencl-contexts.ads) | Limited `Context`, `Create` overloads, `Close`, `Is_Open`, `Borrow`, `Reference_Count`, `Number_Of_Devices`, `Associated_Devices`, `Platform_Property`, and scalar result instances `Counts` and `Platforms` |
 | [`OpenCL.Command_Queues`](../src/opencl-command_queues.ads) | Limited queue owner, explicit legacy and property-based creation, four metadata queries, `Flush` and `Finish` |
@@ -144,6 +145,95 @@ is supported. Read the appropriate inventory and use `Versions.Find` for an
 exact, case-sensitive lookup. Only an available inventory can report a miss;
 unavailable and failed are separate lookup results. See the
 [qualification record](qualification/opencl-compat-002.md) for selector rules.
+
+## Device partitioning and sub-devices
+
+[`OpenCL.Discovery.Devices`](../src/opencl-discovery-devices.ads) has bounded
+typed queries for partitioning (OpenCL 1.2), and
+[`OpenCL.Devices.Partitioning`](../src/opencl-devices-partitioning.ads) owns
+sub-devices. Sub-devices are ordinary `Discovery.Device` identities: there is no
+second identity type.
+
+### Capability queries
+
+| Query | Result | Notes |
+| --- | --- | --- |
+| `Parent` | `Lineage` | A root device is success with `Is_Root`; a failed query is a failure. |
+| `Max_Sub_Devices` | count | Zero is a valid observation. |
+| `Partition_Properties` | property words | One final zero is removed. Unknown values are preserved. |
+| `Partition_Affinity_Domains` | 64-bit mask | Every bit is preserved. |
+| `Partition_Type` | property words | The creation list as reported, terminators included. |
+| `Reference_Count` | positive count | An observation only. |
+
+Property words are native signed `intptr_t`; the affinity mask is an unsigned
+64-bit `cl_bitfield`. Lists use the common byte bound and retry policy, and a
+partial word, unwritten storage or a missing terminator is
+`Inconsistent_Response`. Neither a query nor a partition request consults a
+version report: a device that rejects the selectors returns its native status.
+
+### Requests
+
+Each request validates its arguments locally (positive counts, a nonempty count
+list, a sum representable in `cl_uint`, exactly one named affinity bit), then
+requires the scheme to be advertised and the request to fit
+`CL_DEVICE_MAX_COMPUTE_UNITS` and `CL_DEVICE_PARTITION_MAX_SUB_DEVICES`. The
+native lists are
+
+| Scheme | Words |
+| --- | --- |
+| Equally | `0x1086, n, 0` |
+| By counts | `0x1087, c1, ..., cN, 0 (count list), 0 (property list)` |
+| Affinity domain | `0x1088, domain, 0` |
+
+There is one count query and at most one creating call. `Partition_Result`
+reports the stage reached: `Request`, `Capability`, `Count_Query`, `Creation`
+or `Created`. There is no retry and no fallback to another scheme. `Limits`
+bounds the count entries, returned sub-devices and both native arrays. All
+ownership storage is allocated before the creating call.
+
+### Ownership
+
+| Fact (pinned specification) | Binding rule |
+| --- | --- |
+| `clRetainDevice`/`clReleaseDevice` leave a root device unchanged. | Root devices are never retained, owned or released. |
+| Releasing a reference that was not obtained by creation or retain is undefined. | An owner releases only what it acquired. |
+| A sub-device is deleted when its count is zero and attached objects are released. | Contexts and queues keep the native object; no Ada pointer does. |
+
+References are taken only from a consistent reply: `CL_SUCCESS`, a count between
+one and the queried count (exactly the requested number for by-counts), that
+many distinct non-null identities other than the parent, and nothing written
+beyond them. Any other reply owns **and releases nothing**, so a defective
+runtime may leak objects rather than have an unowned handle released.
+
+`Close` releases each held reference once, in creation order. Successful
+releases are committed individually and only failed ones remain for another
+`Close`. Finalization makes one pass and abandons what it cannot release.
+`Retain` gives a second owner its own reference after confirming the device has
+a parent.
+
+Partitioning a sub-device takes no reference to it. The specification does not
+state that a parent stays alive for its children: keep the parent's owner open
+while the parent identity is used.
+
+**Releasing a sub-device is releasing a non-event object.** The
+[user event restriction](#managed-user-events) applies to `Close` and to
+finalization. Declaration order fixes finalization order only; nothing is
+signaled, waited for or synchronized implicitly.
+
+### Sub-device identities in contexts and programs
+
+The specification lets sub-devices be used wherever their parent can. PoCL 6.0
+and 5.0 report the **root** device in `CL_CONTEXT_DEVICES` and
+`CL_PROGRAM_DEVICES` for a context created from sub-devices, while
+`CL_QUEUE_DEVICE` reports the sub-device. `Contexts.Associated_Devices` and
+`Programs.Associated_Devices` report what the runtime says.
+
+`Programs.Build` therefore accepts a requested device that is listed, or that
+`CL_DEVICE_PARENT_DEVICE` shows was partitioned from a listed device (a program
+built for a parent serves its sub-devices). Parents are queried only for an
+unlisted identity. The chain is bounded, and a failed query keeps its status,
+except that `CL_INVALID_VALUE` (no such selector before 1.2) means "not a
+member". The identities are forwarded to `clBuildProgram` unchanged.
 
 ## Managed context ownership and queries
 
@@ -815,7 +905,9 @@ this Ada API, not a Raw ABI restriction.
 
 `Build` requires a nonempty explicit list of distinct, non-null device
 identities, in the caller's order. It validates membership using native
-program metadata and propagates metadata failures before compilation.
+program metadata and propagates metadata failures before compilation. A
+device that is not listed is accepted if it was partitioned from a listed one;
+see [sub-device identities](#sub-device-identities-in-contexts-and-programs).
 `Build_Limits` bounds the device count (4,096 by default), native list bytes
 (64 KiB), membership queries and logical options bytes (64 KiB). Nonempty
 options are copied exactly with one extra NUL byte, included in the

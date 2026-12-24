@@ -14,6 +14,7 @@ WRAP(clCreateContext); WRAP(clRetainContext); WRAP(clReleaseContext);
 WRAP(clCreateCommandQueue); WRAP(clReleaseCommandQueue); WRAP(clCreateBuffer); WRAP(clReleaseMemObject);
 WRAP(clCreateProgramWithSource); WRAP(clRetainProgram); WRAP(clReleaseProgram);
 WRAP(clBuildProgram); WRAP(clGetProgramInfo); WRAP(clGetProgramBuildInfo);
+WRAP(clGetDeviceInfo);
 #undef WRAP
 
 static struct _cl_platform_id { int tag; } platform;
@@ -37,7 +38,9 @@ static unsigned next_context, next_program, create_mode;
 static const void *expected_source;
 static size_t expected_length;
 static int expect_create;
-enum { CREATE, RELEASE, BUILD, INFO, BUILD_INFO, RETAIN, KINDS };
+enum { CREATE, RELEASE, BUILD, INFO, BUILD_INFO, RETAIN, PARENT, KINDS };
+static unsigned parent_of[4] = {4, 4, 4, 4}; /* 4: a root device */
+static cl_int parent_code;
 static atomic_uint calls[KINDS];
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cond = PTHREAD_COND_INITIALIZER;
@@ -177,6 +180,22 @@ cl_int CL_API_CALL __wrap_clReleaseProgram(cl_program p)
     return CL_SUCCESS;
 }
 
+void fixture_parent(unsigned child, unsigned parent, cl_int code)
+{ check(child < 4 && parent <= 4, "parent control"); parent_of[child] = parent; parent_code = code; }
+cl_int CL_API_CALL __wrap_clGetDeviceInfo(cl_device_id d, cl_device_info name, size_t cap, void *out,
+                                          size_t *written)
+{
+    ++calls[PARENT];
+    check(name == CL_DEVICE_PARENT_DEVICE && cap == sizeof(cl_device_id) && out && written, "parent query");
+    unsigned i = 0;
+    while (i < 4 && d != &devices[i]) ++i;
+    check(i < 4, "parent query identity");
+    if (parent_code) return parent_code;
+    const cl_device_id parent = parent_of[i] == 4 ? NULL : &devices[parent_of[i]];
+    memcpy(out, &parent, sizeof parent); *written = sizeof parent;
+    return CL_SUCCESS;
+}
+
 static unsigned index_of(cl_context ctx, cl_device_id device)
 {
     for (unsigned i = 0; i < ctx->count; ++i) if (ctx->ids[i] == device) return i;
@@ -198,6 +217,12 @@ cl_int CL_API_CALL __wrap_clBuildProgram(cl_program p, cl_uint count, const cl_d
     for (unsigned i = 0; i < count; ++i) {
         check(ids[i] == p->expected_ids[i], "build device identity/order");
         unsigned j = index_of(p->parent, ids[i]);
+        for (unsigned d = 0; d < 4; ++d)
+            if (ids[i] == &devices[d])
+                for (unsigned a = parent_of[d], level = 0; j == p->parent->count && a < 4 && level < 4; ++level) {
+                    j = index_of(p->parent, &devices[a]);
+                    a = parent_of[a];
+                }
         check(j < p->parent->count, "unassociated device forwarded");
         p->options[j] = p->expected_options ? p->expected_options : "";
         p->states[j] = p->build_code ? CL_BUILD_ERROR : CL_BUILD_SUCCESS;

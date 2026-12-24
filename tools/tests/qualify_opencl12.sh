@@ -93,6 +93,12 @@ case $flush in
     *) exit "$flush" ;;
 esac
 
+# Partitioning support is optional. This records whether the runtime advertises
+# it; the managed live test below must then reject partitioning, not pass it.
+cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
+    tests/qualification/opencl12_partitioning.c -lOpenCL -o "$scratch/opencl12_partitioning"
+timeout -k 5 45 "$scratch/opencl12_partitioning"
+
 live() (
     dir=$1; stem=$2; mode=$3; shift 3
     cd "$root/tests/$dir"
@@ -112,6 +118,7 @@ live execution execution EXECUTION
 live events event EVENT --baseline-only
 live user_events user_event USER_EVENT --oclgrind-21.10
 live transfers transfer TRANSFER --basic-only
+live partitioning partitioning PARTITIONING --expect-unsupported
 live images image IMAGE --oclgrind-21.10
 live image_operations image_ops IMAGE_OPERATION
 (

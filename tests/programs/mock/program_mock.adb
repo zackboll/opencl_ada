@@ -51,6 +51,9 @@ procedure Program_Mock is
                            Code : CL.Int; Overlap : T.unsigned := 0)
      with Import, Convention => C, External_Name => "fixture_expect_build";
    procedure Done with Import, Convention => C, External_Name => "fixture_done";
+   procedure Lineage (Child, Parent : T.unsigned; Code : CL.Int)
+     with Import, Convention => C, External_Name => "fixture_parent";
+
 
    A : constant D.Device := V.View (Dev (0));
    Z : constant D.Device := V.View (Dev (1));
@@ -339,6 +342,20 @@ procedure Program_Mock is
              "per-device options"); Pass;
       Check (P.Build_Log (Owner, A).Value = Build_Log and then P.Build_Log (Owner, Z).Value = Failure_Log,
              "per-device logs"); Pass;
+      --  Unlisted identities: only a sub-device of a listed device is a member.
+      Lineage (2, 4, CL.Out_Of_Resources);
+      Reject ([Other], "", R.Runtime_Failure, Queries => True, Native => (True, CL.Out_Of_Resources));
+      Lineage (2, 4, CL.Invalid_Value);
+      Reject ([Other], "", R.Invalid_Argument, Queries => True);
+      Lineage (2, 3, CL.Success);
+      Reject ([Other], "", R.Invalid_Argument, Queries => True);
+      Lineage (3, 2, CL.Success);
+      Reject ([Other], "", R.Inconsistent_Response, Queries => True);
+      Lineage (3, 0, CL.Success);
+      Expect_Build (ID, 1, Dev (2), CL.Null_Device, System.Null_Address, CL.Success);
+      Outcome (P.Build (Owner, [Other]), Native => (True, CL.Success)); Pass;
+      Lineage (2, 4, CL.Success);
+      Lineage (3, 4, CL.Success);
       State (ID, 0, CL.Build_In_Progress); Status (CL.Build_In_Progress, P.In_Progress);
       State (ID, 0, -217); Status (-217, P.Unrecognized);
       Text (ID, 11);

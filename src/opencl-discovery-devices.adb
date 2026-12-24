@@ -355,4 +355,134 @@ package body OpenCL.Discovery.Devices is
          end;
       end;
    end OpenCL_C_Version;
+
+   function Parent (Item : Device; Budget : Limits := Default_Limits) return Lineages.Result is
+      function Query (Capacity : CL.Size_T; Data : System.Address; Written : access CL.Size_T)
+                      return CL.Int is
+        (CL.Get_Device_Info (Item.ID, CL.Device_Parent_Device, Capacity, Data, Written));
+   begin
+      if Item.ID = CL.Null_Device then
+         return Lineages.Failed (R.Invalid_Argument);
+      end if;
+      declare
+         package Identity is new R.Scalars (CL.Device_ID);
+         --  A device cannot be its own parent, so the queried identity also
+         --  marks output storage the runtime did not write.
+         function Not_Itself (Value : CL.Device_ID) return Boolean is (Value /= Item.ID);
+         function Read is new Queries.Read_Fixed (CL.Device_ID, Item.ID, Not_Itself, Identity);
+         Reply : constant Identity.Result := Read (Query'Access, Budget.Max_Information_Bytes);
+      begin
+         if Reply.Kind /= R.Success then
+            return Lineages.Failed (Reply.Kind, Reply.Status);
+         elsif Reply.Value = CL.Null_Device then
+            return (Kind => R.Success, Status => <>, Value => (Is_Root => True));
+         end if;
+         return (Kind => R.Success, Status => <>,
+                 Value => (Is_Root => False, Parent => Wrap (Reply.Value)));
+      end;
+   end Parent;
+
+   function Max_Sub_Devices (Item : Device; Budget : Limits := Default_Limits) return Counts.Result is
+     (Unsigned_Info (Item, CL.Device_Partition_Max_Sub_Devices, Budget));
+
+   --  Fill storage that still holds this value was not written.
+   Unwritten_Property : constant Partition_Property := Partition_Property'First;
+   function Written_Property (Value : Partition_Property) return Boolean is
+     (Value /= Unwritten_Property);
+   function Get_Properties is new Queries.Read_Array
+     (Partition_Property, Unwritten_Property, Partition_Property_List, Partition_Lists, Written_Property);
+
+   function Property_Words (Item : Device; Selector : CL.Device_Info; Budget : Limits)
+                            return Partition_Lists.Result
+   is
+      function Query (Capacity : CL.Size_T; Data : System.Address; Written : access CL.Size_T)
+                      return CL.Int is (CL.Get_Device_Info (Item.ID, Selector, Capacity, Data, Written));
+   begin
+      if Item.ID = CL.Null_Device then
+         return Partition_Lists.Failed (R.Invalid_Argument);
+      end if;
+      return Get_Properties
+        (Query'Access, Budget.Max_Information_Bytes, Budget.Max_Attempts, Exact_Bytes => True);
+   end Property_Words;
+
+   No_Properties : constant Partition_Lists.Result :=
+     (Kind => R.Success, Length => 0, Status => <>, Value => [1 .. 0 => 0]);
+
+   function Partition_Properties (Item : Device; Budget : Limits := Default_Limits)
+                                  return Partition_Lists.Result
+   is
+      Reply : constant Partition_Lists.Result :=
+        Property_Words (Item, CL.Device_Partition_Properties, Budget);
+   begin
+      if Reply.Kind /= R.Success or else Reply.Length = 0 then
+         return Reply;
+      end if;
+      declare
+         Length : constant Natural :=
+           (if Reply.Value (Reply.Length) = 0 then Reply.Length - 1 else Reply.Length);
+      begin
+         if (for some Index in 1 .. Length => Reply.Value (Index) = 0) then
+            return Partition_Lists.Failed (R.Inconsistent_Response);
+         end if;
+         return (Kind => R.Success, Length => Length, Status => <>, Value => Reply.Value (1 .. Length));
+      end;
+   end Partition_Properties;
+
+   function Partition_Affinity_Domains (Item : Device; Budget : Limits := Default_Limits)
+                                        return Domains.Result
+   is
+      Value : constant Memory_Query.Output.Result :=
+        Get_Memory (Item, CL.Device_Partition_Affinity_Domain, Budget);
+   begin
+      if Value.Kind /= R.Success then
+         return Domains.Failed (Value.Kind, Value.Status);
+      end if;
+      return (Kind => R.Success, Status => Value.Status, Value => Affinity_Domain (Value.Value));
+   end Partition_Affinity_Domains;
+
+   --  Words is a nonempty list ending in zero.
+   function Well_Formed (Words : Partition_Property_List) return Boolean is
+      Last : constant Positive := Words'Last;
+      Scheme : constant Partition_Property := Words (Words'First);
+   begin
+      if Scheme = Equally or else Scheme = By_Affinity_Domain then
+         return Words'Length = 3 and then Words (2) > 0;
+      elsif Scheme = By_Counts then
+         --  Scheme, at least one positive count, the list end and, when the
+         --  runtime repeats it, the property-list terminator.
+         declare
+            Ending : constant Positive := (if Words (Last - 1) = 0 then Last - 1 else Last);
+         begin
+            return Ending >= 3 and then (for all Index in 2 .. Ending - 1 => Words (Index) > 0);
+         end;
+      end if;
+      return Scheme /= 0;
+   end Well_Formed;
+
+   function Partition_Type (Item : Device; Budget : Limits := Default_Limits)
+                            return Partition_Lists.Result
+   is
+      Reply : constant Partition_Lists.Result := Property_Words (Item, CL.Device_Partition_Type, Budget);
+   begin
+      if Reply.Kind /= R.Success or else Reply.Length = 0 then
+         return Reply;
+      elsif Reply.Length = 1 and then Reply.Value (1) = 0 then
+         return No_Properties;
+      elsif Reply.Length < 2 or else Reply.Value (Reply.Length) /= 0
+        or else not Well_Formed (Reply.Value)
+      then
+         return Partition_Lists.Failed (R.Inconsistent_Response);
+      end if;
+      return Reply;
+   end Partition_Type;
+
+   function Reference_Count (Item : Device; Budget : Limits := Default_Limits) return Counts.Result is
+      Reply : constant Counts.Result := Unsigned_Info (Item, CL.Device_Reference_Count, Budget);
+      use type Count;
+   begin
+      if Reply.Kind = R.Success and then Reply.Value = 0 then
+         return Counts.Failed (R.Inconsistent_Response);
+      end if;
+      return Reply;
+   end Reference_Count;
 end OpenCL.Discovery.Devices;

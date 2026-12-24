@@ -167,6 +167,10 @@ package OpenCL.Raw is
    --  Treatment of out-of-range image coordinates.
    type Filter_Mode is new Interfaces.Unsigned_32;
    --  Image sampling filter.
+   type Device_Partition_Property is new Intptr_T;
+   --  One native signed element of a partition property list (core 1.2).
+   type Device_Affinity_Domain is new Interfaces.Unsigned_64;
+   --  Full-width unsigned affinity domain bitfield (core 1.2).
    Null_Platform : constant Platform_ID;
    Null_Device : constant Device_ID;
    Null_Context : constant Context;
@@ -460,6 +464,24 @@ package OpenCL.Raw is
    Sampler_Addressing_Mode : constant Sampler_Info := 16#1153#;
    Sampler_Filter_Mode : constant Sampler_Info := 16#1154#;
    Command_User : constant Command_Type := 16#1204#;
+   Device_Parent_Device : constant Device_Info := 16#1042#;
+   Device_Partition_Max_Sub_Devices : constant Device_Info := 16#1043#;
+   Device_Partition_Properties : constant Device_Info := 16#1044#;
+   Device_Partition_Affinity_Domain : constant Device_Info := 16#1045#;
+   Device_Partition_Type : constant Device_Info := 16#1046#;
+   Device_Reference_Count : constant Device_Info := 16#1047#;
+   Device_Partition_Equally : constant Device_Partition_Property := 16#1086#;
+   Device_Partition_By_Counts : constant Device_Partition_Property := 16#1087#;
+   Device_Partition_By_Counts_List_End : constant Device_Partition_Property := 16#0#;
+   Device_Partition_By_Affinity_Domain : constant Device_Partition_Property := 16#1088#;
+   Device_Affinity_NUMA : constant Device_Affinity_Domain := 16#1#;
+   Device_Affinity_L4_Cache : constant Device_Affinity_Domain := 16#2#;
+   Device_Affinity_L3_Cache : constant Device_Affinity_Domain := 16#4#;
+   Device_Affinity_L2_Cache : constant Device_Affinity_Domain := 16#8#;
+   Device_Affinity_L1_Cache : constant Device_Affinity_Domain := 16#10#;
+   Device_Affinity_Next_Partitionable : constant Device_Affinity_Domain := 16#20#;
+   Device_Partition_Failed : constant Int := -18;
+   Invalid_Device_Partition_Count : constant Int := -68;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -1557,6 +1579,40 @@ package OpenCL.Raw is
    --  user events before releasing any non-event OpenCL object.
    --  @param Item A live user event.
    --  @param Execution_Status CL_COMPLETE or negative.
+   --  @return The native OpenCL status.
+
+   function Create_Sub_Devices
+     (In_Device       : Device_ID;
+      Properties      : access constant Device_Partition_Property;
+      Num_Devices     : UInt;
+      Out_Devices     : access Device_ID;
+      Num_Devices_Ret : access UInt) return Int
+     with Import, Convention => C, External_Name => "clCreateSubDevices";
+   --  Partition a device (core 1.2). Pass zero and null Out_Devices for a count
+   --  query. A creating call supplies at least as many elements as the count and
+   --  yields one owned reference per sub-device.
+   --  @param In_Device The device to partition; it may itself be a sub-device.
+   --  @param Properties Access to the first word of the zero-terminated list. A
+   --     by-counts list also ends its counts with Device_Partition_By_Counts_List_End.
+   --  @param Num_Devices Capacity of Out_Devices.
+   --  @param Out_Devices Null, or access to the first of Num_Devices identities.
+   --  @param Num_Devices_Ret Optional writable sub-device count.
+   --  @return The native OpenCL status.
+
+   function Retain_Device
+     (Item : Device_ID) return Int
+     with Import, Convention => C, External_Name => "clRetainDevice";
+   --  Acquire one reference to a sub-device (core 1.2). A root device's count is
+   --  unchanged and the call still succeeds.
+   --  @param Item A live device.
+   --  @return The native OpenCL status.
+
+   function Release_Device
+     (Item : Device_ID) return Int
+     with Import, Convention => C, External_Name => "clReleaseDevice";
+   --  Release one owned sub-device reference (core 1.2). A root device's count is
+   --  unchanged. Releasing a reference that was not obtained is undefined.
+   --  @param Item A sub-device with an owned reference.
    --  @return The native OpenCL status.
 
 private
