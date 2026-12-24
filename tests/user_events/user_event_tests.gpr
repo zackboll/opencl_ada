@@ -1,0 +1,95 @@
+--  SPDX-License-Identifier: Apache-2.0
+with "opencl_ada";
+
+project User_Event_Tests is
+   type Mode is ("abi", "mock", "live");
+   Target : Mode := external ("USER_EVENT_TEST_MODE", "abi");
+   for Object_Dir use "obj/" & Target;
+   for Exec_Dir use "bin";
+   for Source_Dirs use (Target);
+   for Main use ("user_event_" & Target & ".adb");
+   for Languages use ("Ada", "C");
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnata");
+      for Default_Switches ("C") use
+        ("-std=c11", "-Wall", "-Wextra", "-Werror", "-pthread",
+         "-I" & OpenCL_Ada'Project_Dir & "upstream/khronos/headers");
+   end Compiler;
+
+   package Linker is
+      case Target is
+         when "abi" =>
+            for Default_Switches ("Ada") use
+              ("-Wl,--wrap=clCreateUserEvent", "-Wl,--wrap=clSetUserEventStatus");
+         when "mock" =>
+            --  Every direct production import is wrapped.
+            for Default_Switches ("Ada") use
+              ("-pthread",
+               "-Wl,--wrap=clBuildProgram",
+               "-Wl,--wrap=clCreateBuffer",
+               "-Wl,--wrap=clCreateCommandQueue",
+               "-Wl,--wrap=clCreateContext",
+               "-Wl,--wrap=clCreateContextFromType",
+               "-Wl,--wrap=clCreateImage",
+               "-Wl,--wrap=clCreateImage2D",
+               "-Wl,--wrap=clCreateImage3D",
+               "-Wl,--wrap=clCreateKernel",
+               "-Wl,--wrap=clCreateProgramWithSource",
+               "-Wl,--wrap=clCreateSampler",
+               "-Wl,--wrap=clCreateUserEvent",
+               "-Wl,--wrap=clEnqueueBarrierWithWaitList",
+               "-Wl,--wrap=clEnqueueCopyBuffer",
+               "-Wl,--wrap=clEnqueueCopyBufferToImage",
+               "-Wl,--wrap=clEnqueueCopyImage",
+               "-Wl,--wrap=clEnqueueCopyImageToBuffer",
+               "-Wl,--wrap=clEnqueueFillBuffer",
+               "-Wl,--wrap=clEnqueueFillImage",
+               "-Wl,--wrap=clEnqueueMapBuffer",
+               "-Wl,--wrap=clEnqueueMarkerWithWaitList",
+               "-Wl,--wrap=clEnqueueNDRangeKernel",
+               "-Wl,--wrap=clEnqueueReadBuffer",
+               "-Wl,--wrap=clEnqueueReadImage",
+               "-Wl,--wrap=clEnqueueUnmapMemObject",
+               "-Wl,--wrap=clEnqueueWriteBuffer",
+               "-Wl,--wrap=clEnqueueWriteImage",
+               "-Wl,--wrap=clFinish",
+               "-Wl,--wrap=clFlush",
+               "-Wl,--wrap=clGetCommandQueueInfo",
+               "-Wl,--wrap=clGetContextInfo",
+               "-Wl,--wrap=clGetDeviceIDs",
+               "-Wl,--wrap=clGetDeviceInfo",
+               "-Wl,--wrap=clGetEventInfo",
+               "-Wl,--wrap=clGetEventProfilingInfo",
+               "-Wl,--wrap=clGetImageInfo",
+               "-Wl,--wrap=clGetKernelInfo",
+               "-Wl,--wrap=clGetKernelWorkGroupInfo",
+               "-Wl,--wrap=clGetMemObjectInfo",
+               "-Wl,--wrap=clGetPlatformIDs",
+               "-Wl,--wrap=clGetPlatformInfo",
+               "-Wl,--wrap=clGetProgramBuildInfo",
+               "-Wl,--wrap=clGetProgramInfo",
+               "-Wl,--wrap=clGetSamplerInfo",
+               "-Wl,--wrap=clGetSupportedImageFormats",
+               "-Wl,--wrap=clReleaseCommandQueue",
+               "-Wl,--wrap=clReleaseContext",
+               "-Wl,--wrap=clReleaseEvent",
+               "-Wl,--wrap=clReleaseKernel",
+               "-Wl,--wrap=clReleaseMemObject",
+               "-Wl,--wrap=clReleaseProgram",
+               "-Wl,--wrap=clReleaseSampler",
+               "-Wl,--wrap=clRetainCommandQueue",
+               "-Wl,--wrap=clRetainContext",
+               "-Wl,--wrap=clRetainEvent",
+               "-Wl,--wrap=clRetainKernel",
+               "-Wl,--wrap=clRetainMemObject",
+               "-Wl,--wrap=clRetainProgram",
+               "-Wl,--wrap=clRetainSampler",
+               "-Wl,--wrap=clSetKernelArg",
+               "-Wl,--wrap=clSetUserEventStatus",
+               "-Wl,--wrap=clWaitForEvents");
+         when "live" =>
+            null;
+      end case;
+   end Linker;
+end User_Event_Tests;

@@ -465,6 +465,7 @@ UNEXPECTED(clFlush) UNEXPECTED(clGetContextInfo) UNEXPECTED(clGetDeviceIDs) UNEX
 UNEXPECTED(clGetImageInfo) UNEXPECTED(clGetPlatformInfo) UNEXPECTED(clGetProgramInfo)
 UNEXPECTED(clGetSupportedImageFormats) UNEXPECTED(clRetainCommandQueue) UNEXPECTED(clRetainContext)
 UNEXPECTED(clRetainEvent) UNEXPECTED(clRetainKernel) UNEXPECTED(clRetainProgram)
+UNEXPECTED(clCreateUserEvent) UNEXPECTED(clSetUserEventStatus)
 
 /* Ledger number of a live or released identity within its family. */
 unsigned mix_number(const void *h)

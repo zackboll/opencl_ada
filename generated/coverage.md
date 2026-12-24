@@ -9,7 +9,7 @@ The inventory does not establish runtime coverage or device feature support.
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1.0 | 66 | 55 | 7 | 4 | 50/55 | 195/314 |
-| 1.1 | 8 | 4 | 4 | 0 | 1/1 | 16/32 |
+| 1.1 | 8 | 6 | 2 | 0 | 1/1 | 17/32 |
 | 1.2 | 15 | 5 | 8 | 2 | 2/9 | 20/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 65 | 141 | 46 |
+| Commands | 252 | 67 | 139 | 46 |
 | Types | 249 | 60 | 119 | 70 |
-| Constants | 1334 | 251 | 1014 | 69 |
+| Constants | 1334 | 252 | 1013 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -43,6 +43,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clCreateProgramWithSource` → `OpenCL.Raw.Create_Program_With_Source` (CL_VERSION_1_0)
 - `clCreateSampler` → `OpenCL.Raw.Create_Sampler` (CL_VERSION_1_0)
 - `clCreateSubBuffer` → `OpenCL.Raw.Create_Sub_Buffer` (CL_VERSION_1_1)
+- `clCreateUserEvent` → `OpenCL.Raw.Create_User_Event` (CL_VERSION_1_1)
 - `clEnqueueBarrierWithWaitList` → `OpenCL.Raw.Enqueue_Barrier_With_Wait_List` (CL_VERSION_1_2)
 - `clEnqueueCopyBuffer` → `OpenCL.Raw.Enqueue_Copy_Buffer` (CL_VERSION_1_0)
 - `clEnqueueCopyBufferRect` → `OpenCL.Raw.Enqueue_Copy_Buffer_Rect` (CL_VERSION_1_1)
@@ -94,4 +95,5 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clRetainProgram` → `OpenCL.Raw.Retain_Program` (CL_VERSION_1_0)
 - `clRetainSampler` → `OpenCL.Raw.Retain_Sampler` (CL_VERSION_1_0)
 - `clSetKernelArg` → `OpenCL.Raw.Set_Kernel_Arg` (CL_VERSION_1_0)
+- `clSetUserEventStatus` → `OpenCL.Raw.Set_User_Event_Status` (CL_VERSION_1_1)
 - `clWaitForEvents` → `OpenCL.Raw.Wait_For_Events` (CL_VERSION_1_0)

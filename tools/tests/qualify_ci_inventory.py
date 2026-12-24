@@ -27,6 +27,8 @@ REQUIRED_SUITES = frozenset({
     "abi", "argument", "async", "buffer", "buffer_mapping", "buffer_operation",
     "capability_r1", "context", "discovery", "event", "execution", "image",
     "image_operation", "kernel", "program", "queue", "transfer",
+    # Added by OPENCL-020.
+    "user_event",
 })
 REQUIRED_RUNNERS = {"x86_64": "ubuntu-24.04", "aarch64": "ubuntu-24.04-arm"}
 SHARDS = ("1", "2", "3", "4")

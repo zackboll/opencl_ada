@@ -276,3 +276,12 @@ filter modes and five information selectors; and the `Null_Sampler` helper.
 rule is required. This brings the inventory to 65 commands, 60 registry types,
 251 registry constants and 13 synthesized declarations. 2.x creation
 properties and mipmap state are not selected.
+
+### OPENCL-020: user events
+
+Select `clCreateUserEvent` and `clSetUserEventStatus` and the
+`CL_COMMAND_USER` command type. The only policy additions beyond the selection
+are two formal names that avoid hiding the `Context` and `Event` subtype marks.
+No new lowering rule is required. This brings the inventory to 67 commands, 60
+registry types, 252 registry constants and 13 synthesized declarations.
+`clSetEventCallback` is not selected.

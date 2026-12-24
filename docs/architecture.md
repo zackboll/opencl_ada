@@ -35,6 +35,7 @@ preserved and there is no implicit fallback.
 | [`OpenCL.Buffers.Mapping`](../src/opencl-buffers-mapping.ads) | Limited `Mapped_Region` owner: blocking `Map` (mode and flag-mask forms), `Is_Mapped`, `Length`, `Access_Mode`, `State`, `Status`, bounded `Read` and `Write`, `Unmap`, `Synchronize`, `Close` |
 | [`OpenCL.Images`](../src/opencl-images.ads) | Limited 2D `Image` owner: `Create_2D`, `Close`, `Is_Open`, `Borrow`, six metadata queries; `Supports_Images`, `Max_2D_Size`, `Supported_Formats`; reviewed `Managed_Format` policy; blocking tightly packed `Write` and `Read` |
 | [`OpenCL.Images.Operations`](../src/opencl-images-operations.ads) | Synchronous device `Copy`, typed `Fill`, `Copy_To_Buffer` and `Copy_From_Buffer` for managed images |
+| [`OpenCL.Events.User_Events`](../src/opencl-events-user_events.ads) | Limited `User_Event` owner: `Create`, `Is_Open`, `Borrow`, `State`, `Execution_Status`, `Complete`, `Fail`, `Close` |
 | [`OpenCL.Programs`](../src/opencl-programs.ads) | Limited source program owner, four program metadata queries, synchronous `Build`, and three per-device build queries |
 | [`OpenCL.Kernels`](../src/opencl-kernels.ads) | Limited named kernel owner, six kernel information queries, and five explicit-device work-group queries |
 
@@ -455,7 +456,7 @@ scratch space. The binding does not resolve conflicting device accesses.
 or `Synchronize`, then `Close`. Neither waiting nor queue synchronization has
 a production watchdog. Release is not cancellation. Submit cross-queue
 producers explicitly, normally with `Command_Queues.Flush`. A native queue
-release can itself flush. If mixing with Raw, satisfy waited-on user events
+release can itself flush. With user events, satisfy waited-on user events
 before *any* non-event release, including failed-enqueue rollback or scope
 exit. Keep Raw host storage alive yourself.
 
@@ -491,6 +492,7 @@ enqueue, malformed outputs and rollback. Keep the result of each operation;
 | --- | --- | --- |
 | Empty | Local, metadata or retain failure; no enqueue | Empty |
 | Empty | Failed enqueue, null event: free and roll back queue | Empty or Cleanup_Debt |
+| Empty | Same, with `Defer_Release`: free, release nothing ([recovery](#error-recovery-while-work-is-gated)) | Cleanup_Debt |
 | Empty | Success with event | Pending |
 | Empty | Success without event or failure with unexpected event (never adopted or released) | Untracked |
 | Pending, Unknown | Poll: positive known / unknown or query error / complete / negative | Pending / Unknown / Needs_Sync / Failed_Needs_Sync |
@@ -520,7 +522,8 @@ works. Rejection leaves all bytes unchanged.
 Finalization waits on a usable event and falls back to queue synchronization
 if needed. If unresolved, plain access and queue fields deliberately leak;
 only the event component attempts release. Release failures can also leak
-references. No orphan registry or hidden task exists. See the
+references. A queue release deferred by `Defer_Release` is never made by
+finalization. No orphan registry or hidden task exists. See the
 [qualification record](qualification/opencl-014.md) for evidence and limitations.
 
 ## Managed images
@@ -1082,6 +1085,150 @@ original signed code. Reference counts are observations, never lifetime proofs.
 An event release is not command cancellation. `OpenCL.Execution.Run` remains
 the existing synchronous queue-wide completion interface.
 
+## Managed user events
+
+[`OpenCL.Events.User_Events`](../src/opencl-events-user_events.ads) lets the
+application decide when dependent commands may start. `User_Event` is a limited
+owner of one native reference, separate from `Events.Event`: it is created
+from an explicit context, not by an enqueue, and has its own signaling and
+cleanup rules. There is no second identity type. `Borrow` returns the ordinary
+`Events.Identity`, so markers, barriers, `Events.Execution.Enqueue`,
+`Events.Transfers`, `Events.Wait` and the event queries accept it, with the same
+context validation as any other dependency.
+
+### Specification rules
+
+| Topic | Rule (OpenCL 1.1 and 1.2 API) |
+| --- | --- |
+| Initial status | `CL_SUBMITTED`; command type `CL_COMMAND_USER`, no queue, no profiling data. |
+| Permitted values | `CL_COMPLETE` or a negative integer. Anything else is `CL_INVALID_VALUE`. |
+| Frequency | Once. A second change is `CL_INVALID_OPERATION`. |
+| Negative value | Enqueued commands waiting on the event are terminated. |
+| Release restriction | While enqueued commands wait on an unsignaled user event, releasing any non-event OpenCL object is undefined behavior. |
+| Last release | Releasing the last reference of an unsignaled event can leave waiters blocked forever and associated objects leaked. |
+
+### Operations
+
+| Operation | Behavior |
+| --- | --- |
+| `Create` | One `clCreateUserEvent`. A null success, a failure with a handle or an unwritten status is `Inconsistent_Response`; nothing is adopted or released. |
+| `Complete` / `Fail` | One `clSetUserEventStatus` while `Unsignaled`. `Fail` accepts any negative `cl_int` and forwards it unchanged; zero and positive values are rejected without a native call. |
+| After an accepted signal | `Completed` or `Failed`; further signals are `Invalid_Argument` without a native call. |
+| Refused signal | The exact native status is returned and the owner stays `Unsignaled`. Nothing is retried. |
+| `Close`, resolved | One `clReleaseEvent`; a refused release keeps the reference for retry. |
+| `Close`, `Unsignaled` | One status query. A terminal status (set through Raw) is accepted and released; a nonterminal status is `Invalid_Argument`; a failed query is returned. Close never signals. |
+
+No operation flushes, finishes, waits or registers a callback.
+
+### Closing and finalization
+
+An explicit `Close` refuses an unresolved event: silently completing it would
+start commands whose inputs the application may not have prepared.
+
+Finalization of an `Unsignaled` owner signals `Finalization_Status` (-20020, a
+binding choice, not a Khronos code) once. If the runtime accepts it, dependents
+are terminated instead of left gated and the reference is released. This is best
+effort: it never signals success and never waits. If the signal is refused, the
+reference is released only after one status query shows a terminal status.
+Otherwise it is **deliberately abandoned**: one native event reference leaks,
+and its waiters may never finish. A refused release during finalization also
+leaks that one reference. No API recovers either. Signal and `Close`
+explicitly to observe these outcomes.
+
+A terminated command may leave its command queue and context with
+implementation-defined behavior. Do not assume they remain usable after `Fail`
+or after finalization failed an event.
+
+### Declaration order
+
+The binding cannot enforce the release restriction for other owners. Ada
+finalizes objects of one declarative part in reverse declaration order, so
+declare each `User_Event` **after** every owner whose commands wait on it:
+
+```ada
+   Queue  : Command_Queues.Command_Queue;
+   Output : Buffers.Buffer;
+   Read   : Events.Transfers.Transfer;
+   Start  : Events.User_Events.User_Event;  --  finalized first
+```
+
+In the opposite order an unwinding `Transfer` would wait forever for a gate that
+has not been finalized yet, and earlier releases would be undefined. The same
+rule covers argument replacement, rejected-enqueue rollback and every explicit
+`Close` of a non-event owner: signal first.
+
+Declaration order guarantees the order of finalization, **not that signaling
+succeeds**. If the runtime refuses the finalization signal, dependent work may
+stay blocked. Releasing the other owners is then unsafe, and their finalization
+proceeds regardless. The binding cannot prevent this. Signal explicitly and
+check the result where this matters.
+
+### Error recovery while work is gated
+
+The restriction covers *any* pending user event, so an empty or unrelated
+dependency list does not make a release safe.
+
+**Rejected nonblocking transfers.** By default a rejected enqueue releases the
+recovery queue reference inside the call, where the caller cannot signal first.
+While any command waits on an unsignaled user event, pass
+`On_Rejection => Events.Transfers.Defer_Release`:
+
+```ada
+   Events.Transfers.Enqueue_Read (Queue, Output, 0, Length, After, Read, Sent,
+                                  On_Rejection => Events.Transfers.Defer_Release);
+```
+
+| Step | Behavior under `Defer_Release` |
+| --- | --- |
+| Rejected enqueue | No release. `Acquisition` keeps the native status, `Rollback_Deferred` is true and the owner is `Cleanup_Debt`. Staging is freed: no command was accepted, so no read data exists to publish. |
+| Caller | Give every waited-on user event a status, successful or negative. |
+| `Close` | Releases the reference. A refused release keeps it for another `Close`. |
+| Finalization without a successful `Close` | Never releases it: one queue reference leaks. |
+
+The binding does not track user events. An explicit `Close` before the last
+signal is still the caller's error. The option changes only a failure that
+returned no event. A failure that returned one (`Failure_With_Event`) releases
+nothing in the call and leaves an `Untracked` owner, like an accepted command
+without an event. The default is unchanged for existing callers.
+
+**Unsupported while a user event is pending.** These operations release
+non-event objects inside the call and have no deferred form. Complete them
+before gating work, or after signaling:
+
+| Operation | Internal release |
+| --- | --- |
+| `Buffers.Mapping.Map` | A failed map releases the queue and buffer it retained. |
+| Launch of a kernel with sampler arguments | A rejected launch or sampler retain releases samplers. |
+| `Execution.Run` of such a kernel | Releases samplers even on success. |
+| `Events.Close` or finalization of a sampler-holding event | Releases its samplers. |
+| `Kernels.Set_Argument` | Replacing a buffer, image or sampler releases the previous one; a rejected object assignment releases the candidate. |
+| `Kernels.Retry_Cleanup` | Releases outstanding objects. |
+
+A rejected marker or barrier, and a rejected launch of a kernel without sampler
+arguments, release nothing. This is not a claim that every failure path of a
+gated multi-command graph is recoverable. Only the combinations stated here are
+qualified, and each depends on the signal being accepted.
+
+### Blocking behind an unsignaled event
+
+`Events.Wait`, `Execution.Run`, `Finish`, blocking transfers, image operations
+and mapping behind a gated command do not return unless another task signals.
+Oclgrind 21.10 also blocks inside `clFlush` while a queued command waits on an
+unsignaled user event; PoCL 6.0 and 5.0 return. Where the application allows
+it, signal before submitting, or signal from a task that neither submits nor
+waits. No production timeout exists.
+
+### Signaling, synchronization and success
+
+`Complete` or `Fail` resolves a dependency only. Dependent commands may still be
+running afterwards, a status query is still not a host synchronization point,
+and a successful signal says nothing about a dependent command. Staging
+reclamation and publication keep the [transfer rules](#managed-nonblocking-transfers):
+a gated `Transfer` needs `Wait` or `Synchronize` after the signal. Sampler
+references held by a launch are still released only after its own command is
+observed finished. A dependent of a failed event reports a negative status that
+need not equal the signaled one (PoCL reports -1, Oclgrind propagates it).
+
 ## Managed asynchronous execution
 
 [`OpenCL.Events.Execution`](../src/opencl-events-execution.ads) enqueues one
@@ -1118,9 +1265,10 @@ the asynchronous binding does not call `Flush`. These are lifetime guarantees,
 not promises of observable native reference-count increments. The binding
 adds no Ada reference to parent owners, and its only per-command retain is for
 sampler arguments (see [in-flight lifetime](#in-flight-lifetime)). If using a
-borrowed native user event, first set the status of waited-on user events
-before releasing any non-event OpenCL objects (including replacement cleanup),
-as required by `clSetUserEventStatus`.
+user event, managed or borrowed through the bridge, first set the status of
+waited-on user events before releasing any non-event OpenCL objects (including
+replacement cleanup), as required by `clSetUserEventStatus`. See
+[managed user events](#managed-user-events).
 
 After accepted enqueue, a later sequential setter cannot change the earlier
 command's captured arguments: this applies to scalar data, buffer identities

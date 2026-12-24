@@ -37,3 +37,5 @@ fault-only|NOT_EXECUTED|NOT_EXECUTED|argument_mock/argument_mock|Explicit argume
 image-arguments|NOT_EXECUTED|NOT_EXECUTED|image_kernel_live/image_kernel_live|Added after the retained COMPAT-003 runs; OPENCL-019 local PoCL and Oclgrind results are in opencl-019.md and are not promoted into these runs. Requires CL_DEVICE_IMAGE_SUPPORT; a version report is not a witness.
 sampler|NOT_EXECUTED|NOT_EXECUTED|image_kernel_live/image_kernel_live|Added after the retained COMPAT-003 runs; OPENCL-019 local PoCL and Oclgrind results are in opencl-019.md and are not promoted into these runs. Requires CL_DEVICE_IMAGE_SUPPORT; a version report is not a witness.
 sampler-detail|NOT_EXECUTED|NOT_EXECUTED|-/-|Sampler finalization and the open predicate are fixture-only; no live witness is claimed.
+user-events|NOT_EXECUTED|NOT_EXECUTED|user_event_live/user_event_live|Added after the retained COMPAT-003 runs; OPENCL-020 local PoCL and Oclgrind results are in opencl-020.md and are not promoted into these runs.
+user-event-detail|NOT_EXECUTED|NOT_EXECUTED|-/-|The open predicate and refused-release containment are fixture-only; no live witness is claimed.

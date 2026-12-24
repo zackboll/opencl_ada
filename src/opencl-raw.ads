@@ -454,6 +454,7 @@ package OpenCL.Raw is
    Sampler_Normalized_Coords : constant Sampler_Info := 16#1152#;
    Sampler_Addressing_Mode : constant Sampler_Info := 16#1153#;
    Sampler_Filter_Mode : constant Sampler_Info := 16#1154#;
+   Command_User : constant Command_Type := 16#1204#;
    Queue_Properties_Key : constant Queue_Properties := 16#1093#;
    --  Khronos CL_QUEUE_PROPERTIES as a property-list key.
 
@@ -1501,6 +1502,27 @@ package OpenCL.Raw is
    --  @param Param_Value_Size Capacity in bytes (zero for a size query).
    --  @param Param_Value Writable aligned storage or System.Null_Address.
    --  @param Param_Value_Size_Ret Optional writable byte count.
+   --  @return The native OpenCL status.
+
+   function Create_User_Event
+     (On_Context  : Context;
+      Errcode_Ret : access Int) return Event
+     with Import, Convention => C, External_Name => "clCreateUserEvent";
+   --  Create one owned user event (core 1.1). Its initial execution status is
+   --  CL_SUBMITTED. Errcode_Ret is optional; the result is null on failure.
+   --  @param On_Context A live context.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return One owned event reference, or Null_Event on failure.
+
+   function Set_User_Event_Status
+     (Item             : Event;
+      Execution_Status : Int) return Int
+     with Import, Convention => C, External_Name => "clSetUserEventStatus";
+   --  Set the execution status of a user event once (core 1.1) to CL_COMPLETE or
+   --  a negative error value, which terminates commands waiting on it. Set waited-on
+   --  user events before releasing any non-event OpenCL object.
+   --  @param Item A live user event.
+   --  @param Execution_Status CL_COMPLETE or negative.
    --  @return The native OpenCL status.
 
 private

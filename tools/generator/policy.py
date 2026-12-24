@@ -47,7 +47,9 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clEnqueueFillImage": "Enqueue_Fill_Image",
             # OPENCL-019: sampler objects (core 1.0; clCreateSampler deprecated in 2.0).
             "clCreateSampler": "Create_Sampler", "clRetainSampler": "Retain_Sampler",
-            "clReleaseSampler": "Release_Sampler", "clGetSamplerInfo": "Get_Sampler_Info"}
+            "clReleaseSampler": "Release_Sampler", "clGetSamplerInfo": "Get_Sampler_Info",
+            # OPENCL-020: application-controlled user events (core 1.1).
+            "clCreateUserEvent": "Create_User_Event", "clSetUserEventStatus": "Set_User_Event_Status"}
 # Buffer and image commands that enqueue work: same queue and event-output naming.
 BUFFER_ENQUEUES = ("clEnqueueCopyBuffer", "clEnqueueFillBuffer", "clEnqueueReadBufferRect",
                    "clEnqueueWriteBufferRect", "clEnqueueCopyBufferRect",
@@ -161,6 +163,8 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateSampler", "filter_mode"): "Filtering",
                **{(name, "sampler"): "Item" for name in
                   ("clRetainSampler", "clReleaseSampler", "clGetSamplerInfo")},
+               # User-event formals that would hide the Context and Event subtype marks.
+               ("clCreateUserEvent", "context"): "On_Context", ("clSetUserEventStatus", "event"): "Item",
                **{(name, "event"): "Event_Ret" for name in
                    ("clEnqueueReadBuffer", "clEnqueueWriteBuffer", "clEnqueueNDRangeKernel",
                     "clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList", *BUFFER_ENQUEUES)},
@@ -440,6 +444,8 @@ CONSTANTS = {
     "CL_SAMPLER_NORMALIZED_COORDS": ("Sampler_Normalized_Coords", "cl_sampler_info"),
     "CL_SAMPLER_ADDRESSING_MODE": ("Sampler_Addressing_Mode", "cl_sampler_info"),
     "CL_SAMPLER_FILTER_MODE": ("Sampler_Filter_Mode", "cl_sampler_info"),
+    # OPENCL-020: the command type reported by a user event (core 1.1).
+    "CL_COMMAND_USER": ("Command_User", "cl_command_type"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

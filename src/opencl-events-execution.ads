@@ -79,9 +79,10 @@ package OpenCL.Events.Execution is
    --  Keep owners and borrowed identities valid throughout the call. Synchronize
    --  against concurrent argument changes, closure and conflicting buffer use.
    --  After enqueue returns, sequential argument changes affect only later
-   --  enqueues. Native release is not cancellation. For native user events
-   --  supplied through the borrowing bridge, satisfy pending user-event waits
-   --  before releasing non-event OpenCL objects, as required by OpenCL.
+   --  enqueues. Native release is not cancellation. For user events, from
+   --  OpenCL.Events.User_Events or the borrowing bridge, satisfy pending
+   --  user-event waits before releasing non-event OpenCL objects, as required
+   --  by OpenCL. That includes the sampler rollback of a rejected launch.
    --  @param Queue Open host queue whose device has a compatible executable.
    --  @param Item Open same-context kernel with known arguments and no cleanup debt.
    --  @param Global_Size Positive extents in one to three ordered dimensions.

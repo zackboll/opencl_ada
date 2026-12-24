@@ -155,3 +155,13 @@ for phrase in 'not zero-copy' 'MAY BLOCK INDEFINITELY' 'abandoned' 'Queue_Finish
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed nonblocking transfers and lifetime contract'
+page=$(grep -ilF '<h1>OpenCL.Events.User_Events</h1>' "$out"/*.html)
+test -n "$page"
+for entity in User_Event Signal_State Finalization_Status Create Is_Open Borrow State Execution_Status Complete Fail Close; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'PENDING USER EVENTS RESTRICT RELEASE' 'FINALIZATION TRIES TO FAIL AN UNSIGNALED EVENT' 'deliberately abandoned' \
+              'not a host synchronization point'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes managed user events and their release restriction'

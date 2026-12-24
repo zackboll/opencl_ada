@@ -173,3 +173,10 @@ Samplers|Associated_Context|1.0|clGetSamplerInfo|CL_SAMPLER_CONTEXT|image-suppor
 Samplers|Normalized_Coordinates|1.0|clGetSamplerInfo|CL_SAMPLER_NORMALIZED_COORDS|image-support|sampler
 Samplers|Addressing_Mode|1.0|clGetSamplerInfo|CL_SAMPLER_ADDRESSING_MODE|image-support|sampler
 Samplers|Filter_Mode|1.0|clGetSamplerInfo|CL_SAMPLER_FILTER_MODE|image-support|sampler
+Events.User_Events|Create|1.1|clCreateUserEvent|-|-|user-events
+Events.User_Events|Is_Open|-|-|-|-|user-event-detail
+Events.User_Events|Borrow State|-|-|-|-|user-events
+Events.User_Events|Execution_Status|1.0|clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-|user-events
+Events.User_Events|Complete Fail|1.1|clSetUserEventStatus|-|-|user-events
+Events.User_Events|Close|1.0|clReleaseEvent clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-|user-events
+Events.User_Events|Finalize|1.1|clSetUserEventStatus clReleaseEvent clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-|user-events

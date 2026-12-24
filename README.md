@@ -14,7 +14,8 @@ source programs with synchronous compilation and bounded
 diagnostics, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
 explicit kernel, marker and barrier dependencies, per-command completion and
-profiling. For the initial release, target an **OpenCL 1.2 or newer device**
+profiling, and managed user events let the application decide when dependent
+commands may start. For the initial release, target an **OpenCL 1.2 or newer device**
 with a compatible Linux ICD loader and an online compiler for source kernels.
 The legacy path does not require any OpenCL 2.x exports. The managed baseline
 has been exercised on Oclgrind 21.10 (an OpenCL 1.2 simulator) and PoCL 6.0
@@ -22,7 +23,7 @@ has been exercised on Oclgrind 21.10 (an OpenCL 1.2 simulator) and PoCL 6.0
 older device information, but the library is not qualified for linking against
 a 1.0/1.1-only loader. See the [runtime qualification and limitations](docs/qualification/opencl-compat-003.md).
 This is not a claim of OpenCL conformance or complete API coverage. There are
-no managed user events or callbacks.
+no managed event or completion callbacks.
 
 ## Documentation
 
@@ -385,6 +386,29 @@ work; retry outstanding release failures explicitly. If finalization cannot
 prove native access has ended, it leaks staging and the queue reference
 rather than risking use-after-free. See the [state and lifetime contract](docs/architecture.md#managed-nonblocking-transfers).
 
+### Signal dependencies from the application
+
+The [user events example](examples/user_events/src/opencl_user_events.adb)
+enqueues two dependent kernels on two queues and a nonblocking read behind one
+`OpenCL.Events.User_Events.User_Event`, confirms that nothing has started,
+signals completion and checks all 256 bytes against a CPU calculation.
+
+```sh
+(cd examples/user_events && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+```
+
+**While commands wait on an unsignaled user event, releasing any non-event
+OpenCL object is undefined behavior**, including at scope exit. Declare the
+`User_Event` after the owners whose commands use it. That orders finalization;
+it does not guarantee that the signal is accepted. While work is gated, give
+nonblocking transfers `On_Rejection => Defer_Release`, and see the contract for
+operations that are unsupported in that window. `Complete` signals success
+and `Fail` an explicit negative status, each once; `Close` refuses an
+unresolved event, and finalization tries to fail it, never completing it. Some
+runtimes block in `Flush` behind an unsignaled event. See the
+[user event contract](docs/architecture.md#managed-user-events) and the
+[qualification record](docs/qualification/opencl-020.md).
+
 ## Development
 
 `OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
@@ -415,7 +439,9 @@ not a claim of complete support for any OpenCL version. See the
 [OpenCL 1.2 baseline qualification](docs/qualification/opencl-compat-001.md),
 [structured capabilities qualification](docs/qualification/opencl-compat-002.md),
 [image qualification record](docs/qualification/opencl-017.md),
-[image operation qualification record](docs/qualification/opencl-018.md) and
+[image operation qualification record](docs/qualification/opencl-018.md),
+[sampler qualification record](docs/qualification/opencl-019.md),
+[user event qualification record](docs/qualification/opencl-020.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 See [CI qualification](docs/qualification/opencl-ci-001.md) for the native
