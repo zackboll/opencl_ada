@@ -17,6 +17,8 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clReleaseMemObject": "Release_Mem_Object", "clGetMemObjectInfo": "Get_Mem_Object_Info",
             "clEnqueueReadBuffer": "Enqueue_Read_Buffer", "clEnqueueWriteBuffer": "Enqueue_Write_Buffer",
             "clCreateProgramWithSource": "Create_Program_With_Source", "clRetainProgram": "Retain_Program",
+            # OPENCL-022: programs from device-specific binaries (core 1.0).
+            "clCreateProgramWithBinary": "Create_Program_With_Binary",
             "clReleaseProgram": "Release_Program", "clBuildProgram": "Build_Program",
             "clGetProgramInfo": "Get_Program_Info", "clGetProgramBuildInfo": "Get_Program_Build_Info",
             "clCreateKernel": "Create_Kernel", "clRetainKernel": "Retain_Kernel",
@@ -134,6 +136,7 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateCommandQueueWithProperties", "properties"): "Property_List",
                ("clCreateBuffer", "context"): "On_Context",
                ("clCreateProgramWithSource", "context"): "On_Context",
+               ("clCreateProgramWithBinary", "context"): "On_Context",
                ("clGetProgramBuildInfo", "device"): "On_Device",
                ("clCreateKernel", "program"): "On_Program",
                ("clGetKernelWorkGroupInfo", "device"): "On_Device",
@@ -184,6 +187,11 @@ CALLBACK_PARAM_NAMES = {("Program_Notify", "program"): "Item"}
 # checks the normalized C declaration before applying this name.
 SOURCE_POINTER = "Source_Char_Pointer"
 SOURCE_PARAMETER = ("clCreateProgramWithSource", "strings")
+
+# The array of per-device binary pointers: the only other qualified
+# pointer-to-pointer parameter, and the only lowered use of unsigned char.
+BINARY_POINTER = "Binary_Byte_Pointer"
+BINARY_PARAMETER = ("clCreateProgramWithBinary", "binaries")
 
 # Error codes share a registry allocation group, not a declared C typedef.
 # The header signatures and API contract determine the Ada constant types.
@@ -302,6 +310,12 @@ CONSTANTS = {
     "CL_DEVICE_QUEUE_PROPERTIES": ("Device_Queue_Properties", "cl_device_info"),
     "CL_PROGRAM_BINARY_TYPE": ("Program_Binary_Type_Info", "cl_program_build_info"),
     "CL_PROGRAM_BINARY_TYPE_EXECUTABLE": ("Program_Binary_Type_Executable", "cl_program_binary_type"),
+    # OPENCL-022: binary queries and the remaining OpenCL 1.2 binary types.
+    "CL_PROGRAM_BINARY_SIZES": ("Program_Binary_Sizes", "cl_program_info"),
+    "CL_PROGRAM_BINARIES": ("Program_Binaries", "cl_program_info"),
+    "CL_PROGRAM_BINARY_TYPE_NONE": ("Program_Binary_Type_None", "cl_program_binary_type"),
+    "CL_PROGRAM_BINARY_TYPE_COMPILED_OBJECT": ("Program_Binary_Type_Compiled_Object", "cl_program_binary_type"),
+    "CL_PROGRAM_BINARY_TYPE_LIBRARY": ("Program_Binary_Type_Library", "cl_program_binary_type"),
     "CL_EVENT_COMMAND_QUEUE": ("Event_Command_Queue", "cl_event_info"),
     "CL_EVENT_COMMAND_TYPE": ("Event_Command_Type", "cl_event_info"),
     "CL_EVENT_REFERENCE_COUNT": ("Event_Reference_Count", "cl_event_info"),

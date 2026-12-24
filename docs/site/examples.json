@@ -107,6 +107,13 @@
     "note": "Wait is per command, not queue-wide Finish, and does not release its event. Keep the producer event live through consumer enqueue. Profile a completed event from a profiling-enabled queue; a status query may succeed while reporting a negative command status."
   },
   {
+    "id": "program_binaries", "title": "Reuse a compiled program binary", "milestone": 22,
+    "contract": "managed-program-binaries",
+    "description": "Build a source program, export the selected device's binary, close the program, create a new one from the bytes, execute it and check all 256 results against a CPU calculation.",
+    "note": "A binary is specific to the device and runtime that produced it. Keep the source and fall back to it when a binary is rejected. This is not a program cache.",
+    "excerpt": ["         PB.Create_From_Binary (Program, Context, Device, Binary.all, Creation);", "      Check (\"create kernel\", Result);"]
+  },
+  {
     "id": "user_events", "title": "Gate a computation with a user event", "milestone": 20,
     "contract": "managed-user-events",
     "description": "Enqueue two dependent kernels on two queues and a nonblocking read behind one application-controlled user event, confirm nothing has started, signal completion and check all 256 bytes against a CPU calculation.",

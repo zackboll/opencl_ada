@@ -34,7 +34,7 @@ project Image_Operation_Tests is
         "-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clReleaseMemObject", "-Wl,--wrap=clGetMemObjectInfo",
         "-Wl,--wrap=clGetImageInfo", "-Wl,--wrap=clEnqueueCopyImage", "-Wl,--wrap=clEnqueueCopyImageToBuffer",
         "-Wl,--wrap=clEnqueueCopyBufferToImage", "-Wl,--wrap=clEnqueueFillImage", "-Wl,--wrap=clBuildProgram",
-        "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clCreateKernel", "-Wl,--wrap=clCreateProgramWithSource",
+        "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clCreateKernel", "-Wl,--wrap=clCreateProgramWithBinary", "-Wl,--wrap=clCreateProgramWithSource",
         "-Wl,--wrap=clEnqueueBarrierWithWaitList", "-Wl,--wrap=clEnqueueCopyBuffer",
         "-Wl,--wrap=clEnqueueFillBuffer", "-Wl,--wrap=clEnqueueMapBuffer",
         "-Wl,--wrap=clEnqueueMarkerWithWaitList", "-Wl,--wrap=clEnqueueNDRangeKernel",

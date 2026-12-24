@@ -199,7 +199,8 @@ def resolve(registry, name):
     return Scalar(scalar.bits, scalar.signed, alignment), chain
 
 
-def lower_declarator(registry, decl, *, result=False, source_pointer=None, address_result=False):
+def lower_declarator(registry, decl, *, result=False, source_pointer=None, binary_pointer=None,
+                     address_result=False):
     """Lower one declarator. address_result admits exactly an unqualified
     `void *` result (rendered as System.Address); any other pointer result,
     including `const void *` or a typed pointer, stays unsupported."""
@@ -211,13 +212,22 @@ def lower_declarator(registry, decl, *, result=False, source_pointer=None, addre
         raise Unsupported("array declarator")
     if source_pointer is not None and (decl.base, decl.pointers, decl.const) != ("char", 2, True):
         raise Unsupported("source pointer array requires const char **")
-    if decl.pointers > 1 and source_pointer is None:
+    if binary_pointer is not None and (decl.base, decl.pointers, decl.const) != ("unsigned char", 2, True):
+        raise Unsupported("binary pointer array requires const unsigned char **")
+    if decl.pointers > 1 and source_pointer is None and binary_pointer is None:
         raise Unsupported("pointer-to-pointer declarator")
     if result and decl.pointers and not (
             address_result and (decl.base, decl.pointers, decl.const) == ("void", 1, False)):
         raise Unsupported("pointer result")
     if decl.const and not decl.pointers:
         raise Unsupported("const-qualified declarator")
+    if binary_pointer is not None:
+        external = registry.types.get(decl.base)
+        if external is None or external.kind != "basetype":
+            raise RegistryError(f"{decl.base}: expected an external C base type")
+        validate_basetype(external)
+        validate_header_reference(external, registry.types)
+        return LoweredDeclarator(None, access=True, native=binary_pointer)
     if decl.base in {"void", "char"}:
         external = registry.types.get(decl.base)
         if external is None or external.kind != "basetype":

@@ -611,6 +611,45 @@ class PinnedRegistryTests(unittest.TestCase):
                 commands.lower(self.api, replace(cmd, parameters=(*cmd.parameters[:2], replace(param, type=decl),
                                                                   *cmd.parameters[3:])))
 
+    def test_program_binary_pointer_array(self):
+        cmd = self.api.commands["clCreateProgramWithBinary"]
+        result, args = commands.lower(self.api, cmd)
+        self.assertEqual(result.render(policy.TYPES), "Program")
+        self.assertEqual([a.render(policy.TYPES) for a in args],
+                         ["Context", "UInt", "access constant Device_ID", "access constant Size_T",
+                          "access Binary_Byte_Pointer", "access Int", "access Int"])
+        membership = self.api.memberships["command", "clCreateProgramWithBinary"]
+        self.assertEqual([m.owner for m in membership if m.action == "require"], ["CL_VERSION_1_0"])
+        ada, _, _ = emit.raw(self.api, self.pins)
+        self.assertIn("type Binary_Byte_Pointer is access constant Interfaces.C.unsigned_char\n"
+                      "     with Convention => C;", ada)
+        self.assertIn('External_Name => "clCreateProgramWithBinary";', ada)
+
+    def test_program_binary_exception_scope(self):
+        cmd = self.api.commands["clCreateProgramWithBinary"]
+        param = cmd.parameters[4]
+        for changed in (replace(cmd, name="clOther"),
+                        replace(cmd, parameters=(*cmd.parameters[:4], replace(param, name="other"), *cmd.parameters[5:]))):
+            with self.subTest(changed=changed.name), self.assertRaisesRegex(Unsupported, "pointer-to-pointer"):
+                commands.lower(self.api, changed)
+        for decl in (replace(param.type, const=False), replace(param.type, pointers=1), replace(param.type, base="char")):
+            with self.subTest(decl=decl), self.assertRaisesRegex(Unsupported, "requires const unsigned char"):
+                commands.lower(self.api, replace(cmd, parameters=(*cmd.parameters[:4], replace(param, type=decl),
+                                                                  *cmd.parameters[5:])))
+
+    def test_program_binary_constants(self):
+        ada, _, _ = emit.raw(self.api, self.pins)
+        for declaration in (
+                "Program_Binary_Sizes : constant Program_Info := 16#1165#;",
+                "Program_Binaries : constant Program_Info := 16#1166#;",
+                "Program_Binary_Type_Info : constant Program_Build_Info := 16#1184#;",
+                "Program_Binary_Type_None : constant Program_Binary_Type := 16#0#;",
+                "Program_Binary_Type_Compiled_Object : constant Program_Binary_Type := 16#1#;",
+                "Program_Binary_Type_Library : constant Program_Binary_Type := 16#2#;",
+                "Program_Binary_Type_Executable : constant Program_Binary_Type := 16#4#;"):
+            with self.subTest(declaration=declaration):
+                self.assertIn(declaration, ada)
+
     def test_program_build_callback_and_nullable_inputs(self):
         cmd = self.api.commands["clBuildProgram"]
         result, args = commands.lower(self.api, cmd)

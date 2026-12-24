@@ -390,6 +390,9 @@ cl_int CL_API_CALL __wrap_clGetMemObjectInfo(cl_mem m, cl_mem_info key, size_t n
     check(key == CL_MEM_CONTEXT, "memory selector");
     return reply(n, v, written, &m->context, sizeof m->context);
 }
+long __wrap_clCreateProgramWithBinary(void);
+long __wrap_clCreateProgramWithBinary(void) { check(0, "unexpected clCreateProgramWithBinary"); return 0; }
+
 cl_program CL_API_CALL __wrap_clCreateProgramWithSource(cl_context c, cl_uint n, const char **s, const size_t *lengths,
                                                        cl_int *code)
 {

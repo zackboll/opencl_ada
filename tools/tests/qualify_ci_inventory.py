@@ -24,6 +24,7 @@ MANIFEST = ROOT / ".github/qualification-shards.json"
 # Independent of the shard assignment. These were the explicit native steps
 # in PR #23 (686b32130e734c7071d4a96dd302cb97c07e04aa).
 REQUIRED_SUITES = frozenset({
+    "program_binary",  # Added by OPENCL-022.
     "abi", "argument", "async", "buffer", "buffer_mapping", "buffer_operation",
     "capability_r1", "context", "discovery", "event", "execution", "image",
     "image_operation", "kernel", "program", "queue", "transfer",

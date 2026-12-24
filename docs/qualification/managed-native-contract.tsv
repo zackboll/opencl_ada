@@ -173,3 +173,7 @@ Events.User_Events|Execution_Status|1.0|clGetEventInfo|CL_EVENT_COMMAND_EXECUTIO
 Events.User_Events|Complete Fail|1.1|clSetUserEventStatus|-|-
 Events.User_Events|Close|1.0|clReleaseEvent clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
 Events.User_Events|Finalize|1.1|clSetUserEventStatus clReleaseEvent clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
+Programs.Binaries|Binary_Sizes Binary_Size|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_SIZES|-
+Programs.Binaries|Binary_Type|1.2|clGetProgramInfo clGetProgramBuildInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_TYPE|-
+Programs.Binaries|Export_Binary|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_SIZES CL_PROGRAM_BINARIES|allocation-limits
+Programs.Binaries|Create_From_Binary|1.1|clCreateProgramWithBinary clReleaseProgram clGetContextInfo|CL_CONTEXT_NUM_DEVICES CL_CONTEXT_DEVICES|allocation-limits

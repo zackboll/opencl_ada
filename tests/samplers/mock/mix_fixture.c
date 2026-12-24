@@ -166,6 +166,9 @@ cl_context CL_API_CALL __wrap_clCreateContext(const cl_context_properties *p, cl
 }
 cl_int CL_API_CALL __wrap_clReleaseContext(cl_context c)
 { check(c && c->refs, "release context"); --c->refs; return CL_SUCCESS; }
+void __wrap_clCreateProgramWithBinary(void);
+void __wrap_clCreateProgramWithBinary(void) { check(0, "unexpected clCreateProgramWithBinary"); }
+
 cl_program CL_API_CALL __wrap_clCreateProgramWithSource(cl_context c, cl_uint n, const char **s,
                                                        const size_t *lengths, cl_int *code)
 {

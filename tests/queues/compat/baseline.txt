@@ -5,6 +5,7 @@ clCreateContext
 clCreateContextFromType
 clCreateImage
 clCreateKernel
+clCreateProgramWithBinary
 clCreateProgramWithSource
 clCreateSampler
 clCreateUserEvent

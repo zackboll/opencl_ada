@@ -1,0 +1,42 @@
+--  SPDX-License-Identifier: Apache-2.0
+with "opencl_ada";
+
+project Program_Binary_Tests is
+   type Mode is ("abi", "mock", "live");
+   Target : Mode := external ("PROGRAM_BINARY_TEST_MODE", "abi");
+   for Object_Dir use "obj/" & Target;
+   for Exec_Dir use "bin";
+   for Source_Dirs use (Target);
+   for Main use ("program_binary_" & Target & ".adb");
+   case Target is
+      when "abi" | "mock" =>
+         for Languages use ("Ada", "C");
+      when "live" =>
+         for Languages use ("Ada");
+   end case;
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnata", "-gnatVa");
+      for Default_Switches ("C") use
+        ("-std=c11", "-Wall", "-Wextra", "-Werror",
+         "-I" & OpenCL_Ada'Project_Dir & "upstream/khronos/headers");
+   end Compiler;
+
+   package Linker is
+      case Target is
+         when "abi" =>
+            for Default_Switches ("Ada") use
+              ("-Wl,--wrap=clCreateProgramWithBinary", "-Wl,--wrap=clGetProgramInfo",
+               "-Wl,--wrap=clGetProgramBuildInfo");
+         when "mock" =>
+            for Default_Switches ("Ada") use
+              ("-Wl,--wrap=clCreateContext", "-Wl,--wrap=clRetainContext", "-Wl,--wrap=clReleaseContext",
+               "-Wl,--wrap=clGetContextInfo", "-Wl,--wrap=clCreateProgramWithSource",
+               "-Wl,--wrap=clCreateProgramWithBinary", "-Wl,--wrap=clRetainProgram",
+               "-Wl,--wrap=clReleaseProgram", "-Wl,--wrap=clBuildProgram", "-Wl,--wrap=clGetProgramInfo",
+               "-Wl,--wrap=clGetProgramBuildInfo", "-Wl,--wrap=clCreateKernel", "-Wl,--wrap=clReleaseKernel");
+         when "live" =>
+            null;
+      end case;
+   end Linker;
+end Program_Binary_Tests;

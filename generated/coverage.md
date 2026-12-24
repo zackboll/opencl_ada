@@ -8,9 +8,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 55 | 7 | 4 | 50/55 | 195/314 |
+| 1.0 | 66 | 56 | 7 | 3 | 50/55 | 197/314 |
 | 1.1 | 8 | 6 | 2 | 0 | 1/1 | 17/32 |
-| 1.2 | 15 | 5 | 8 | 2 | 2/9 | 20/91 |
+| 1.2 | 15 | 5 | 8 | 2 | 2/9 | 23/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
@@ -19,14 +19,14 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 67 | 139 | 46 |
-| Types | 249 | 60 | 119 | 70 |
-| Constants | 1334 | 252 | 1013 | 69 |
+| Commands | 252 | 68 | 139 | 45 |
+| Types | 249 | 60 | 120 | 69 |
+| Constants | 1334 | 257 | 1008 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
 `void *` uses `System.Address`; there is no separate Ada declaration for `void`.
-Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `OpenCL.Raw.Null_Context`, `OpenCL.Raw.Null_Device`, `OpenCL.Raw.Null_Event`, `OpenCL.Raw.Null_Kernel`, `OpenCL.Raw.Null_Mem`, `OpenCL.Raw.Null_Platform`, `OpenCL.Raw.Null_Program`, `OpenCL.Raw.Null_Sampler`, `OpenCL.Raw.Context_Notify`, `OpenCL.Raw.Program_Notify`, `OpenCL.Raw.Queue_Properties_Key`, `OpenCL.Raw.Source_Char_Pointer`.
+Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `OpenCL.Raw.Null_Context`, `OpenCL.Raw.Null_Device`, `OpenCL.Raw.Null_Event`, `OpenCL.Raw.Null_Kernel`, `OpenCL.Raw.Null_Mem`, `OpenCL.Raw.Null_Platform`, `OpenCL.Raw.Null_Program`, `OpenCL.Raw.Null_Sampler`, `OpenCL.Raw.Context_Notify`, `OpenCL.Raw.Program_Notify`, `OpenCL.Raw.Queue_Properties_Key`, `OpenCL.Raw.Source_Char_Pointer`, `OpenCL.Raw.Binary_Byte_Pointer`.
 
 ## Generated commands
 
@@ -40,6 +40,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clCreateImage2D` → `OpenCL.Raw.Create_Image_2D` (CL_VERSION_1_0)
 - `clCreateImage3D` → `OpenCL.Raw.Create_Image_3D` (CL_VERSION_1_0)
 - `clCreateKernel` → `OpenCL.Raw.Create_Kernel` (CL_VERSION_1_0)
+- `clCreateProgramWithBinary` → `OpenCL.Raw.Create_Program_With_Binary` (CL_VERSION_1_0)
 - `clCreateProgramWithSource` → `OpenCL.Raw.Create_Program_With_Source` (CL_VERSION_1_0)
 - `clCreateSampler` → `OpenCL.Raw.Create_Sampler` (CL_VERSION_1_0)
 - `clCreateSubBuffer` → `OpenCL.Raw.Create_Sub_Buffer` (CL_VERSION_1_1)

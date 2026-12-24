@@ -38,7 +38,7 @@ project Sampler_Tests is
               ("-pthread", "-Wl,--wrap=__gnat_malloc", "-Wl,--wrap=system__secondary_stack__ss_allocate",
                "-Wl,--wrap=clBuildProgram", "-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clCreateCommandQueue",
                "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clCreateContextFromType", "-Wl,--wrap=clCreateImage",
-               "-Wl,--wrap=clCreateKernel", "-Wl,--wrap=clCreateProgramWithSource", "-Wl,--wrap=clCreateSampler",
+               "-Wl,--wrap=clCreateKernel", "-Wl,--wrap=clCreateProgramWithBinary", "-Wl,--wrap=clCreateProgramWithSource", "-Wl,--wrap=clCreateSampler",
                "-Wl,--wrap=clEnqueueBarrierWithWaitList", "-Wl,--wrap=clEnqueueCopyBuffer",
                "-Wl,--wrap=clEnqueueCopyBufferToImage", "-Wl,--wrap=clEnqueueCopyImage",
                "-Wl,--wrap=clEnqueueCopyImageToBuffer", "-Wl,--wrap=clEnqueueFillBuffer",

@@ -37,6 +37,7 @@ CONTRACTS = {
     "OpenCL.Samplers": ("deprecated in 2.0", "CL_INVALID_OPERATION", "rejected locally", "best-effort",
                         "Inconsistent_Response"),
     "OpenCL.Programs": ("failed release leaves the owner open for retry", "May block for an implementation-dependent duration"),
+    "OpenCL.Programs.Binaries": ("BINARIES ARE NOT PORTABLE", "Bytes are opaque", "released exactly once"),
     "OpenCL.Kernels": ("release failure", "cleanup", "synchronize"),
     "OpenCL.Execution": ("Finish can wait indefinitely", "any original native query error"),
     "OpenCL.Events": ("indefinitely", "producer", "release failure"),
