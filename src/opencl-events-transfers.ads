@@ -36,12 +36,13 @@ package OpenCL.Events.Transfers is
    --                No read data is ever exposed.
    --  Queue_Finished  clFinish succeeded without an exact per-command status.
    --                Close. No read data is exposed.
-   --  Cleanup_Debt  Staging reclaimed; an event and/or queue release failed.
-   --                Close retries exactly the outstanding releases.
+   --  Cleanup_Debt  Staging reclaimed; an event and/or queue release failed, or
+   --                a rejected enqueue deferred its queue release. Close
+   --                releases exactly the outstanding references.
    --
    --  Transitions: Empty -> Pending | Untracked on acceptance; Empty ->
    --  Empty on rejection, or Cleanup_Debt if the rollback queue release
-   --  failed. Poll: Pending/Unknown -> Pending | Unknown | Needs_Sync |
+   --  failed or was deferred. Poll: Pending/Unknown -> Pending | Unknown | Needs_Sync |
    --  Failed_Needs_Sync. Wait or Synchronize: see below; failed Finish
    --  preserves state and known failure is irreversible. Untracked -> Queue_Finished
    --  via Synchronize. Completed | Failed | Queue_Finished | Cleanup_Debt ->
@@ -53,7 +54,9 @@ package OpenCL.Events.Transfers is
    --  cross-queue progress requires it. Event release does not cancel a
    --  transfer and queue release may implicitly submit work. Satisfy any
    --  waited-on user events before non-event releases (including
-   --  enqueue failure rollback and finalization). Wait,
+   --  enqueue failure rollback and finalization). While any command waits on
+   --  an unsignaled user event, pass On_Rejection => Defer_Release so that a
+   --  rejected enqueue releases nothing. Wait,
    --  Synchronize and finalization may block indefinitely; there is no
    --  timeout or cancellation. Raw callers remain responsible for any host
    --  storage they pass directly to OpenCL.
@@ -70,7 +73,9 @@ package OpenCL.Events.Transfers is
    --  instead of freed; the Event component still attempts release. Native
    --  release failures at scope exit can leak references. Exceptions are
    --  contained. This is an exceptional fail-closed path. Use Wait,
-   --  Synchronize and Close explicitly to observe cleanup failures.
+   --  Synchronize and Close explicitly to observe cleanup failures. A queue
+   --  reference deferred by Defer_Release is never released by finalization:
+   --  without an explicit successful Close it is abandoned (leaked).
 
    type Direction is (To_Device, From_Device);
    --  Transfer direction.
@@ -90,7 +95,15 @@ package OpenCL.Events.Transfers is
    --  @enum Completed Successful command completion and host synchronization established.
    --  @enum Failed Negative terminal command status and host synchronization established.
    --  @enum Queue_Finished Native access ended through clFinish; status unknown.
-   --  @enum Cleanup_Debt Only failed native reference releases remain.
+   --  @enum Cleanup_Debt Only failed or deferred native reference releases remain.
+
+   type Rejection_Policy is (Release_Reference, Defer_Release);
+   --  What a rejected native enqueue does with the recovery queue reference.
+   --  @enum Release_Reference Release it inside the call. Undefined behavior if
+   --        any command waits on an unsignaled user event.
+   --  @enum Defer_Release Release nothing: keep the reference as Cleanup_Debt
+   --        until the caller calls Close. The binding cannot tell when that is
+   --        safe; call Close only after every waited-on user event has a status.
 
    Default_Max_Staging_Bytes : constant Discovery.Native_Size := Buffers.Default_Max_Transfer_Bytes;
    --  Default per-transfer staging allocation budget (one MiB).
@@ -141,6 +154,7 @@ package OpenCL.Events.Transfers is
       Retain      : Results.Outcome;
       Acquisition : Results.Outcome;
       Rollback    : Results.Outcome;
+      Rollback_Deferred : Boolean := False;
    end record;
    --  A native status is present in a field exactly when that call ran.
    --  @field State Classified submission outcome.
@@ -150,6 +164,8 @@ package OpenCL.Events.Transfers is
    --  @field Acquisition Exact clEnqueue*Buffer status and event acquisition.
    --  @field Rollback clReleaseCommandQueue outcome when a rejected enqueue
    --         released the recovery reference; failure leaves Cleanup_Debt.
+   --  @field Rollback_Deferred A rejected enqueue kept the reference under
+   --         Defer_Release; no release was called.
 
    type Observation is record
       Waited          : Boolean := False;
@@ -222,7 +238,8 @@ package OpenCL.Events.Transfers is
    procedure Enqueue_Write
      (Queue : Command_Queues.Command_Queue; Target : Buffers.Buffer; Offset : Discovery.Byte_Count;
       Source : Buffers.Byte_Array; After : Dependencies; Owner : in out Transfer;
-      Result : out Submission_Result; Budget : Limits := Default_Limits);
+      Result : out Submission_Result; Budget : Limits := Default_Limits;
+      On_Rejection : Rejection_Policy := Release_Reference);
    --  Snapshot Source into staging and call clEnqueueWriteBuffer once with
    --  CL_FALSE. Never waits, flushes, finishes, polls or retries. Source may
    --  be modified or discarded once this returns.
@@ -234,11 +251,14 @@ package OpenCL.Events.Transfers is
    --  @param Owner Empty destination; Pending or Untracked when accepted.
    --  @param Result Submission details with exact native statuses.
    --  @param Budget Transfer, staging and dependency limits.
+   --  @param On_Rejection Whether a rejected enqueue releases or keeps the
+   --         recovery queue reference.
 
    procedure Enqueue_Read
      (Queue : Command_Queues.Command_Queue; Source : Buffers.Buffer; Offset : Discovery.Byte_Count;
       Length : Discovery.Byte_Count; After : Dependencies; Owner : in out Transfer;
-      Result : out Submission_Result; Budget : Limits := Default_Limits);
+      Result : out Submission_Result; Budget : Limits := Default_Limits;
+      On_Rejection : Rejection_Policy := Release_Reference);
    --  Call clEnqueueReadBuffer once with CL_FALSE into private staging. Never
    --  waits, flushes, finishes, polls or retries. Data is available only
    --  through Copy_Result after successful completion.
@@ -250,6 +270,8 @@ package OpenCL.Events.Transfers is
    --  @param Owner Empty destination; Pending or Untracked when accepted.
    --  @param Result Submission details with exact native statuses.
    --  @param Budget Transfer, staging and dependency limits.
+   --  @param On_Rejection Whether a rejected enqueue releases or keeps the
+   --         recovery queue reference.
 
    function Is_Open (Owner : Transfer) return Boolean;
    --  Inspect the local owner state.

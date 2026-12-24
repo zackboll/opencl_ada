@@ -63,8 +63,9 @@ procedure OpenCL_User_Events is
       In_Data, Middle, Output : B.Buffer;
       Tripled, Shifted : E.Event;
       Read : T.Transfer;
-      --  Declared after every owner its commands use: whatever happens, it is
-      --  finalized (and so resolved) before any of them is released.
+      --  Declared after every owner its commands use, so it is finalized before
+      --  them. That orders finalization only: if the native signal were refused,
+      --  releasing the other owners would be undefined behavior.
       Start : U.User_Event;
       Result : R.Outcome;
       Assigned : K.Assignment_Result;
@@ -105,8 +106,16 @@ procedure OpenCL_User_Events is
       if Launched.State /= A.Accepted then
          raise Program_Error with "offset launch: " & Launched.State'Image;
       end if;
-      T.Enqueue_Read (Second_Queue, Output, 0, N, [E.Borrow (Shifted)], Read, Sent);
+      --  The kernels are gated, so a rejected read must not release anything.
+      T.Enqueue_Read (Second_Queue, Output, 0, N, [E.Borrow (Shifted)], Read, Sent,
+                      On_Rejection => T.Defer_Release);
       if Sent.State /= T.Accepted then
+         if Sent.Rollback_Deferred then
+            --  Cancel the gated work, and release only once the signal is
+            --  accepted. Otherwise Read abandons its queue reference.
+            U.Fail (Start, U.Finalization_Status, Result); Check ("cancel gated work", Result);
+            T.Close (Read, Clean); Check ("rejected read cleanup", Clean.Result);
+         end if;
          raise Program_Error with "read: " & Sent.State'Image;
       end if;
       if State (E.Borrow (Tripled)) not in E.Queued | E.Submitted

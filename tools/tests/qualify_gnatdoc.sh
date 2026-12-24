@@ -160,7 +160,7 @@ test -n "$page"
 for entity in User_Event Signal_State Finalization_Status Create Is_Open Borrow State Execution_Status Complete Fail Close; do
     grep -Eiq ">$entity<" "$page"
 done
-for phrase in 'PENDING USER EVENTS RESTRICT RELEASE' 'FINALIZATION FAILS AN UNSIGNALED EVENT' 'deliberately abandoned' \
+for phrase in 'PENDING USER EVENTS RESTRICT RELEASE' 'FINALIZATION TRIES TO FAIL AN UNSIGNALED EVENT' 'deliberately abandoned' \
               'not a host synchronization point'; do
     grep -Fqi "$phrase" "$page"
 done

@@ -1,7 +1,8 @@
 --  SPDX-License-Identifier: Apache-2.0
 --  Native dependency graphs controlled only through managed user events.
 --  In every block the user events are declared after all the owners their
---  commands use, so any unwinding resolves them before non-event releases.
+--  commands use, so unwinding finalizes them first. Their signal then precedes
+--  the non-event releases only if the runtime accepts it.
 --  The caller bounds the process with an external timeout.
 --
 --  --oclgrind-21.10 skips the explicit Flush calls: that simulator blocks in

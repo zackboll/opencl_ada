@@ -154,6 +154,55 @@ MOCK_CASES = (
 )
 
 
+TRANSFERS = "src/opencl-events-transfers.adb"
+PENDING_RELEASE = "queue released while a waited-on user event is pending"
+DEFER = "            if On_Rejection = Defer_Release then\n"
+DEFERRED = "               Result.Rollback_Deferred := True;\n"
+DEBT = DEFERRED + "               Owner.Current := Cleanup_Debt;\n"
+FINAL_DEBT = "      if Owner.Current = Cleanup_Debt and then Owner.Submission.Rollback_Deferred then\n"
+WAIT_GUARD = "Failed_Needs_Sync then\n         return;\n      end if;\n      List := Owner.Completion.ID;\n"
+
+
+def transfer(category, label, diagnostic, *changes):
+    return case(category, label, diagnostic, *changes, path=TRANSFERS)
+
+
+# OPENCL-020-R1: rejected nonblocking transfers while user events are pending.
+ROLLBACK_CASES = (
+    transfer("prohibited pending release", "deferred policy releases at once", PENDING_RELEASE,
+             (DEFER, "            if False then\n")),
+    transfer("prohibited pending release", "safety inferred from the dependency list", PENDING_RELEASE,
+             (DEFER, DEFER.replace("Defer_Release then", "Defer_Release and then After'Length > 0 then"))),
+    transfer("premature cleanup", "finalization releases deferred debt", PENDING_RELEASE,
+             (FINAL_DEBT, "      if False then\n")),
+    transfer("premature cleanup", "wait releases deferred debt", PENDING_RELEASE,
+             (WAIT_GUARD, WAIT_GUARD.replace(
+                 "Failed_Needs_Sync then\n",
+                 "Failed_Needs_Sync then\n"
+                 "         if Owner.Current = Cleanup_Debt then\n"
+                 "            declare\n"
+                 "               Early : Cleanup_Result;\n"
+                 "            begin\n"
+                 "               Close (Owner, Early);\n"
+                 "            end;\n"
+                 "         end if;\n", 1))),
+    transfer("premature cleanup", "deferred owner reported empty", "deferred reference retained as cleanup debt",
+             (DEBT, DEBT.replace("Cleanup_Debt", "Empty"))),
+    transfer("premature cleanup", "deferred reference forgotten", "deferred reference retained as cleanup debt",
+             (DEBT, DEBT + "               Owner.Queue := CL.Null_Command_Queue;\n")),
+    transfer("premature cleanup", "refused deferred release forgets ownership",
+             "refused deferred release keeps ownership",
+             ("         if Result.Queue_Release.Kind = R.Success then\n", "         if True then\n")),
+    transfer("lost native status", "deferred rejection replaces the enqueue status",
+             "original native enqueue status",
+             (DEFERRED, DEFERRED + "               Result.Acquisition := Native (CL.Out_Of_Resources);\n")),
+    transfer("lost native status", "deferral not reported", "no rollback release called",
+             (DEFERRED, "               null;\n")),
+    transfer("changed default policy", "every rejection defers", "ordinary rejection releases at once",
+             (DEFER, "            if True then\n")),
+)
+
+
 BUILD_CASES = (
     case("ownership copying", "assignment of a user event owner",
          "(left hand of assignment must not be limited|assignment.*limited type)",
@@ -195,7 +244,7 @@ if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     totals = Counter()
     qualify("abi", ABI_CASES, totals)
-    qualify("mock", (*MOCK_CASES, *BUILD_CASES), totals)
+    qualify("mock", (*MOCK_CASES, *ROLLBACK_CASES, *BUILD_CASES), totals)
     for name, count in sorted(totals.items()):
         print(f"  {count:3} {name}")
     print(f"PASS: {sum(totals.values())} user event mutation/control cases")

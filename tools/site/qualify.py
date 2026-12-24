@@ -42,7 +42,7 @@ CONTRACTS = {
     "OpenCL.Events": ("indefinitely", "producer", "release failure"),
     "OpenCL.Events.Borrowing": ("no ownership or lifetime extension", "synchronizes release"),
     "OpenCL.Events.Execution": ("destination owns its reference", "same queue", "producer"),
-    "OpenCL.Events.User_Events": ("PENDING USER EVENTS RESTRICT RELEASE", "FINALIZATION FAILS AN UNSIGNALED EVENT",
+    "OpenCL.Events.User_Events": ("PENDING USER EVENTS RESTRICT RELEASE", "FINALIZATION TRIES TO FAIL AN UNSIGNALED EVENT",
                                   "deliberately abandoned", "not a host synchronization point"),
     "OpenCL.Events.Transfers": ("exact native statuses", "A query is never a host synchronization point",
                                 "MAY BLOCK INDEFINITELY", "retryable Cleanup_Debt", "not zero-copy"),

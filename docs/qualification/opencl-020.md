@@ -38,7 +38,7 @@ OpenCL-Docs `v3.1.2` (`219be24fc8947c68ee45b4d25b55a92b8f799f29`),
 | Permitted status | 12485-12489, 12531-12533 | `CL_COMPLETE` or a negative integer; else `CL_INVALID_VALUE`. | Zero and positive `Fail` values rejected locally. |
 | Once only | 12490-12491, 12534-12535 | A second change is `CL_INVALID_OPERATION`. | A resolved owner makes no further call. |
 | Pending release | 12493-12523 | Releasing non-event objects while commands wait on an unsignaled user event is undefined. | Documented; declaration-order rule; cannot be enforced. |
-| Last release | 13101-13117 | Waiters on a released, unsignaled event wait forever. | `Close` refuses; finalization fails the event first. |
+| Last release | 13101-13117 | Waiters on a released, unsignaled event wait forever. | `Close` refuses; finalization tries to fail the event first. |
 | Deferred deletion | 13093-13095 | An event lives while commands need it. | No extra retain for dependencies. |
 | Termination | 12425-12445 | Negative status terminates; the queue and context may become implementation-defined. | Failure cases use a context for nothing else afterwards where practical; documented. |
 | Waiting | 12567-12571 | A negative status gives -14 from `clWaitForEvents`. | Unchanged `Wait` and transfer rules. |
@@ -60,8 +60,8 @@ including `INT32_MIN`, `INT32_MAX` and a null `errcode_ret`.
 The contract is in [the architecture guide](../architecture.md#managed-user-events).
 
 - `Close` never signals. It releases only a resolved event.
-- Finalization of an unsignaled event signals -20020 once, then releases.
-  Dependents are terminated, so their results are lost and their queue and
+- Finalization of an unsignaled event signals -20020 once. If accepted, it
+  releases and dependents are terminated, so their results are lost and their queue and
   context may be implementation-defined. It never completes an event.
 - **Deliberately abandoned references**: one event reference when the
   finalization signal is refused and one status query does not show a terminal
@@ -294,3 +294,86 @@ environments; no historical entry was promoted. The audited `Create`,
 - Identities set through `Raw` are only observed by `Close`; `State` is local.
 - No event callbacks. Simulator and CPU results are not OpenCL 1.2 hardware or
   conformance evidence. No GPU was exercised for this task.
+
+## OPENCL-020-R1: dependency failure-path safety
+
+Two independent review findings on head
+`658c2f09d372e0f486a3c31c68419993d7ccf83e`. `origin/main` (`73a0ee7`,
+OPENCL-CI-CPU-001) is merged in; history was not rewritten.
+
+### P1: rejected transfer released a queue while work was gated
+
+Reproduced with the unchanged strict fixture and unchanged production source
+(`opencl-events-transfers.adb`, SHA-256 `c0e354ae...26a66af`, identical to the
+reviewed head). A reproduction-only driver created an unsignaled user event,
+enqueued a gated write, then made the next nonblocking write fail with -5 after
+the queue retain. The fixture stopped with:
+
+```text
+user event mock: queue released while a waited-on user event is pending
+```
+
+That is undefined behavior under the pinned runtime specification, lines
+12493-12523. The reviewed example's gated read had the same path.
+
+### Correction
+
+`Enqueue_Write` and `Enqueue_Read` take
+`On_Rejection : Rejection_Policy := Release_Reference`. `Defer_Release` frees
+staging, calls no release, keeps the queue reference as `Cleanup_Debt`, sets
+`Rollback_Deferred` and preserves the native enqueue status. `Close` releases
+it, with retry. Finalization never does: an unclosed deferred reference leaks.
+Ordinary transfers behave as before. The example opts in for its gated read and
+closes it only after an accepted `Fail`.
+
+Safety is not inferred from `After`: any pending user event makes the release
+undefined, and the binding does not track them. The alternative, narrowing the
+example to fallible work after signaling only, was rejected because it cannot
+describe a dependent read enqueued behind gated kernels.
+
+### Audit of the other internal releases
+
+| Path | While a user event is pending |
+| --- | --- |
+| Rejected nonblocking transfer | Supported only with `Defer_Release`. |
+| Rejected marker, barrier, or launch without sampler arguments | No release; checked. |
+| Sampler retention rollback and rejected launch with sampler arguments | Unsupported. |
+| `Execution.Run` with sampler arguments; closing a sampler-holding event | Unsupported. |
+| `Set_Argument` replacement or rejected object assignment; `Retry_Cleanup` | Unsupported. |
+| Failed `Buffers.Mapping.Map` | Unsupported. |
+
+The unsupported rows come from source inspection and are documented. Those
+ownership packages are unchanged.
+
+### P2: declaration order is not successful signaling
+
+The specification, architecture guide, README, example and live harness
+comments now say that declaration order fixes finalization order only, and that
+a refused finalization signal may leave work blocked and later releases unsafe.
+The best-effort -20020 policy is unchanged: no implicit success, no wait.
+
+### New deterministic checks
+
+Seven scenarios in `user_event_mock.adb` (36 to 43), plus a rejected gated
+launch in the existing launch scenario:
+
+- Deferred rollback of a write and a read after an accepted gated command, then
+  a successful and a negative signal; refused release and retry.
+- Two independent pending events, one signaled: releases stay deferred.
+- Refused finalization signal with blocked work and deferred debt. Only the
+  event and transfer are finalized while the gate is pending; the test resolves
+  it natively before releasing anything else.
+- Finalization abandons deferred debt, also after a refused release.
+- The default policy still releases at once and retries at finalization.
+
+Ten mutation controls in `qualify_user_event_mutations.py` (38 to 48):
+
+| Control | Intended diagnostic |
+| --- | --- |
+| Deferred policy releases at once; safety inferred from `After` | `queue released while a waited-on user event is pending` |
+| Finalization or `Wait` releases the debt early | the same |
+| Deferred owner reported empty; reference forgotten | `deferred reference retained as cleanup debt` |
+| Refused deferred release forgets ownership | `refused deferred release keeps ownership` |
+| Enqueue status replaced | `original native enqueue status` |
+| Deferral not reported | `no rollback release called` |
+| Every rejection defers | `ordinary rejection releases at once` |

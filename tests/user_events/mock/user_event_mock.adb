@@ -31,7 +31,7 @@ procedure User_Event_Mock is
    package R renames OpenCL.Results;
    use type B.Byte_Array, CL.Command_Queue, CL.Command_Type, CL.Context, CL.Event, CL.Int, CL.UInt,
             Interfaces.C.int, R.Outcome_Kind, E.Execution_State, U.Signal_State, A.Submission_State,
-            T.Submission_State, T.Transfer_State;
+            T.Submission_State, T.Transfer_State, T.Preflight_Phase;
 
    procedure Create_Mode (Mode : CL.UInt; Code : CL.Int := 0)
      with Import, Convention => C, External_Name => "ue_create_mode";
@@ -40,6 +40,10 @@ procedure User_Event_Mock is
      with Import, Convention => C, External_Name => "ue_query_fault";
    procedure Release_Fault (Count : CL.UInt) with Import, Convention => C, External_Name => "ue_release_fault";
    procedure Launch_Fault (Code : CL.Int) with Import, Convention => C, External_Name => "ue_launch_fault";
+   procedure Queue_Release_Fault (Count : CL.UInt)
+     with Import, Convention => C, External_Name => "ue_queue_release_fault";
+   procedure Expect_Abandoned_Queues (Count : CL.UInt)
+     with Import, Convention => C, External_Name => "ue_expect_abandoned_queues";
    procedure Arm (Mask : CL.UInt) with Import, Convention => C, External_Name => "ue_arm";
    function Number (Item : CL.Event) return CL.UInt with Import, Convention => C, External_Name => "ue_number";
    function Native_Status (Item : CL.Event) return CL.Int with Import, Convention => C, External_Name => "ue_status";
@@ -574,6 +578,14 @@ procedure User_Event_Mock is
          A.Enqueue (Queue, Kernel, [4], [U.Borrow (Gate)], Second, Launch);
          pragma Assert (Launch.State = A.Accepted and then Native_Status (Native (Second)) > CL.Complete);
          Ledger ("N[u0]>e0 N[u0]>e1 ", "two launches gated by one event, no implicit synchronization");
+         declare
+            Refused : E.Event;
+         begin
+            Launch_Fault (-5);
+            A.Enqueue (Queue, Kernel, [4], [U.Borrow (Gate)], Refused, Launch);
+            Require (Launch.State = A.Enqueue_Failed, "rejected gated launch");
+         end;
+         Ledger ("N[!] ", "a rejected launch without samplers releases nothing");
          Complete (Gate);
          E.Wait (Second, Result);
          Check (Result, R.Success, CL.Success, "wait");
@@ -667,7 +679,8 @@ procedure User_Event_Mock is
       end loop;
 
       --  The user event is declared after every owner its commands use, so it
-      --  resolves first; the model aborts on any earlier non-event release.
+      --  is finalized first, and here its signal is accepted; the model aborts
+      --  on any earlier non-event release.
       declare
          Parent : C.Context;
          Result : R.Outcome;
@@ -723,7 +736,238 @@ procedure User_Event_Mock is
       Scenario ("rejected dependent enqueue leaves the event unsignaled");
    end Transfers;
 
+   --  Defer_Release: a rejected transfer must release nothing while any command
+   --  waits on a user event. The model aborts on a prohibited release.
+   Native_Rejection : constant CL.Int := -36;
+
+   procedure Setup (Parent : in out C.Context; Queue : in out Q.Command_Queue; Memory : in out B.Buffer) is
+      Result : R.Outcome;
+   begin
+      New_Context (Parent);
+      New_Queue (Queue, Parent);
+      B.Create (Memory, Parent, 64, B.Read_Write, Result);
+      Check (Result, R.Success, "buffer setup");
+   end Setup;
+
+   procedure Require_Deferred (Owner : T.Transfer; Sent : T.Submission_Result) is
+      Status : constant T.Status_Report := T.Status (Owner);
+   begin
+      Require (Sent.State = T.Enqueue_Failed and then Sent.Phase = T.Dispatched, "rejected transfer classification");
+      Require (Sent.Acquisition.Kind = R.Runtime_Failure and then Sent.Acquisition.Status.Present
+                 and then Sent.Acquisition.Status.Code = Native_Rejection, "original native enqueue status");
+      Require (Sent.Rollback_Deferred and then not Sent.Rollback.Status.Present, "no rollback release called");
+      Require (Status.State = T.Cleanup_Debt and then Status.Queue_Retained and then not Status.Staging_Held
+                 and then not Status.Event_Owned, "deferred reference retained as cleanup debt");
+   end Require_Deferred;
+
+   procedure Deferred_Rollback is
+      Source : constant B.Byte_Array := [for I in 0 .. 7 => B.Byte (100 + I)];
+   begin
+      for Fails in Boolean loop
+         declare
+            Parent : C.Context;
+            Queue : Q.Command_Queue;
+            Memory : B.Buffer;
+         begin
+            Setup (Parent, Queue, Memory);
+            declare
+               Writer, Refused_Write, Refused_Read : T.Transfer;
+               Gate : U.User_Event;
+               Sent : T.Submission_Result;
+               Done : T.Completion_Result;
+               Clean : T.Cleanup_Result;
+               Result : R.Outcome;
+               Host : B.Byte_Array (0 .. 7) := [others => 16#5A#];
+            begin
+               New_Gate (Gate, Parent);
+               Forget;
+               T.Enqueue_Write (Queue, Memory, 0, Source, [U.Borrow (Gate)], Writer, Sent);
+               Require (Sent.State = T.Accepted, "earlier gated command accepted");
+               Launch_Fault (Native_Rejection);
+               T.Enqueue_Write (Queue, Memory, 8, Source, E.No_Dependencies, Refused_Write, Sent,
+                                On_Rejection => T.Defer_Release);
+               Require_Deferred (Refused_Write, Sent);
+               Launch_Fault (Native_Rejection);
+               T.Enqueue_Read (Queue, Memory, 0, 8, [T.Borrow (Writer)], Refused_Read, Sent,
+                               On_Rejection => T.Defer_Release);
+               Require_Deferred (Refused_Read, Sent);
+               Ledger ("+q0 W[u0]>e0 +q0 W[!] +q0 G[!] ", "no release while the gate is pending");
+
+               T.Wait (Refused_Write, Done);
+               T.Synchronize (Refused_Write, Done);
+               T.Copy_Result (Refused_Read, Host, Result);
+               Check (Result, R.Invalid_Argument, "rejected read publishes nothing");
+               Require (Host = [0 .. 7 => 16#5A#], "destination unchanged");
+               T.Enqueue_Write (Queue, Memory, 8, Source, E.No_Dependencies, Refused_Write, Sent);
+               Require (Sent.Phase = T.Destination, "a deferred owner is not reusable");
+               Ledger ("", "completion and reuse leave the debt alone");
+
+               if Fails then
+                  U.Fail (Gate, -7_000, Result);
+               else
+                  U.Complete (Gate, Result);
+               end if;
+               Check (Result, R.Success, CL.Success, "signal");
+               Queue_Release_Fault (1);
+               T.Close (Refused_Write, Clean);
+               Require (Clean.Result.Kind = R.Runtime_Failure and then Clean.Queue_Release.Status.Code = -5
+                          and then Clean.Remaining = T.Cleanup_Debt
+                          and then T.Status (Refused_Write).Queue_Retained, "refused deferred release keeps ownership");
+               T.Close (Refused_Write, Clean);
+               Require (Clean.Result.Kind = R.Success and then Clean.Remaining = T.Empty, "release retry");
+               T.Close (Refused_Read, Clean);
+               Require (Clean.Result.Kind = R.Success and then Clean.Remaining = T.Empty, "deferred cleanup");
+               Ledger ((if Fails then "S:u0=-7000 " else "S:u0=0 ") & "-q0! -q0 -q0 ", "release only after signaling");
+               T.Wait (Writer, Done);
+               Require (Done.State = (if Fails then T.Failed else T.Completed), "gated write outcome");
+               T.Close (Writer, Clean);
+               Close (Gate);
+            end;
+            Forget;
+         end;
+         Forget;
+         Scenario ("deferred rollback then " & (if Fails then "negative" else "successful") & " signal");
+      end loop;
+
+      declare
+         Parent : C.Context;
+         Queue : Q.Command_Queue;
+         Memory : B.Buffer;
+      begin
+         Setup (Parent, Queue, Memory);
+         declare
+            First_Done, Second_Done : E.Event;
+            Refused_Write, Refused_Read : T.Transfer;
+            First_Gate, Second_Gate : U.User_Event;
+            Sent : T.Submission_Result;
+            Clean : T.Cleanup_Result;
+         begin
+            New_Gate (First_Gate, Parent);
+            New_Gate (Second_Gate, Parent);
+            Forget;
+            Marker (Queue, [U.Borrow (First_Gate)], First_Done);
+            Marker (Queue, [U.Borrow (Second_Gate)], Second_Done);
+            Launch_Fault (Native_Rejection);
+            T.Enqueue_Write (Queue, Memory, 0, Source, [U.Borrow (First_Gate)], Refused_Write, Sent,
+                             On_Rejection => T.Defer_Release);
+            Require_Deferred (Refused_Write, Sent);
+            Complete (First_Gate);
+            Launch_Fault (Native_Rejection);
+            T.Enqueue_Read (Queue, Memory, 0, 8, E.No_Dependencies, Refused_Read, Sent,
+                            On_Rejection => T.Defer_Release);
+            Require_Deferred (Refused_Read, Sent);
+            Ledger ("M[u0]>e0 M[u1]>e1 +q0 W[!] S:u0=0 +q0 G[!] ", "another pending event keeps releases deferred");
+            Complete (Second_Gate);
+            T.Close (Refused_Write, Clean);
+            T.Close (Refused_Read, Clean);
+            Ledger ("S:u1=0 -q0 -q0 ", "release after the last signal");
+            Close (First_Done);
+            Close (Second_Done);
+            Close (First_Gate);
+            Close (Second_Gate);
+         end;
+         Forget;
+      end;
+      Forget;
+      Scenario ("deferred rollback with independent pending user events");
+
+      --  Isolated: only the inner owners are finalized while the gate is still
+      --  pending. The gate is resolved natively before any other release.
+      declare
+         Parent : C.Context;
+         Queue : Q.Command_Queue;
+         Memory : B.Buffer;
+         Stuck : CL.Event;
+      begin
+         Setup (Parent, Queue, Memory);
+         declare
+            Done : E.Event;
+            Refused : T.Transfer;
+            Gate : U.User_Event;
+            Sent : T.Submission_Result;
+         begin
+            New_Gate (Gate, Parent);
+            Stuck := Native (Gate);
+            Forget;
+            Marker (Queue, [U.Borrow (Gate)], Done);
+            Launch_Fault (Native_Rejection);
+            T.Enqueue_Write (Queue, Memory, 0, Source, E.No_Dependencies, Refused, Sent,
+                             On_Rejection => T.Defer_Release);
+            Require_Deferred (Refused, Sent);
+            Set_Fault (1, -6);
+         end;
+         Ledger ("M[u0]>e0 +q0 W[!] S:u0=-20020!-6 Q:u0 R:e0 ", "refused finalization signal releases no queue");
+         Require (Native_Status (Stuck) > CL.Complete, "dependent work remains blocked");
+         pragma Assert (CL.Set_User_Event_Status (Stuck, -1) = CL.Success, "fixture recovery");
+         Expect_Abandoned_Queues (1);
+      end;
+      Forget;
+      Scenario ("refused finalization signal with pending work and deferred debt", Abandoned => 1);
+
+      for Retried in Boolean loop
+         declare
+            Parent : C.Context;
+            Queue : Q.Command_Queue;
+            Memory : B.Buffer;
+         begin
+            Setup (Parent, Queue, Memory);
+            declare
+               Refused : T.Transfer;
+               Gate : U.User_Event;
+               Sent : T.Submission_Result;
+               Clean : T.Cleanup_Result;
+            begin
+               New_Gate (Gate, Parent);
+               Forget;
+               Launch_Fault (Native_Rejection);
+               T.Enqueue_Write (Queue, Memory, 0, Source, [U.Borrow (Gate)], Refused, Sent,
+                                On_Rejection => T.Defer_Release);
+               Require_Deferred (Refused, Sent);
+               if Retried then
+                  Complete (Gate);
+                  Queue_Release_Fault (1);
+                  T.Close (Refused, Clean);
+               end if;
+            end;
+            Ledger ((if Retried then "+q0 W[!] S:u0=0 -q0! R:u0 " else "+q0 W[!] S:u0=-20020 R:u0 "),
+                    "finalization never releases a deferred reference");
+            Expect_Abandoned_Queues (1);
+         end;
+         Forget;
+         Scenario ("finalization abandons deferred debt" & (if Retried then " after a refused release" else ""));
+      end loop;
+
+      --  The default policy is unchanged: release at once, retry at finalization.
+      declare
+         Parent : C.Context;
+         Queue : Q.Command_Queue;
+         Memory : B.Buffer;
+      begin
+         Setup (Parent, Queue, Memory);
+         declare
+            Refused : T.Transfer;
+            Sent : T.Submission_Result;
+         begin
+            Forget;
+            Launch_Fault (Native_Rejection);
+            T.Enqueue_Write (Queue, Memory, 0, Source, E.No_Dependencies, Refused, Sent);
+            Require (T.State (Refused) = T.Empty and then not Sent.Rollback_Deferred
+                       and then Sent.Rollback.Status.Present, "ordinary rejection releases at once");
+            Ledger ("+q0 W[!] -q0 ", "ordinary rollback");
+            Launch_Fault (Native_Rejection);
+            Queue_Release_Fault (1);
+            T.Enqueue_Write (Queue, Memory, 0, Source, E.No_Dependencies, Refused, Sent);
+            Require (T.State (Refused) = T.Cleanup_Debt, "ordinary refused rollback");
+         end;
+         Ledger ("+q0 W[!] -q0! -q0 ", "finalization retries an ordinary release");
+      end;
+      Forget;
+      Scenario ("default policy keeps the ordinary rollback");
+   end Deferred_Rollback;
+
    --  Both tasks meet inside creation, enqueue and signaling, where the model
+
+
    --  requires distinct status storage, lists and event identities. Each
    --  task's native ledger is thread-local and compared exactly.
    procedure Concurrent is
@@ -809,6 +1053,7 @@ begin
    Dependencies;
    Kernel_Launches;
    Transfers;
+   Deferred_Rollback;
    Concurrent;
    Totals;
    Ada.Text_IO.Put_Line ("PASS: user event mock:" & Processed'Image & " scripted scenarios");

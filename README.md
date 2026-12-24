@@ -399,9 +399,12 @@ signals completion and checks all 256 bytes against a CPU calculation.
 
 **While commands wait on an unsignaled user event, releasing any non-event
 OpenCL object is undefined behavior**, including at scope exit. Declare the
-`User_Event` after the owners whose commands use it. `Complete` signals success
+`User_Event` after the owners whose commands use it. That orders finalization;
+it does not guarantee that the signal is accepted. While work is gated, give
+nonblocking transfers `On_Rejection => Defer_Release`, and see the contract for
+operations that are unsupported in that window. `Complete` signals success
 and `Fail` an explicit negative status, each once; `Close` refuses an
-unresolved event, and finalization fails it rather than completing it. Some
+unresolved event, and finalization tries to fail it, never completing it. Some
 runtimes block in `Flush` behind an unsignaled event. See the
 [user event contract](docs/architecture.md#managed-user-events) and the
 [qualification record](docs/qualification/opencl-020.md).

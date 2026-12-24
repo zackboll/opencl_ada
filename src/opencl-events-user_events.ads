@@ -15,18 +15,27 @@ package OpenCL.Events.User_Events is
    --  rejected enqueue and argument replacement. Signal first. This package
    --  cannot detect or enforce that rule for other owners.
    --
-   --  Some operations release inside the call: a rejected nonblocking transfer
-   --  or mapping releases the references it took, a rejected launch and
-   --  closure of an event that holds samplers release samplers, and argument
-   --  replacement releases the previous object. While commands are already
-   --  gated, the caller cannot signal between the failure and that release.
-   --  Complete resource setup before gating work where possible.
+   --  Some operations release inside the call. A rejected nonblocking transfer
+   --  releases its queue reference unless it was given
+   --  Transfers.Defer_Release. These have no such option and are UNSUPPORTED
+   --  while any command waits on an unsignaled user event:
+   --    * Buffers.Mapping.Map, whose failure releases the references it took;
+   --    * launching a kernel that has sampler arguments: a rejected launch or
+   --      sampler retain releases samplers, and Execution.Run releases them
+   --      even on success;
+   --    * closing or finalizing an event that holds samplers;
+   --    * Kernels.Set_Argument when it replaces a buffer, image or sampler or
+   --      an object assignment is rejected, and Kernels.Retry_Cleanup.
+   --  Complete that work before gating, or after signaling.
    --
    --  Ada finalizes the objects of one declarative part in reverse declaration
    --  order. Declare a User_Event AFTER every owner whose commands may wait on
-   --  it, so that it is resolved before those owners on every exit, including
-   --  exceptions. A Transfers.Transfer finalized while its user event is still
-   --  unsignaled waits forever.
+   --  it, so that its finalization runs before theirs. THIS ORDERS
+   --  FINALIZATION ONLY; IT DOES NOT GUARANTEE THAT SIGNALING SUCCEEDS. If the
+   --  native signal is refused, dependent work may stay blocked and the
+   --  releases that follow are unsafe (undefined behavior). A
+   --  Transfers.Transfer finalized while its command still waits on an
+   --  unsignaled event waits forever.
    --
    --  WHILE AN EVENT IS UNSIGNALED, Events.Wait, Execution.Run, Finish and
    --  blocking transfers that depend on a gated command do not return unless
@@ -45,13 +54,15 @@ package OpenCL.Events.User_Events is
    type User_Event is limited private;
    --  Owns one native reference when open; starts closed and cannot be copied.
    --
-   --  FINALIZATION FAILS AN UNSIGNALED EVENT. It signals Finalization_Status
-   --  once, which terminates the waiting commands, then releases the
-   --  reference. It never signals success and never waits. If signaling fails,
-   --  the reference is released only if one status query confirms a terminal
-   --  status; otherwise it is deliberately abandoned (leaked), and commands
-   --  still waiting on it may wait forever. A refused release at finalization
-   --  also leaks. Use Complete or Fail, then Close, to observe failures.
+   --  FINALIZATION TRIES TO FAIL AN UNSIGNALED EVENT. It signals
+   --  Finalization_Status once. If the runtime accepts it, the waiting commands
+   --  are terminated and the reference is released. It never signals success
+   --  and never waits. If signaling fails, the reference is released only if
+   --  one status query confirms a terminal status; otherwise it is deliberately
+   --  abandoned (leaked), and commands still waiting on it may wait forever.
+   --  Releasing other owners afterwards is then unsafe, and finalization cannot
+   --  prevent it. A refused release at finalization also leaks. Use Complete or
+   --  Fail, then Close, to observe failures.
 
    type Signal_State is (Closed, Unsignaled, Completed, Failed);
    --  Local knowledge of an owner; no native call is made to obtain it.

@@ -59,7 +59,7 @@ package body OpenCL.Events.Transfers is
    procedure Enqueue
      (Kind : Direction; Queue : Q.Command_Queue; Memory : Buffers.Buffer; Offset, Length : D.Byte_Count;
       Source : Buffers.Byte_Array; After : Dependencies; Owner : in out Transfer;
-      Result : out Submission_Result; Budget : Limits)
+      Result : out Submission_Result; Budget : Limits; On_Rejection : Rejection_Policy)
    is
       Storage : Staging_Access;
       Retained : CL.Command_Queue := CL.Null_Command_Queue;
@@ -180,12 +180,20 @@ package body OpenCL.Events.Transfers is
             --  Native failure without an event accepted no command.
             Result.State := Enqueue_Failed;
             Free (Owner.Staging);
-            Result.Rollback := Native (CL.Release_Command_Queue (Owner.Queue));
-            if Result.Rollback.Kind = R.Success then
-               Owner.Queue := CL.Null_Command_Queue;
-               Owner.Current := Empty;
-            else
+            if On_Rejection = Defer_Release then
+               --  Releasing the queue is undefined while any command waits on an
+               --  unsignaled user event, whatever After lists. Only the caller
+               --  knows when that has ended.
+               Result.Rollback_Deferred := True;
                Owner.Current := Cleanup_Debt;
+            else
+               Result.Rollback := Native (CL.Release_Command_Queue (Owner.Queue));
+               if Result.Rollback.Kind = R.Success then
+                  Owner.Queue := CL.Null_Command_Queue;
+                  Owner.Current := Empty;
+               else
+                  Owner.Current := Cleanup_Debt;
+               end if;
             end if;
       end case;
       Owner.Submission := Result;
@@ -194,19 +202,22 @@ package body OpenCL.Events.Transfers is
    procedure Enqueue_Write
      (Queue : Q.Command_Queue; Target : Buffers.Buffer; Offset : D.Byte_Count;
       Source : Buffers.Byte_Array; After : Dependencies; Owner : in out Transfer;
-      Result : out Submission_Result; Budget : Limits := Default_Limits) is
+      Result : out Submission_Result; Budget : Limits := Default_Limits;
+      On_Rejection : Rejection_Policy := Release_Reference) is
    begin
-      Enqueue (To_Device, Queue, Target, Offset, Source'Length, Source, After, Owner, Result, Budget);
+      Enqueue (To_Device, Queue, Target, Offset, Source'Length, Source, After, Owner, Result, Budget,
+               On_Rejection);
    end Enqueue_Write;
 
    procedure Enqueue_Read
      (Queue : Q.Command_Queue; Source : Buffers.Buffer; Offset : D.Byte_Count;
       Length : D.Byte_Count; After : Dependencies; Owner : in out Transfer;
-      Result : out Submission_Result; Budget : Limits := Default_Limits)
+      Result : out Submission_Result; Budget : Limits := Default_Limits;
+      On_Rejection : Rejection_Policy := Release_Reference)
    is
       None : constant Buffers.Byte_Array (1 .. 0) := [];
    begin
-      Enqueue (From_Device, Queue, Source, Offset, Length, None, After, Owner, Result, Budget);
+      Enqueue (From_Device, Queue, Source, Offset, Length, None, After, Owner, Result, Budget, On_Rejection);
    end Enqueue_Read;
 
    --  A status query never authorizes host access, even on termination.
@@ -369,6 +380,11 @@ package body OpenCL.Events.Transfers is
       Completion : Completion_Result;
       Cleanup : Cleanup_Result;
    begin
+      if Owner.Current = Cleanup_Debt and then Owner.Submission.Rollback_Deferred then
+         --  Finalization order does not prove that any user event was signaled:
+         --  abandon the deferred queue reference rather than release it here.
+         return;
+      end if;
       if Owner.Current in Pending | Unknown | Needs_Sync | Failed_Needs_Sync then
          Wait (Owner, Completion);
       end if;

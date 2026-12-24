@@ -44,7 +44,7 @@ static struct _cl_event {
 static unsigned nc, nq, nb, np, nk, ne, users, commands;
 static struct { unsigned mode; cl_int code; } creation;
 static struct { unsigned count; cl_int code; } set_fault, query_fault;
-static unsigned release_fault;
+static unsigned release_fault, queue_release_fault, abandoned_queues;
 /* Suite-wide event reference account. */
 static unsigned long acquired, released, abandoned_total;
 static cl_int launch_code;
@@ -86,6 +86,8 @@ void ue_create_mode(unsigned mode, cl_int code) { creation.mode = mode; creation
 void ue_set_fault(unsigned count, cl_int code) { set_fault.count = count; set_fault.code = code; }
 void ue_query_fault(unsigned count, cl_int code) { query_fault.count = count; query_fault.code = code; }
 void ue_release_fault(unsigned count) { release_fault = count; }
+void ue_queue_release_fault(unsigned count) { queue_release_fault = count; }
+void ue_expect_abandoned_queues(unsigned count) { abandoned_queues = count; }
 void ue_launch_fault(cl_int code) { launch_code = code; }
 void ue_arm(unsigned mask) { armed = mask; }
 unsigned ue_number(cl_event e) { check(e != NULL, "number of a null event"); return e->number; }
@@ -110,13 +112,16 @@ void ue_scenario_end(unsigned abandoned)
         fprintf(stderr, "user event mock: outstanding %u, expected %u\n", outstanding, abandoned);
     check(outstanding == abandoned, "event reference account");
     abandoned_total += abandoned;
-    for (unsigned i = 0; i < nq; ++i) check(!queues[i].refs, "leaked queue reference");
+    unsigned queue_refs = 0;
+    for (unsigned i = 0; i < nq; ++i) queue_refs += queues[i].refs;
+    check(queue_refs == abandoned_queues, "leaked queue reference");
+    abandoned_queues = 0;
     for (unsigned i = 0; i < nb; ++i) check(!buffers[i].refs, "leaked buffer");
     for (unsigned i = 0; i < np; ++i) check(!programs[i].refs, "leaked program");
     for (unsigned i = 0; i < nk; ++i) check(!kernels[i].refs, "leaked kernel");
     for (unsigned i = 0; i < nc; ++i) check(!contexts[i].refs, "leaked context");
-    check(!set_fault.count && !query_fault.count && !release_fault && !creation.mode && !launch_code && !armed,
-          "an armed control was not consumed");
+    check(!set_fault.count && !query_fault.count && !release_fault && !queue_release_fault && !creation.mode &&
+          !launch_code && !armed, "an armed control was not consumed");
     nc = nq = nb = np = nk = ne = users = commands = 0;
     ledger[0] = 0; used = 0;
 }
@@ -346,6 +351,7 @@ cl_int CL_API_CALL __wrap_clRetainCommandQueue(cl_command_queue q)
 { check(q && q->refs, "retain queue"); ++q->refs; NOTE("+q%u ", q->number); return CL_SUCCESS; }
 cl_int CL_API_CALL __wrap_clReleaseCommandQueue(cl_command_queue q)
 { check(q && q->refs, "release queue"); non_event_release("queue released while a waited-on user event is pending");
+  if (queue_release_fault) { --queue_release_fault; NOTE("-q%u! ", q->number); return CL_OUT_OF_RESOURCES; }
   --q->refs; NOTE("-q%u ", q->number); return CL_SUCCESS; }
 cl_int CL_API_CALL __wrap_clFlush(cl_command_queue q)
 { check(q && q->refs, "flush queue"); NOTE("F:q%u ", q->number); return CL_SUCCESS; }

@@ -492,6 +492,7 @@ enqueue, malformed outputs and rollback. Keep the result of each operation;
 | --- | --- | --- |
 | Empty | Local, metadata or retain failure; no enqueue | Empty |
 | Empty | Failed enqueue, null event: free and roll back queue | Empty or Cleanup_Debt |
+| Empty | Same, with `Defer_Release`: free, release nothing ([recovery](#error-recovery-while-work-is-gated)) | Cleanup_Debt |
 | Empty | Success with event | Pending |
 | Empty | Success without event or failure with unexpected event (never adopted or released) | Untracked |
 | Pending, Unknown | Poll: positive known / unknown or query error / complete / negative | Pending / Unknown / Needs_Sync / Failed_Needs_Sync |
@@ -521,7 +522,8 @@ works. Rejection leaves all bytes unchanged.
 Finalization waits on a usable event and falls back to queue synchronization
 if needed. If unresolved, plain access and queue fields deliberately leak;
 only the event component attempts release. Release failures can also leak
-references. No orphan registry or hidden task exists. See the
+references. A queue release deferred by `Defer_Release` is never made by
+finalization. No orphan registry or hidden task exists. See the
 [qualification record](qualification/opencl-014.md) for evidence and limitations.
 
 ## Managed images
@@ -1124,9 +1126,9 @@ An explicit `Close` refuses an unresolved event: silently completing it would
 start commands whose inputs the application may not have prepared.
 
 Finalization of an `Unsignaled` owner signals `Finalization_Status` (-20020, a
-binding choice, not a Khronos code) once and releases the reference. Scope exit
-and exception unwinding therefore terminate dependents instead of leaving them
-gated. It never signals success and never waits. If the signal is refused, the
+binding choice, not a Khronos code) once. If the runtime accepts it, dependents
+are terminated instead of left gated and the reference is released. This is best
+effort: it never signals success and never waits. If the signal is refused, the
 reference is released only after one status query shows a terminal status.
 Otherwise it is **deliberately abandoned**: one native event reference leaks,
 and its waiters may never finish. A refused release during finalization also
@@ -1155,16 +1157,57 @@ has not been finalized yet, and earlier releases would be undefined. The same
 rule covers argument replacement, rejected-enqueue rollback and every explicit
 `Close` of a non-event owner: signal first.
 
-**Releases the binding makes inside a call.** Some existing operations release
-non-event objects themselves. A rejected nonblocking transfer releases its
-recovery queue reference, a rejected mapping releases what it had retained, a
-rejected or rolled-back launch and `Events.Close` of a sampler-holding event
-release samplers, and `Set_Argument` releases a replaced object. If commands are
-already waiting on an unsignaled user event when one of these happens, the
-release falls under the undefined case and the caller cannot signal in between.
-Those release contracts are unchanged. Complete resource setup before gating
-work, and treat a failed gated enqueue after earlier gated work as outside what
-the specification guarantees.
+Declaration order guarantees the order of finalization, **not that signaling
+succeeds**. If the runtime refuses the finalization signal, dependent work may
+stay blocked. Releasing the other owners is then unsafe, and their finalization
+proceeds regardless. The binding cannot prevent this. Signal explicitly and
+check the result where this matters.
+
+### Error recovery while work is gated
+
+The restriction covers *any* pending user event, so an empty or unrelated
+dependency list does not make a release safe.
+
+**Rejected nonblocking transfers.** By default a rejected enqueue releases the
+recovery queue reference inside the call, where the caller cannot signal first.
+While any command waits on an unsignaled user event, pass
+`On_Rejection => Events.Transfers.Defer_Release`:
+
+```ada
+   Events.Transfers.Enqueue_Read (Queue, Output, 0, Length, After, Read, Sent,
+                                  On_Rejection => Events.Transfers.Defer_Release);
+```
+
+| Step | Behavior under `Defer_Release` |
+| --- | --- |
+| Rejected enqueue | No release. `Acquisition` keeps the native status, `Rollback_Deferred` is true and the owner is `Cleanup_Debt`. Staging is freed: no command was accepted, so no read data exists to publish. |
+| Caller | Give every waited-on user event a status, successful or negative. |
+| `Close` | Releases the reference. A refused release keeps it for another `Close`. |
+| Finalization without a successful `Close` | Never releases it: one queue reference leaks. |
+
+The binding does not track user events. An explicit `Close` before the last
+signal is still the caller's error. The option changes only a failure that
+returned no event. A failure that returned one (`Failure_With_Event`) releases
+nothing in the call and leaves an `Untracked` owner, like an accepted command
+without an event. The default is unchanged for existing callers.
+
+**Unsupported while a user event is pending.** These operations release
+non-event objects inside the call and have no deferred form. Complete them
+before gating work, or after signaling:
+
+| Operation | Internal release |
+| --- | --- |
+| `Buffers.Mapping.Map` | A failed map releases the queue and buffer it retained. |
+| Launch of a kernel with sampler arguments | A rejected launch or sampler retain releases samplers. |
+| `Execution.Run` of such a kernel | Releases samplers even on success. |
+| `Events.Close` or finalization of a sampler-holding event | Releases its samplers. |
+| `Kernels.Set_Argument` | Replacing a buffer, image or sampler releases the previous one; a rejected object assignment releases the candidate. |
+| `Kernels.Retry_Cleanup` | Releases outstanding objects. |
+
+A rejected marker or barrier, and a rejected launch of a kernel without sampler
+arguments, release nothing. This is not a claim that every failure path of a
+gated multi-command graph is recoverable. Only the combinations stated here are
+qualified, and each depends on the signal being accepted.
 
 ### Blocking behind an unsignaled event
 
