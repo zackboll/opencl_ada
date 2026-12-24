@@ -77,10 +77,12 @@ jobs:
       - uses: ./.github/actions/setup-opencl-ada
         with:
           expected-arch: ${{ matrix.arch }}
-      - name: Run the assigned mutation suites and record timings
+          # Match PR #24's resolved versions and the verified -j forwarding.
+          toolchain: 'gnat_native=16.1.0 gprbuild=26.0.1'
+      - name: Run the assigned mutation suites within the runner budget
         env:
           SHARD: ${{ matrix.shard }}
-        run: python3 tools/tests/qualify_ci_inventory.py --run-shard "$SHARD"
+        run: exec python3 tools/tests/qualify_ci_inventory.py --run-shard "$SHARD"
       - name: Record successful qualification
         id: qualified
         run: echo 'passed=success' >> "$GITHUB_OUTPUT"

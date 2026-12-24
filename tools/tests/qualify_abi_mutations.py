@@ -8,11 +8,13 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+from mutation_commands import budgeted
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def run(args, root, expected=None):
-    result = subprocess.run(args, cwd=root, capture_output=True, text=True, timeout=180)
+    result = subprocess.run(budgeted(args), cwd=root, capture_output=True, text=True, timeout=180)
     output = result.stdout + result.stderr
     if expected is None:
         ok = result.returncode == 0
