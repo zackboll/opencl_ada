@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+from mutation_commands import budgeted
+
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = "tests/discovery/mock/discovery_fixture.c"
 DEVICES = "src/opencl-discovery-devices.adb"
@@ -123,7 +125,7 @@ def exercise(root, label, changes, diagnostic, args=()):
         path.write_text(source.replace(before, after))
 
     consumer = root / "tests/discovery"
-    build = subprocess.run(["alr", "-n", "build", "--", "-XDISCOVERY_TEST_MODE=mock"],
+    build = subprocess.run(budgeted(["alr", "-n", "build", "--", "-XDISCOVERY_TEST_MODE=mock"]),
                            cwd=consumer, capture_output=True, text=True, timeout=180)
     if build.returncode:
         raise RuntimeError(f"{label}: must build before testing\n{build.stdout}{build.stderr}")
