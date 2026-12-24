@@ -304,10 +304,11 @@ OPENCL-CI-CPU-001) is merged in; history was not rewritten.
 ### P1: rejected transfer released a queue while work was gated
 
 Reproduced with the unchanged strict fixture and unchanged production source
-(`opencl-events-transfers.adb`, SHA-256 `c0e354ae...26a66af`, identical to the
-reviewed head). A reproduction-only driver created an unsignaled user event,
-enqueued a gated write, then made the next nonblocking write fail with -5 after
-the queue retain. The fixture stopped with:
+(`opencl-events-transfers.adb`, identical to the reviewed head, SHA-256
+`c0e354ae399508a3d8b529b31be359e0ac106ac7b194a08c00a94d6e261a66af`).
+A reproduction-only driver created an unsignaled user event, enqueued a gated
+write, then made the next nonblocking write fail with -5 after the queue
+retain. The fixture stopped with:
 
 ```text
 user event mock: queue released while a waited-on user event is pending
@@ -377,3 +378,46 @@ Ten mutation controls in `qualify_user_event_mutations.py` (38 to 48):
 | Enqueue status replaced | `original native enqueue status` |
 | Deferral not reported | `no rollback release called` |
 | Every rejection defers | `ordinary rejection releases at once` |
+
+### Earlier statements that R1 supersedes
+
+- Scope, "No existing body or declaration changed": R1 adds
+  `Rejection_Policy`, the `On_Rejection` parameter of `Enqueue_Write` and
+  `Enqueue_Read`, and `Submission_Result.Rollback_Deferred`, and changes the
+  `Transfers` body. The managed operation inventory stays at 219.
+- 36 scenarios and 47 acquired, 43 released, 4 abandoned references: now 43
+  scenarios and 59 acquired, 54 released, 5 abandoned, 0 outstanding.
+- 38 user event mutation cases and a total of 614: now 48 and 624.
+- "Two `FAIL:` observations": the pinned gate prints five, in this campaign and
+  in the earlier one. Two concern sub-buffer validation; the others concern the
+  attributed kernel string, the status for an unbuilt program and profiling on a
+  non-profiling queue. None fails the gate.
+
+### R1 local qualification results
+
+One campaign, from a clean clone of the candidate `6f14f46` (tree `ce9169b`),
+2026-12-23 23:04:44 to 23:16:52 local time, with the host toolchain listed
+above. The container used ocl-icd 2.3.2-1build1, PoCL 5.0-2.1build3 and
+GPRbuild 26.0.1.
+
+**All 66 steps passed.** These results were measured on the candidate; none is
+carried over from the earlier campaign.
+
+- `actionlint`; the pinned OpenCL 1.2 Oclgrind gate; input verification,
+  generation check and earlier Raw baselines; 11 loader checks, 56 imports.
+- 126 generator and workflow tests and 15 compatibility inventory tests, also
+  on Python 3.10; 219 managed operations and paths.
+- The full build and test run; 20 consecutive runs of each of 15 mocks, the
+  asynchronous execution mock and the PoCL live test.
+- 624 mutation and control cases from 20 runners. The user event runner has 48;
+  the other 19 counts equal those in the table above.
+- 19 independent consumers, on both the pinned gate and PoCL.
+- GNATdoc with 487 warnings; the no-platform check.
+- In the Ubuntu 24.04 container: the ABI oracle, 20 mock runs, 20 live runs,
+  the consumer and the native witness.
+- Site build, repeat build and comparison, qualification with negative controls
+  and the browser check.
+
+This section was added after the campaign. The documentation checks rerun on
+the commit that records it, and hosted CI, are reported on the pull request.
+No OpenCL 1.2 hardware was exercised.
