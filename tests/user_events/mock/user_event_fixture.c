@@ -9,7 +9,7 @@
  *   Q:x status query             R:x release, R:x! refused release
  *   M B N W G [deps]>eN          marker, barrier, NDRange, write, read
  *   w[list] host wait            F:qN flush, Z:qN finish
- *   +qN -qN -bN -kN -pN -cN      non-event retain and releases
+ *   +qN -qN -bN -kN -pN -cN      non-event retain and releases, -qN! refused
  * The model aborts on what OpenCL or the binding contract forbids: a non-event
  * release while commands wait on a pending user event, a host wait or finish
  * that could never return, and any use of a released event. */

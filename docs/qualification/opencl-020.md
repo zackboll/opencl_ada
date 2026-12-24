@@ -336,7 +336,7 @@ describe a dependent read enqueued behind gated kernels.
 | Path | While a user event is pending |
 | --- | --- |
 | Rejected nonblocking transfer | Supported only with `Defer_Release`. |
-| Rejected marker, barrier, or launch without sampler arguments | No release; checked. |
+| Rejected marker, barrier, or launch without sampler arguments | No release. Checked for the marker and launch; the barrier by inspection. |
 | Sampler retention rollback and rejected launch with sampler arguments | Unsupported. |
 | `Execution.Run` with sampler arguments; closing a sampler-holding event | Unsupported. |
 | `Set_Argument` replacement or rejected object assignment; `Retry_Cleanup` | Unsupported. |
