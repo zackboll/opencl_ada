@@ -143,7 +143,83 @@ environments; no historical entry was promoted.
 - Mutation shard 1 also runs the program binary suite.
 - The site's example count is now twenty.
 
+## OPENCL-022-R1: binary metadata consistency
+
+### Defects corrected
+
+The device list and the binary sizes are separate native queries. In the
+candidate above:
+
+- `Binary_Sizes` and `Binary_Size` paired the sizes with a list read earlier and
+  never read it again, so a reorder or count change could attach a size to the
+  wrong device, or report the failed size query of a stale count.
+- `Export_Binary` reported `Binary_Unavailable` from a single unconfirmed read.
+- `Export_Binary` made its second retrieval without reading the metadata again,
+  into buffers sized and ordered before the first one.
+
+### Correction
+
+- Every size query is followed by a second read of the device list. Sizes are
+  published only if both lists match; otherwise the query is retried within the
+  attempt limit and reported as `Retry_Exhausted`. `Binary_Size` selects by
+  identity from that confirmed list.
+- Export requires two agreeing reads before it reports `Binary_Unavailable` or
+  allocates, and reads again between the two retrievals and after the second.
+
+Signatures, result types, limits, ownership and `Raw` are unchanged.
+[Architecture](../architecture.md#managed-program-binaries) has the contract.
+
+### New deterministic checks
+
+The mock now moves metadata at a chosen size query or retrieval: order, device
+count, size, a transient zero size and a withdrawn binary. It rejects a
+retrieval whose devices or sizes differ from what the caller last read, and one
+made with buffers from an abandoned attempt. It has 114 scenarios (92 before).
+
+Eight mutation controls were added, each with its own diagnostic: an
+unconfirmed size list, a stale count reported as a failure, a size matched by
+an earlier position, an extra size attempt, a dropped recheck status,
+unconfirmed unavailability, no recheck between retrievals, and a recheck that
+ignores device order.
+
+Three existing checks changed with the new query sequence: "changed sizes
+ignored" is now caught as a retrieval from an abandoned attempt, the never
+settling size scenario grows on every query, and a single export attempt that
+sees a size change now stops after one retrieval instead of two.
+
+### R1 local qualification results
+
+Affected gates, run from clean clones of `5118665` (tree `d7ed260`) with the
+same toolchains and runtimes as above. All 11 steps passed:
+
+- ABI, mock, PoCL live and two-device tests on PoCL 5.0 and 6.0; 20 consecutive
+  PoCL 6.0 live runs.
+- 20 consecutive mock runs with the whole build recompiled with
+  `-gnata -gnatVa`.
+- 20 independent consumers on PoCL 5.0; the pinned Oclgrind gate, which prints
+  the same number of `FAIL:` observations (five) as before.
+- GNATdoc with 487 warnings, none from the package; compatibility and CI
+  inventories; whitespace and clean-tree checks.
+- The optional AMD live test and consumer.
+
+The program binary mutation suite, run on the same tree, passed 67 cases: 65
+mutants and two unmodified controls.
+
+Not rerun: the other mutation and control suites (624 cases), generator tests,
+loader checks, Raw baselines, generation check and `actionlint`. R1 changes only
+the child package, its mock and mutation suite, and documentation. No other
+library unit depends on the child package, and no generator input, `Raw`
+declaration, inventory or workflow changed. Hosted CI reruns all of them.
+
+Site gates on the final commit and hosted CI results are reported on the pull
+request.
+
 ## Known limitations
+
+- A change of metadata that is undone between two reads cannot be detected, and
+  a change after the last read cannot be either. Synchronize the owner.
+- A retrieval call that fails or is malformed is not retried, even if a
+  concurrent change caused it.
 
 - Binaries are not portable. No cross-device, cross-driver, cross-version or
   cross-architecture reuse was tested or is claimed.
