@@ -182,10 +182,16 @@ an earlier position, an extra size attempt, a dropped recheck status,
 unconfirmed unavailability, no recheck between retrievals, and a recheck that
 ignores device order.
 
-Three existing checks changed with the new query sequence: "changed sizes
-ignored" is now caught as a retrieval from an abandoned attempt, the never
-settling size scenario grows on every query, and a single export attempt that
-sees a size change now stops after one retrieval instead of two.
+Existing checks changed with the new query sequence:
+
+- "Changed sizes ignored" is now caught as a retrieval from an abandoned
+  attempt.
+- The never settling size scenario grows on every query.
+- The retried size change runs at three points of an attempt, with two, three
+  and four retrievals in total, where it ran once with four.
+- A single export attempt that sees a size change stops after one retrieval
+  instead of two.
+- Two mutation anchors follow the new source text.
 
 ### R1 local qualification results
 
