@@ -63,6 +63,86 @@ The PoCL crash is why `Export_Binary` supplies a destination for every nonzero
 size. The AMD handle holds a reference count of one and a context reference
 until released, which is why `Create_From_Binary` releases unpublished handles.
 
+## Local qualification results
+
+One campaign, from a clean clone of the candidate `304e470` (tree `5943e94`),
+2026-12-24 00:53:36 to 01:16:30 local time, on Linux 6.12.122 x86-64. Compiler
+jobs were capped at four.
+
+Toolchain: GNAT 16.1.0, GPRbuild 26.0.0, alr 2.1.1, GNATdoc 26.0.0, Python
+3.13.5 and cc 14.2.0 (13.3.0 in the Ubuntu container). PoCL 5.0-2.1build3 ran with ocl-icd 2.3.2-1build1 in an Ubuntu 24.04
+container, PoCL 6.0-6 with ocl-icd 2.3.3-1 in a Debian 13 container, and the
+pinned Oclgrind 21.10-3 on the host.
+
+**All 24 steps passed.**
+
+- Input verification, generation check, earlier Raw baselines, 11 loader checks,
+  `actionlint` and the whitespace and clean-tree checks.
+- 129 generator and workflow tests and 15 compatibility inventory tests, also on
+  Python 3.10.
+- The full build and test run on both PoCL versions; 20 consecutive runs of each
+  of 16 mocks and the asynchronous execution mock.
+- 20 independent consumers, on both PoCL versions and the pinned gate.
+- The pinned OpenCL 1.2 Oclgrind gate. It prints five `FAIL:` observations about
+  simulator behavior from checks this task does not change; they do not fail it.
+- GNATdoc with 487 warnings, none from the new package; the no-platform check.
+
+Separately, on builds of the same candidate: the ABI, mock and live tests with
+the whole build recompiled with `-gnata -gnatVa`, the two-device test, and 20
+consecutive PoCL 6.0 live runs passed. The live test and the consumer also
+passed on the AMD GPU above.
+
+| Live program binary round trip | Binary bytes | Zero bytes |
+| --- | ---: | ---: |
+| PoCL 5.0 | 49113 | 14919 |
+| PoCL 6.0 | 48705 | 14488 |
+| Oclgrind 21.10 | 3176 | 420 |
+| AMD 3590.0 (optional) | 3952 | 1821 |
+
+Each imported, built and executed four programs and rejected four inputs, after
+which the context reference count was back at its baseline. The mock runs 92
+scenarios, checks release counts for each creation attempt and fails on any
+remaining context, program or kernel reference.
+
+**Mutation and control totals**, counted from the completed runners' output.
+
+| Runner | Cases | Runner | Cases |
+| --- | ---: | --- | ---: |
+| ABI | 19 | Asynchronous | 26 |
+| Discovery | 16 | Transfer | 38 |
+| Capability R1 | 18 | Resolver | 9 |
+| Context | 19 | Buffer operation | 48 |
+| Queue | 20 | Buffer mapping | 46 |
+| Buffer | 25 | Image | 36 |
+| Program | 34 | Image operation | 53 |
+| Kernel | 30 | Sampler | 50 |
+| Argument | 31 | User event | 48 |
+| Execution | 34 | **Program binary** | **59** |
+| Event | 24 | **Total** | **683** |
+
+The 59 program binary cases are 57 mutants and two unmodified controls.
+
+The two site builds, their comparison, the site qualification with negative
+controls and the browser checks passed on the candidate. They are rerun on the
+commit that adds this record and reported on the pull request, as are hosted CI
+results.
+
+## Compatibility
+
+The five new operations are `NOT_EXECUTED` in the six retained COMPAT-003
+environments; no historical entry was promoted.
+
+## Changes to existing qualification fixtures
+
+- The legacy loader fixture and baseline inventory list 57 imports.
+- The sampler, image operation and user event mocks also wrap, and forbid,
+  `clCreateProgramWithBinary`; the program loader check lists it.
+- The inventory fixture expects 224 operations.
+- `verify_raw_baseline.py` also protects the OPENCL-020-R1 baseline.
+- The pinned OpenCL 1.2 gate also runs the live harness.
+- Mutation shard 1 also runs the program binary suite.
+- The site's example count is now twenty.
+
 ## Known limitations
 
 - Binaries are not portable. No cross-device, cross-driver, cross-version or
