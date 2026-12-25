@@ -62,7 +62,10 @@ package OpenCL.Programs.Binaries is
                           return Size_Lists.Result;
    --  Query binary sizes in native device order. Some runtimes reject this
    --  query (for example with CL_INVALID_PROGRAM) before any successful
-   --  build; that status is preserved.
+   --  build; that status is preserved. The device list is read again after the
+   --  sizes: if it changed, the whole query is retried within
+   --  Budget.Max_Attempts and then reported as Retry_Exhausted. A change that
+   --  is undone between those two reads cannot be detected.
    --  @param Owner An open program.
    --  @param Budget Bounds devices, metadata bytes and retrieval attempts.
    --  @return Every associated device with its size, or a failure.
@@ -74,7 +77,8 @@ package OpenCL.Programs.Binaries is
      (Owner : Program; Device : Discovery.Device; Budget : Discovery.Limits := Discovery.Default_Limits)
       return Sizes.Result;
    --  Query binary availability for one associated device. A successful zero
-   --  means the runtime has no binary for that device.
+   --  means the runtime has no binary for that device. The size is taken from
+   --  the same confirmed device list as Binary_Sizes, matched by identity.
    --  @param Owner An open program.
    --  @param Device A borrowed identity associated with Owner.
    --  @param Budget Bounds devices, metadata bytes and retrieval attempts.
@@ -140,11 +144,15 @@ package OpenCL.Programs.Binaries is
    --
    --  Binaries are requested from the runtime for every device that has one,
    --  because some runtimes do not skip null destinations. The selected binary
-   --  is retrieved twice and the sizes are queried again: bytes the runtime
-   --  left unwritten, or that differ between the two retrievals, are reported
-   --  as Inconsistent_Response, so a runtime whose binary differs between two
-   --  consecutive retrievals cannot be exported. Changed sizes are retried within the attempt
-   --  limit and then reported as Retry_Exhausted, as is a changed device list.
+   --  is retrieved twice. Device order and sizes are confirmed before
+   --  Binary_Unavailable is reported or anything is allocated, again between
+   --  the two retrievals and again after the second. A change is retried within
+   --  the attempt limit and then reported as Retry_Exhausted. With unchanged
+   --  metadata, bytes the runtime left unwritten, or that differ between the
+   --  two retrievals, are reported as Inconsistent_Response, so a runtime whose
+   --  binary differs between two consecutive retrievals cannot be exported.
+   --  Retrieval has no capacity argument, so these checks cannot contain a
+   --  runtime that writes more than it reported.
    --  @param Owner An open program.
    --  @param Device A borrowed identity associated with Owner.
    --  @param Into Destination with any valid lower bound.

@@ -68,6 +68,18 @@ SIZE_FAILURE = ("return (Kind => R.Runtime_Failure, Status => (True, Code));\n"
 FILL_FAILURE = ("return (Kind => R.Runtime_Failure, Status => (True, Code));\n"
                 "      elsif Written /= Bytes or else Sent /= Slots")
 LIMIT = "CL.Size_T'Min (Budget.Max_Binary_Bytes, Budget.Max_Total_Bytes)"
+ITEM_SIZE = "return (Kind => R.Success, Status => <>, Value => Item.Size);"
+SIZE_ENTRY = ("   begin\n      if not Is_Open (Owner) or else ID = CL.Null_Device then\n"
+              "         return Sizes.Failed")
+SIZE_MEMBER = ("            return Sizes.Failed (R.Invalid_Argument);\n"
+               "         end if;\n")
+CONFIRM = ("         --  A second agreeing read before acting on the snapshot.\n"
+           "         Revalidate;\n")
+BETWEEN = ("            --  Never repeat a retrieval into buffers that no longer match.\n"
+           "            Revalidate;\n"
+           "            if not Holds then\n"
+           "               return;\n"
+           "            end if;\n")
 
 BEHAVIOR = (
     case("incorrect native size handling", "short size array accepted", "short size count: state",
@@ -79,10 +91,10 @@ BEHAVIOR = (
           "Size_Width : constant CL.Size_T := 4;")),
     case("incorrect native size handling", "reported size narrowed", "full-width size",
          ("(Devices.Value (Index), Values (Index))", "(Devices.Value (Index), Values (Index) mod 2 ** 32)")),
-    case("incorrect native size handling", "changed sizes ignored", "sizes never settle: state",
-         ("Changed := After /= Before\n", "Changed := After'Length /= Before'Length\n")),
+    case("incorrect native size handling", "changed sizes ignored", "retrieval into an abandoned snapshot",
+         ("Changed := After /= Before;", "Changed := After'Length /= Before'Length;")),
     case("incorrect device association", "size taken from the first device", "selected size",
-         ("Value => Values (Position (Devices.Value, ID)));", "Value => Values (1));")),
+         (ITEM_SIZE, "return (Kind => R.Success, Status => <>, Value => List.Value (1).Size);")),
     case("incorrect device association", "size list reversed", "per-device sizes",
          ("(Devices.Value (Index), Values (Index))",
           "(Devices.Value (Index), Values (Devices.Length - Index + 1))")),
@@ -91,6 +103,36 @@ BEHAVIOR = (
           "Selected := Natural'Min (1, Position (Devices.Value, ID));")),
     case("incorrect device association", "device reorder ignored", "reorder of equal sizes: exact bytes",
          ("/= Views.Borrow (Devices (Index)));", "/= Views.Borrow (Current.Value (Index)));")),
+    case("inconsistent metadata snapshot", "size list not confirmed", "sizes after reorder: device order",
+         ("if not Changed then\n                  if State.Kind /= R.Success then",
+          "if True then\n                  if State.Kind /= R.Success then")),
+    case("inconsistent metadata snapshot", "stale count reported as failure", "sizes after a device left: outcome",
+         ("if Current.Kind = R.Success then\n            Changed",
+          "if Current.Kind = R.Success and then State.Kind = R.Success then\n            Changed")),
+    case("inconsistent metadata snapshot", "size matched by earlier position", "size after reorder",
+         (SIZE_ENTRY, "      Earlier : Natural := 0;\n" + SIZE_ENTRY),
+         (SIZE_MEMBER, SIZE_MEMBER + "         Earlier := Position (Devices.Value, ID);\n"),
+         (ITEM_SIZE, ITEM_SIZE.replace("Item.Size", "List.Value (Earlier).Size"))),
+    case("inconsistent metadata snapshot", "size attempt limit exceeded", "size list attempt bound",
+         ("for Try in 1 .. Budget.Max_Attempts loop", "for Try in 1 .. Budget.Max_Attempts + 1 loop")),
+    case("inconsistent metadata snapshot", "recheck status dropped", "device list recheck status: outcome",
+         ("elsif State.Kind = R.Success then\n            State := (Kind => Current.Kind",
+          "elsif False then\n            State := (Kind => Current.Kind")),
+    case("inconsistent metadata snapshot", "unavailability not confirmed",
+         "transient zero size: state BINARY_UNAVAILABLE",
+         (CONFIRM, "         if Before (Selected) = 0 then\n"
+                   "            Result := (State => Binary_Unavailable, Outcome => State, Length => 0);\n"
+                   "            return;\n"
+                   "         end if;\n" + CONFIRM)),
+    case("inconsistent metadata snapshot", "no recheck between retrievals", "retrievals around size change 3",
+         (BETWEEN, "")),
+    case("inconsistent metadata snapshot", "order not rechecked between retrievals",
+         "retrieval against stale metadata",
+         (BETWEEN, "            State := Read_Sizes (Owner, After);\n"
+                   "            if State.Kind = R.Success and then After /= Before then\n"
+                   "               Changed := True;\n"
+                   "               return;\n"
+                   "            end if;\n")),
     case("incorrect pointer-array layout", "only the selected destination",
          "null destination for an available binary",
          ("if Before (Index) /= 0 then", "if Before (Index) /= 0 and then Index = Selected then")),

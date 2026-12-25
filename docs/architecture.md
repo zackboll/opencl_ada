@@ -875,6 +875,15 @@ program lists. PoCL keeps both context devices with a zero size for the unbuilt
 one; AMD 3590.0 narrows the list to the built device. A selected device that is
 no longer listed is `Invalid_Argument`.
 
+The device list and the sizes are separate native queries, so a size is only
+meaningful with the list it was read under. Both size queries read the list,
+then the sizes, then the list again, and publish only when the two lists name
+the same devices in the same order. A changed list is retried as a whole within
+`Limits.Max_Attempts`, then reported as `Retry_Exhausted`; `Binary_Size` picks
+its device from the confirmed list by identity, not by an earlier position. A
+change that is undone between the two list reads cannot be detected, and the
+result describes the program only at the time of the query.
+
 ### Export
 
 `Export_Binary` writes into caller storage with any lower bound. `State`
@@ -889,20 +898,28 @@ for an available binary. The binding therefore allocates a destination for
 **every** nonzero size, and passes null only where the size is zero. Each
 attempt:
 
-1. reads the device list and sizes, and applies the limits to every size;
+1. reads the device list and sizes, then reads both again and requires them to
+   agree; only then is `Binary_Unavailable` reported or the limits applied to
+   every size;
 2. retrieves all available binaries;
-3. retrieves again, with a differently prefilled buffer for the selected one;
-4. reads the sizes and device list again.
+3. reads the sizes and device list again, and abandons the attempt if either
+   moved, so buffers from a stale snapshot are never passed to the runtime;
+4. retrieves again, with a differently prefilled buffer for the selected one;
+5. reads the sizes and device list once more.
 
-Changed sizes or device order are retried, within `Limits.Max_Attempts` (3), then
-reported as `Retry_Exhausted` (a changed device count can instead surface as a
-rejected size or retrieval query). With unchanged metadata, any difference between
+A change in sizes, device order or device count seen by these reads is retried
+within `Limits.Max_Attempts` (3), then reported as `Retry_Exhausted`. A failed
+or malformed retrieval call is reported as it is, without a retry, even if a
+concurrent change caused it. With unchanged metadata, any difference between
 the two retrievals, including a byte the runtime never wrote, is
 `Inconsistent_Response`; a runtime that serializes differently on consecutive
-calls therefore cannot be exported. Short or unwritten counts, unwritten sizes and a
-rewritten pointer slot are rejected the same way. Because retrieval has no
-capacity argument, these checks cannot stop a runtime, or a concurrent build of
-the same program, from writing past a buffer: synchronize the owner.
+calls therefore cannot be exported. Short or unwritten counts, unwritten sizes
+and a rewritten pointer slot are rejected the same way.
+
+Retrieval has no capacity argument. These checks narrow the window in which
+sizes can go stale but cannot close it: they cannot stop a runtime, or a
+concurrent build of the same program, from writing past a buffer. Synchronize
+the owner.
 
 ### Limits
 

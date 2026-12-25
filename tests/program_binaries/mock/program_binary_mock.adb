@@ -46,7 +46,7 @@ procedure Program_Binary_Mock is
    function Last_Program return CL.Program with Import, Convention => C, External_Name => "pb_last_program";
 
    type Knob is (Size_Reply, Size_Skip, Size_Change, Order_Change, Fill_Mode, Fill_Fail, Query_Fail, Release_Fail,
-                 Build_Fail, Type_Reply) with Convention => C;
+                 Build_Fail, Type_Reply, Size_Zero, Count_Change, Fill_Change) with Convention => C;
    procedure Set (ID : CL.Program; Item : Knob; Value : T.unsigned)
      with Import, Convention => C, External_Name => "pb_knob";
    procedure Context_Fail (Mode : T.unsigned) with Import, Convention => C, External_Name => "pb_context_fail";
@@ -293,7 +293,7 @@ procedure Program_Binary_Mock is
       Case_Of (Query_Fail, 1, PB.Export_Query_Failed, R.Runtime_Failure, "device count status", True, -9101);
       Case_Of (Query_Fail, 2, PB.Export_Query_Failed, R.Runtime_Failure, "device list status", True, -9102);
       Case_Of (Query_Fail, 3, PB.Export_Query_Failed, R.Runtime_Failure, "size status", True, -9103);
-      Case_Of (Size_Change, 2, PB.Export_Query_Failed, R.Retry_Exhausted, "sizes never settle");
+      Case_Of (Size_Change, 99, PB.Export_Query_Failed, R.Retry_Exhausted, "sizes never settle");
 
       declare
          Owner : P.Program;
@@ -316,19 +316,24 @@ procedure Program_Binary_Mock is
          Pass;
       end;
 
-      --  One change is retried: the complete, current binary is returned.
-      declare
-         Owner : P.Program;
-         Grown : constant B.Byte_Array := Image_Z & B.Byte_Array'[16#5C#];
-         Before : T.unsigned;
-      begin
-         Associated (Owner, Parent);
-         Set (P.Borrow (Owner), Size_Change, 1);
-         Before := Calls (Binaries);
-         Export_Is (Owner, Z, Grown, 3, "retry after size change");
-         Check (Calls (Binaries) - Before = 4, "two complete attempts");
-         Pass;
-      end;
+      --  One change is retried: the complete, current binary is returned. The
+      --  second size query falls between the retrievals, the third after them.
+      --  Size queries 2, 3 and 4 of an attempt precede the first retrieval,
+      --  separate the two, and follow the second.
+      for Query in T.unsigned range 2 .. 4 loop
+         declare
+            Owner : P.Program;
+            Grown : constant B.Byte_Array := Image_Z & B.Byte_Array'[16#5C#];
+            Before : T.unsigned;
+         begin
+            Associated (Owner, Parent);
+            Set (P.Borrow (Owner), Size_Change, Query);
+            Before := Calls (Binaries);
+            Export_Is (Owner, Z, Grown, 3, "retry after size change" & Query'Image);
+            Check (Calls (Binaries) - Before = Query, "retrievals around size change" & Query'Image);
+            Pass;
+         end;
+      end loop;
       declare
          Owner : P.Program;
          Before : T.unsigned;
@@ -358,15 +363,193 @@ procedure Program_Binary_Mock is
          Before : T.unsigned;
       begin
          Associated (Owner, Parent);
-         Set (P.Borrow (Owner), Size_Change, 1);
+         Set (P.Borrow (Owner), Size_Change, 3);
          Before := Calls (Binaries);
          Export_Fails (Owner, A, PB.Export_Query_Failed, R.Retry_Exhausted, "single attempt",
                        Budget => (Information => (Max_Attempts => 1, others => <>), others => <>));
-         Check (Calls (Binaries) - Before = 2, "attempt bound");
+         Check (Calls (Binaries) - Before = 1, "attempt bound");
          Pass;
       end;
       Close (Parent);
    end Metadata;
+
+   --  Metadata that moves between the device list, the sizes and the two
+   --  retrievals. Native order starts as Z, A, M.
+   procedure Consistency is
+      Parent : C.Context;
+      Once : constant PB.Binary_Limits := (Information => (Max_Attempts => 1, others => <>), others => <>);
+
+      procedure Start (Owner : in out P.Program; Item : Knob; Value : T.unsigned) is
+      begin
+         Associated (Owner, Parent);
+         Set (P.Borrow (Owner), Item, Value);
+      end Start;
+
+      procedure List_Is (List : PB.Size_Lists.Result; Expected : DD.Device_List; Label : String) is
+      begin
+         Outcome ((List.Kind, List.Status), R.Success, Label);
+         Check (List.Length = Expected'Length, Label & ": device count");
+         for Index in 1 .. List.Length loop
+            Check (List.Value (Index).Device = Expected (Expected'First + Index - 1), Label & ": device order");
+            Check (List.Value (Index).Size =
+                     (if List.Value (Index).Device = Z then 80 elsif List.Value (Index).Device = A then 300 else 0),
+                   Label & ": size of its device");
+         end loop;
+      end List_Is;
+
+      --  Export must succeed with exactly Expected after Retrievals native calls.
+      procedure Retried (Item : Knob; Value : T.unsigned; Device : D.Device; Expected : B.Byte_Array;
+                         Retrievals : T.unsigned; Label : String) is
+         Owner : P.Program;
+         Before : T.unsigned;
+      begin
+         Start (Owner, Item, Value);
+         Before := Calls (Binaries);
+         Export_Is (Owner, Device, Expected, 5, Label);
+         Check (Calls (Binaries) - Before = Retrievals, Label & ": retrieval count");
+         Pass;
+      end Retried;
+
+      procedure Refused (Item : Knob; Value : T.unsigned; Device : D.Device; State : PB.Export_State;
+                         Kind : R.Outcome_Kind; Retrievals : T.unsigned; Label : String; Present : Boolean := False;
+                         Code : CL.Int := 0; Budget : PB.Binary_Limits := PB.Default_Binary_Limits) is
+         Owner : P.Program;
+         Before : T.unsigned;
+      begin
+         Start (Owner, Item, Value);
+         Before := Calls (Binaries);
+         Export_Fails (Owner, Device, State, Kind, Label, Present, Code, Budget);
+         Check (Calls (Binaries) - Before = Retrievals, Label & ": retrieval count");
+         Pass;
+      end Refused;
+   begin
+      New_Context (Parent);
+
+      declare
+         Owner : P.Program;
+      begin
+         Start (Owner, Order_Change, 2);
+         List_Is (PB.Binary_Sizes (Owner), [A, Z, M], "sizes after reorder");
+         Pass;
+      end;
+      declare
+         Owner : P.Program;
+      begin
+         Start (Owner, Order_Change, 2);
+         declare
+            One : constant PB.Sizes.Result := PB.Binary_Size (Owner, A);
+         begin
+            Check (One.Kind = R.Success and then One.Value = 300, "size after reorder");
+            Pass;
+         end;
+      end;
+      declare
+         Owner : P.Program;
+      begin
+         Start (Owner, Count_Change, 1);
+         List_Is (PB.Binary_Sizes (Owner), [Z, A], "sizes after a device left");
+         Pass;
+      end;
+      declare
+         Owner : P.Program;
+      begin
+         Start (Owner, Count_Change, 2);
+         Order (P.Borrow (Owner), 2, Dev (2), Dev (0), Dev (1));
+         List_Is (PB.Binary_Sizes (Owner), [Z, A, M], "sizes after a device joined");
+         Pass;
+      end;
+      declare
+         Owner : P.Program;
+      begin
+         Start (Owner, Count_Change, 1);
+         declare
+            Gone : constant PB.Sizes.Result := PB.Binary_Size (Owner, M);
+         begin
+            Check (Gone.Kind = R.Invalid_Argument and then Same (Gone.Status, False), "size of a departed device");
+            Pass;
+         end;
+      end;
+
+      --  Bounded: three attempts, or one, each with a single size query.
+      declare
+         Owner : P.Program;
+         Before : T.unsigned;
+      begin
+         Start (Owner, Order_Change, 5);
+         Before := Calls (Sizes);
+         declare
+            List : constant PB.Size_Lists.Result := PB.Binary_Sizes (Owner);
+         begin
+            Outcome ((List.Kind, List.Status), R.Retry_Exhausted, "size list never settles");
+            Check (Calls (Sizes) - Before = 3, "size list attempt bound");
+         end;
+         declare
+            One : constant PB.Sizes.Result := PB.Binary_Size (Owner, A);
+         begin
+            Outcome ((One.Kind, One.Status), R.Retry_Exhausted, "one size never settles");
+         end;
+         Pass;
+      end;
+      declare
+         Owner : P.Program;
+         Before : T.unsigned;
+      begin
+         Start (Owner, Order_Change, 2);
+         Before := Calls (Sizes);
+         declare
+            List : constant PB.Size_Lists.Result := PB.Binary_Sizes (Owner, Once.Information);
+         begin
+            Outcome ((List.Kind, List.Status), R.Retry_Exhausted, "single size attempt");
+            Check (Calls (Sizes) - Before = 1, "single size attempt bound");
+         end;
+         Pass;
+      end;
+      declare
+         Owner : P.Program;
+      begin
+         Start (Owner, Query_Fail, 5);
+         declare
+            List : constant PB.Size_Lists.Result := PB.Binary_Sizes (Owner);
+         begin
+            Outcome ((List.Kind, List.Status), R.Runtime_Failure, "device list recheck status", True, -9105);
+            Pass;
+         end;
+      end;
+
+      --  Binary_Unavailable is reported only from a confirmed snapshot.
+      Retried (Order_Change, 4, A, Image_A, 2, "available binary at a moved slot");
+      Retried (Size_Zero, 2, A, Image_A, 2, "transient zero size");
+      --  The size query fails or is short for the old count: retried, not reported.
+      Retried (Count_Change, 1, A, Image_A, 2, "device left during export");
+      Refused (Order_Change, 4, M, PB.Binary_Unavailable, R.Success, 0, "missing binary at a moved slot");
+      Refused (Order_Change, 5, M, PB.Export_Query_Failed, R.Retry_Exhausted, 0, "unavailability never settles");
+      Refused (Query_Fail, 5, M, PB.Export_Query_Failed, R.Runtime_Failure, 0, "unconfirmed unavailability",
+               True, -9105);
+
+      --  Between the retrievals: the second never reuses a stale snapshot.
+      Retried (Order_Change, 3, A, Image_A, 3, "reorder between retrievals");
+      Retried (Fill_Change, 1, A, Image_A, 3, "growth between retrievals");
+      --  Equal sizes: only the device list shows that the slots moved.
+      declare
+         Owner : P.Program;
+         Mirrored : constant B.Byte_Array (0 .. 79) := [for I in 0 .. 79 => Image_Z (39 - I)];
+         Before : T.unsigned;
+      begin
+         Start (Owner, Order_Change, 3);
+         Order (P.Borrow (Owner), 2, Dev (2), Dev (0), Dev (0));
+         Native_Binary (P.Borrow (Owner), 0, Image_Z'Address, Image_Z'Length);
+         Native_Binary (P.Borrow (Owner), 1, Mirrored'Address, Mirrored'Length);
+         Before := Calls (Binaries);
+         Export_Is (Owner, A, Mirrored, 5, "equal sizes reordered between retrievals");
+         Check (Calls (Binaries) - Before = 3, "equal-size reorder retrieval count");
+         Pass;
+      end;
+      Refused (Fill_Change, 3, A, PB.Binary_Unavailable, R.Success, 1, "binary withdrawn between retrievals");
+      Refused (Fill_Change, 2, A, PB.Export_Query_Failed, R.Retry_Exhausted, 3, "growth after every retrieval");
+      Refused (Order_Change, 3, A, PB.Export_Query_Failed, R.Retry_Exhausted, 1, "single attempt reorder",
+               Budget => Once);
+      Close (Parent);
+   end Consistency;
 
    type Size_Array is array (Positive range <>) of T.size_t;
 
@@ -694,6 +877,7 @@ procedure Program_Binary_Mock is
 begin
    Queries;
    Metadata;
+   Consistency;
    Budgets;
    Creation;
    Local_Rejection;

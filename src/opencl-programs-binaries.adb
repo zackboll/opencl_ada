@@ -76,28 +76,57 @@ package body OpenCL.Programs.Binaries is
       return (Kind => R.Success, Status => <>);
    end Fill;
 
+   --  Read one size per listed device, then confirm that the list still holds.
+   --  Changed means Devices no longer describes the program: discard Values and
+   --  State, including a size query that failed because the count had moved.
+   procedure Read_Associated_Sizes
+     (Owner : Program; Devices : DD.Device_List; Budget : D.Limits; Values : in out Native_Sizes;
+      State : out R.Outcome; Changed : out Boolean) is
+   begin
+      Changed := False;
+      State := Read_Sizes (Owner, Values);
+      declare
+         Current : constant DD.Lists.Result := Associated_Devices (Owner, Budget);
+      begin
+         if Current.Kind = R.Success then
+            Changed := Current.Length /= Devices'Length
+              or else (for some Index in Devices'Range =>
+                         Views.Borrow (Current.Value (Index)) /= Views.Borrow (Devices (Index)));
+         elsif State.Kind = R.Success then
+            State := (Kind => Current.Kind, Status => Current.Status);
+         end if;
+      end;
+   end Read_Associated_Sizes;
+
    function Binary_Sizes (Owner : Program; Budget : D.Limits := D.Default_Limits) return Size_Lists.Result is
    begin
       if not Is_Open (Owner) then
          return Size_Lists.Failed (R.Invalid_Argument);
       end if;
-      declare
-         Devices : constant DD.Lists.Result := Associated_Devices (Owner, Budget);
-      begin
-         if Devices.Kind /= R.Success then
-            return Size_Lists.Failed (Devices.Kind, Devices.Status);
-         end if;
+      for Try in 1 .. Budget.Max_Attempts loop
          declare
-            Values : Native_Sizes (1 .. Devices.Length);
-            State : constant R.Outcome := Read_Sizes (Owner, Values);
+            Devices : constant DD.Lists.Result := Associated_Devices (Owner, Budget);
          begin
-            if State.Kind /= R.Success then
-               return Size_Lists.Failed (State.Kind, State.Status);
+            if Devices.Kind /= R.Success then
+               return Size_Lists.Failed (Devices.Kind, Devices.Status);
             end if;
-            return (Kind => R.Success, Length => Devices.Length, Status => <>,
-                    Value => [for Index in 1 .. Devices.Length => (Devices.Value (Index), Values (Index))]);
+            declare
+               Values : Native_Sizes (1 .. Devices.Length);
+               State : R.Outcome;
+               Changed : Boolean;
+            begin
+               Read_Associated_Sizes (Owner, Devices.Value, Budget, Values, State, Changed);
+               if not Changed then
+                  if State.Kind /= R.Success then
+                     return Size_Lists.Failed (State.Kind, State.Status);
+                  end if;
+                  return (Kind => R.Success, Length => Devices.Length, Status => <>,
+                          Value => [for Index in 1 .. Devices.Length => (Devices.Value (Index), Values (Index))]);
+               end if;
+            end;
          end;
-      end;
+      end loop;
+      return Size_Lists.Failed (R.Retry_Exhausted);
    exception
       when Storage_Error =>
          return Size_Lists.Failed (R.Resource_Limit);
@@ -119,15 +148,20 @@ package body OpenCL.Programs.Binaries is
          elsif Position (Devices.Value, ID) = 0 then
             return Sizes.Failed (R.Invalid_Argument);
          end if;
-         declare
-            Values : Native_Sizes (1 .. Devices.Length);
-            State : constant R.Outcome := Read_Sizes (Owner, Values);
-         begin
-            if State.Kind /= R.Success then
-               return Sizes.Failed (State.Kind, State.Status);
+      end;
+      declare
+         List : constant Size_Lists.Result := Binary_Sizes (Owner, Budget);
+      begin
+         if List.Kind /= R.Success then
+            return Sizes.Failed (List.Kind, List.Status);
+         end if;
+         --  Match by identity: the confirmed list may have been reordered.
+         for Item of List.Value loop
+            if Views.Borrow (Item.Device) = ID then
+               return (Kind => R.Success, Status => <>, Value => Item.Size);
             end if;
-            return (Kind => R.Success, Status => <>, Value => Values (Position (Devices.Value, ID)));
-         end;
+         end loop;
+         return Sizes.Failed (R.Invalid_Argument);
       end;
    exception
       when Storage_Error =>
@@ -197,11 +231,35 @@ package body OpenCL.Programs.Binaries is
          Slots : Native_Slots (1 .. Devices'Length) := [others => System.Null_Address];
          Remaining : CL.Size_T := Budget.Max_Total_Bytes;
          State : R.Outcome;
+         Holds : Boolean;
+
+         --  Same devices, order and sizes as the snapshot the buffers were
+         --  allocated from. Otherwise the attempt is retried or has failed.
+         procedure Revalidate is
+            Reply : R.Outcome;
+         begin
+            Holds := False;
+            Read_Associated_Sizes (Owner, Devices, Budget.Information, After, Reply, Changed);
+            if not Changed then
+               if Reply.Kind /= R.Success then
+                  Query_Failed (Reply);
+               else
+                  Changed := After /= Before;
+                  Holds := not Changed;
+               end if;
+            end if;
+         end Revalidate;
       begin
-         Changed := False;
-         State := Read_Sizes (Owner, Before);
-         if State.Kind /= R.Success then
+         Read_Associated_Sizes (Owner, Devices, Budget.Information, Before, State, Changed);
+         if Changed then
+            return;
+         elsif State.Kind /= R.Success then
             Query_Failed (State);
+            return;
+         end if;
+         --  A second agreeing read before acting on the snapshot.
+         Revalidate;
+         if not Holds then
             return;
          elsif Before (Selected) = 0 then
             Result := (State => Binary_Unavailable, Outcome => State, Length => 0);
@@ -233,29 +291,20 @@ package body OpenCL.Programs.Binaries is
          Again.Data := new Native_Bytes'(0 .. Before (Selected) - 1 => 16#FF#);
          State := Fill (Owner, Slots);
          if State.Kind = R.Success then
+            --  Never repeat a retrieval into buffers that no longer match.
+            Revalidate;
+            if not Holds then
+               return;
+            end if;
             Slots (Selected) := Again.Data (0)'Address;
             State := Fill (Owner, Slots);
-         end if;
-         if State.Kind = R.Success then
-            State := Read_Sizes (Owner, After);
          end if;
          if State.Kind /= R.Success then
             Query_Failed (State);
             return;
          end if;
-         declare
-            Current : constant DD.Lists.Result := Associated_Devices (Owner, Budget.Information);
-         begin
-            if Current.Kind /= R.Success then
-               Query_Failed ((Kind => Current.Kind, Status => Current.Status));
-               return;
-            end if;
-            Changed := After /= Before
-              or else Current.Length /= Devices'Length
-              or else (for some Index in Devices'Range =>
-                         Views.Borrow (Current.Value (Index)) /= Views.Borrow (Devices (Index)));
-         end;
-         if Changed then
+         Revalidate;
+         if not Holds then
             return;
          elsif Again.Data.all /= Held (Selected).Data.all then
             Query_Failed ((Kind => R.Inconsistent_Response, Status => <>));

@@ -29,6 +29,11 @@ static struct _cl_program {
     cl_program_binary_type type;
     unsigned knob[16];
     unsigned sizes_queries, fills;
+    /* The metadata the caller last read; retrieval must not rely on anything older. */
+    cl_device_id seen_id[3];
+    size_t seen_size[3];
+    /* Size queries answered when metadata last moved after a retrieval. */
+    unsigned moved;
 } programs[128];
 static struct _cl_kernel { cl_program parent; cl_uint refs; } kernels[8];
 static unsigned next_context, next_program, next_kernel;
@@ -37,7 +42,7 @@ static unsigned next_context, next_program, next_kernel;
 enum { CREATE, RELEASE, SIZES, BINARIES, TYPE, CONTEXT_INFO, DEVICE_INFO, BUILD, KINDS };
 static unsigned calls[KINDS];
 enum { SIZE_REPLY, SIZE_SKIP, SIZE_CHANGE, ORDER_CHANGE, FILL_MODE, FILL_FAIL, QUERY_FAIL, RELEASE_FAIL,
-       BUILD_FAIL, TYPE_REPLY };
+       BUILD_FAIL, TYPE_REPLY, SIZE_ZERO, COUNT_CHANGE, FILL_CHANGE };
 
 static struct {
     int armed;
@@ -237,34 +242,56 @@ cl_int CL_API_CALL __wrap_clBuildProgram(cl_program p, cl_uint count, const cl_d
     return p->knob[BUILD_FAIL] ? CL_BUILD_PROGRAM_FAILURE : CL_SUCCESS;
 }
 
-/* Exchange the first two devices together with their binaries. */
-static void swap_devices(cl_program p)
+/* After a retrieval, buffers from that attempt must be abandoned: a new attempt
+ * reads the sizes at least twice before it retrieves again. */
+static void mark_moved(cl_program p) { if (p->fills) p->moved = p->sizes_queries; }
+
+/* Exchange two devices together with their binaries. */
+static void swap_devices(cl_program p, unsigned x, unsigned y)
 {
-    cl_device_id id = p->ids[0]; unsigned char *b = p->bytes[0]; size_t n = p->size[0];
-    p->ids[0] = p->ids[1]; p->bytes[0] = p->bytes[1]; p->size[0] = p->size[1];
-    p->ids[1] = id; p->bytes[1] = b; p->size[1] = n;
+    cl_device_id id = p->ids[x]; unsigned char *b = p->bytes[x]; size_t n = p->size[x];
+    p->ids[x] = p->ids[y]; p->bytes[x] = p->bytes[y]; p->size[x] = p->size[y];
+    p->ids[y] = id; p->bytes[y] = b; p->size[y] = n;
+    mark_moved(p);
 }
 
+/* Append one byte to the first binary. */
+static void grow(cl_program p)
+{
+    unsigned char more[512];
+    size_t n = p->size[0] + 1;
+    check(n <= sizeof more, "growth bound");
+    memcpy(more, p->bytes[0], p->size[0]);
+    more[n - 1] = 0x5C;
+    pb_binary(p, 0, more, n);
+    mark_moved(p);
+}
+
+/* SIZE_CHANGE: grow once on that query number, or 99 on every query.
+ * ORDER_CHANGE, before the sizes are written: 2 swaps devices 0 and 1 once,
+ * 4 swaps devices 1 and 2 once, 5 swaps devices 0 and 1 every time.
+ * COUNT_CHANGE, on the first query: 1 drops the last device, 2 adds one. */
 static cl_int sizes_reply(cl_program p, size_t cap, void *data, size_t *written)
 {
-    size_t *out = data, bytes = p->count * sizeof(size_t);
+    size_t *out = data, bytes;
     cl_uint i;
     calls[SIZES]++;
     p->sizes_queries++;
-    check(data && written && cap == bytes && (uintptr_t)data % _Alignof(size_t) == 0, "size array shape");
-    /* 1: grow once, after the first retrieval began; 2: grow on every query. */
-    if ((p->knob[SIZE_CHANGE] == 1 && p->sizes_queries == 2) || p->knob[SIZE_CHANGE] == 2) {
-        unsigned char more[512];
-        size_t n = p->size[0] + 1;
-        check(n <= sizeof more, "growth bound");
-        memcpy(more, p->bytes[0], p->size[0]);
-        more[n - 1] = 0x5C;
-        pb_binary(p, 0, more, n);
+    if (p->knob[SIZE_CHANGE] == p->sizes_queries || p->knob[SIZE_CHANGE] == 99) grow(p);
+    if (p->knob[ORDER_CHANGE] == 2 && p->sizes_queries == 1) swap_devices(p, 0, 1);
+    if (p->knob[ORDER_CHANGE] == 4 && p->sizes_queries == 1) swap_devices(p, 1, 2);
+    if (p->knob[ORDER_CHANGE] == 5) swap_devices(p, 0, 1);
+    if (p->knob[COUNT_CHANGE] == 1 && p->sizes_queries == 1) p->count--;
+    if (p->knob[COUNT_CHANGE] == 2 && p->sizes_queries == 1) p->count++;
+    bytes = p->count * sizeof(size_t);
+    check(data && written && (cap == bytes || p->knob[COUNT_CHANGE]) && (uintptr_t)data % _Alignof(size_t) == 0,
+          "size array shape");
+    if (cap < bytes) return CL_INVALID_VALUE;
+    for (i = 0; i < p->count; ++i) {
+        if (p->knob[SIZE_SKIP] == i + 1) continue;
+        out[i] = p->knob[SIZE_ZERO] == i + 1 && p->sizes_queries == 1 ? 0 : p->size[i];
+        p->seen_size[i] = out[i];
     }
-    /* ORDER_CHANGE 2 reorders after the device list but before retrieval. */
-    if (p->knob[ORDER_CHANGE] == 2 && p->sizes_queries == 1) swap_devices(p);
-    for (i = 0; i < p->count; ++i)
-        if (p->knob[SIZE_SKIP] != i + 1) out[i] = p->size[i];
     switch (p->knob[SIZE_REPLY]) {
     case 1: *written = bytes - sizeof(size_t); break;
     case 2: *written = bytes + sizeof(size_t); break;
@@ -275,7 +302,10 @@ static cl_int sizes_reply(cl_program p, size_t cap, void *data, size_t *written)
 }
 
 /* FILL_MODE: 1 leaves each final byte unwritten, 2 differs between calls,
- * 3 short count, 4 rewrites a pointer slot, 5 unwritten count. */
+ * 3 short count, 4 rewrites a pointer slot, 5 unwritten count.
+ * ORDER_CHANGE, after retrieving: 1 swaps after the second call, 3 after the first.
+ * FILL_CHANGE, after retrieving: 1 grows after the first call, 2 after every
+ * call, 3 withdraws the second binary after the first call. */
 static cl_int binaries_reply(cl_program p, size_t cap, void *data, size_t *written)
 {
     unsigned char **out = data;
@@ -286,6 +316,9 @@ static cl_int binaries_reply(cl_program p, size_t cap, void *data, size_t *writt
     check(data && written && cap == bytes && (uintptr_t)data % _Alignof(unsigned char *) == 0,
           "binary pointer array shape");
     if (p->knob[FILL_FAIL] == p->fills) return -9003;
+    for (i = 0; i < p->count; ++i)
+        check(p->ids[i] == p->seen_id[i] && p->size[i] == p->seen_size[i], "retrieval against stale metadata");
+    check(!p->moved || p->sizes_queries >= p->moved + 2, "retrieval into an abandoned snapshot");
     for (i = 0; i < p->count; ++i) {
         if (!p->size[i]) {
             check(!out[i], "destination for an unavailable binary");
@@ -298,14 +331,18 @@ static cl_int binaries_reply(cl_program p, size_t cap, void *data, size_t *writt
         memcpy(out[i], p->bytes[i], p->size[i] - (p->knob[FILL_MODE] == 1));
         if (p->knob[FILL_MODE] == 2 && p->fills % 2 == 0) out[i][0] ^= 1;
     }
-    if (p->knob[ORDER_CHANGE] == 1 && p->fills == 2) swap_devices(p);
+    if (p->knob[ORDER_CHANGE] == 1 && p->fills == 2) swap_devices(p, 0, 1);
+    if (p->knob[ORDER_CHANGE] == 3 && p->fills == 1) swap_devices(p, 0, 1);
+    if ((p->knob[FILL_CHANGE] == 1 && p->fills == 1) || p->knob[FILL_CHANGE] == 2) grow(p);
+    if (p->knob[FILL_CHANGE] == 3 && p->fills == 1) { pb_binary(p, 1, NULL, 0); mark_moved(p); }
     if (p->knob[FILL_MODE] == 4) out[0] = NULL;
     if (p->knob[FILL_MODE] == 3) *written = bytes - sizeof *out;
     else if (p->knob[FILL_MODE] != 5) *written = bytes;
     return CL_SUCCESS;
 }
 
-/* QUERY_FAIL: 1 device count, 2 device list, 3 sizes, 4 binary type. */
+/* QUERY_FAIL: 1 device count, 2 device list, 3 sizes, 4 binary type, 5 device
+ * list once the sizes have been read. */
 cl_int CL_API_CALL __wrap_clGetProgramInfo(cl_program p, cl_program_info selector, size_t cap, void *data,
                                            size_t *written)
 {
@@ -317,6 +354,8 @@ cl_int CL_API_CALL __wrap_clGetProgramInfo(cl_program p, cl_program_info selecto
         return reply(cap, data, written, &p->count, sizeof p->count);
     case CL_PROGRAM_DEVICES:
         if (p->knob[QUERY_FAIL] == 2) return -9102;
+        if (p->knob[QUERY_FAIL] == 5 && p->sizes_queries) return -9105;
+        if (data && cap >= p->count * sizeof p->ids[0]) memcpy(p->seen_id, p->ids, p->count * sizeof p->ids[0]);
         return reply(cap, data, written, p->ids, p->count * sizeof p->ids[0]);
     case CL_PROGRAM_BINARY_SIZES:
         if (p->knob[QUERY_FAIL] == 3) { calls[SIZES]++; return -9103; }
