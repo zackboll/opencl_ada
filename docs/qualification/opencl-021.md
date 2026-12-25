@@ -7,8 +7,8 @@
   `cl_device_affinity_domain` and 18 constants.
 - Six typed queries in `OpenCL.Discovery.Devices`.
 - New packages `OpenCL.Devices` and `OpenCL.Devices.Partitioning`.
-- One behavior change in an existing operation: `Programs.Build` accepts
-  sub-devices of a listed device (below).
+- No existing operation changes behavior. In particular `Programs.Build` admits
+  exactly the devices the program reports, as before.
 - **Out of scope:** `cl_ext_device_fission`, automatic fallback, scheduling,
   any 2.x or 3.x import, the host-array APIs of OPENCL-QA-001, OPENCL-DOC-002
   and the GNATdoc enhancer.
@@ -54,7 +54,8 @@ Lines refer to the platform layer unless marked R (runtime layer).
 | Root retain and release | 3142-3145, 3172-3175 | The count is unchanged. | Never retained, owned or released. |
 | Deletion | 3192-3196 | Count zero and attached objects released. Releasing an unobtained reference is undefined. | Own only acquired references. |
 | Contexts | 3219-3222, 3885-3889 | Sub-devices may form a context, which lists them. | Forwarded unchanged. PoCL deviates (below). |
-| Programs | R10422-10430, R10741-10753 | A parent's executable serves its sub-devices. | Ancestry rule in `Build`. |
+| Program devices | R9142-9143, R10426-10431 | A program from source has its context's devices. | The reported list is the only build admission list. |
+| Parent executables | R10741-10753 | A binary built for a parent serves its sub-devices. | Building for a reported root serves sub-device queues. No admission follows from ancestry. |
 
 The specification does not say that a sub-device keeps its parent alive, so
 no rule here depends on it.
@@ -89,19 +90,38 @@ The contract is in
 
 ### `Programs.Build` and sub-device contexts
 
-PoCL reports the root device in `CL_CONTEXT_DEVICES` and `CL_PROGRAM_DEVICES`
-for a sub-device context, so the earlier membership check rejected every
-sub-device with `Invalid_Argument`. Found by the first live run.
+`Programs.Associated_Devices` is the authoritative build list. An earlier
+candidate also admitted any device whose ancestors were listed. That was removed
+before publication: it admitted sub-devices that were never in the context, such
+as siblings.
 
-`Build` now also accepts a device that `CL_DEVICE_PARENT_DEVICE` shows was
-partitioned from a listed device. The query is made only for an unlisted
-identity. For callers that previously passed an unrelated device:
+| Kind | Statement |
+| --- | --- |
+| Specification | A context's device list names its sub-devices, and a source program has its context's devices. |
+| Specification | A binary built for a parent device can be used by all its sub-devices. |
+| PoCL 6.0 and 5.0 only | Both lists name the root for a sub-device context. |
+| PoCL 6.0 only | Native `clBuildProgram` accepts a sibling that is outside the context (ad hoc native probe, not a committed witness). |
 
-- a root device is still `Invalid_Argument`;
-- a failed parent query now returns its own status, except `CL_INVALID_VALUE`
-  (pre-1.2), which is still `Invalid_Argument`.
+Consequently, on PoCL the binding rejects explicit sub-devices in `Build`;
+callers build for the reported root and run on sub-device queues.
 
-`Associated_Devices` is unchanged and reports the runtime's answer.
+[`program_mock.adb`](../../tests/programs/mock/program_mock.adb) covers, with
+any device query aborting the fixture:
+
+- a reported sub-device, and two reported siblings, are accepted and forwarded
+  in the caller's order;
+- an unreported sibling, root or nested sub-device is rejected, alone or beside
+  a reported device, without reaching the compiler;
+- when the list names the root for a sub-device context, the sub-device is
+  rejected and the reported root is accepted.
+
+There is no parent-device query in `Build`, hence no parent-query failure to
+preserve. `Discovery.Devices.Parent` keeps exact statuses and is covered by the
+partitioning fixtures.
+
+The live test and the example build for the reported devices. The live test
+also requires rejection of a sibling outside the context. No qualified runtime
+names sub-devices in the list, so their acceptance is shown by the fixture only.
 
 ## Deterministic tests
 
@@ -165,8 +185,8 @@ failure counts only for the linker, narrowed-word and copy cases.
 | Lost native status | 5 |
 | Ownership copying | 1 |
 
-`qualify_program_mutations.py` gains three controls for the ancestry rule (34
-to 37), and its membership control is re-anchored.
+`qualify_program_mutations.py` gains one control, which fails if admission
+starts querying ancestry.
 
 ## Runtime capabilities
 
@@ -181,7 +201,8 @@ to 37), and its membership control is re-anchored.
 Observations, none of which the binding depends on:
 
 - **PoCL:** contexts and programs of sub-devices list the root device, while
-  `CL_QUEUE_DEVICE` reports the sub-device.
+  `CL_QUEUE_DEVICE` reports the sub-device. This deviates from the specification
+  and is not portable behavior.
 - **PoCL 6.0:** by-counts `CL_DEVICE_PARTITION_TYPE` ends in one zero, not two;
   both forms are accepted.
 - **PoCL 6.0:** a root limited to one compute unit (`POCL_CPU_MAX_CU_COUNT=1`)
@@ -202,6 +223,8 @@ closed, and partitions a sub-device again.
 
 ## Remaining limitations
 
+- On PoCL, `Build` rejects explicit sub-devices. Acceptance of listed
+  sub-devices is shown only by the fixture.
 - Affinity-domain partitioning is exercised only by fixtures.
 - No GPU sub-device and no OpenCL 1.2 hardware was exercised.
 - The live path runs on PoCL CPU devices only.

@@ -133,14 +133,27 @@ procedure Partitioning_Live is
                "reference count disagrees with the native query");
    end Inspect;
 
-   --  Build once for the whole context and run a different kernel on each
-   --  queue, comparing every output byte with the host calculation.
+   --  Build for the devices the program reports, then run a different kernel
+   --  on each sub-device queue and compare every output byte with the host
+   --  calculation. A sub-device missing from the report must be rejected.
    procedure Compute (Context : C.Context; Devices : DD.Device_List; Label : String) is
       Program : P.Program;
       Result : R.Outcome;
    begin
       P.Create_From_Source (Program, Context, Source, Result); OK (Result, Label & ": create program");
-      OK (P.Build (Program, Devices), Label & ": build");
+      declare
+         Targets : constant DD.Lists.Result := P.Associated_Devices (Program);
+         Listed : Boolean;
+      begin
+         OK ((Targets.Kind, Targets.Status), Label & ": program devices");
+         Listed := (for all Device of Devices => (for some Item of Targets.Value => Item = Device));
+         if not Listed then
+            Require (Targets.Length = 1 and then Targets.Value (1) = Root, Label & ": unexpected program devices");
+            Require (P.Build (Program, Devices).Kind = R.Invalid_Argument, Label & ": unlisted device accepted");
+            Put_Line ("  OBSERVATION: " & Label & ": program lists the root device, not its sub-devices");
+         end if;
+         OK (P.Build (Program, Targets.Value), Label & ": build");
+      end;
       for Index in Devices'Range loop
          declare
             Queue : Q.Command_Queue;
@@ -203,6 +216,20 @@ procedure Partitioning_Live is
       end if;
    end Observe_Context;
 
+   --  A sibling outside the context is rejected whether the runtime reports
+   --  the context's sub-device or, like PoCL, its root.
+   procedure Reject_Sibling (Member, Sibling : D.Device; Label : String) is
+      Context : C.Context;
+      Program : P.Program;
+      Result : R.Outcome;
+   begin
+      C.Create (Context, Platform, [Member], Result); OK (Result, Label & ": sibling context");
+      P.Create_From_Source (Program, Context, Source, Result); OK (Result, Label & ": sibling program");
+      Require (P.Build (Program, [Sibling]).Kind = R.Invalid_Argument, Label & ": unlisted sibling accepted");
+      P.Close (Program, Result); OK (Result, Label & ": sibling program close");
+      C.Close (Context, Result); OK (Result, Label & ": sibling context close");
+   end Reject_Sibling;
+
    --  Everything that applies to one successfully created partition.
    procedure Exercise
      (Owner : in out S.Sub_Devices; Scheme : DD.Partition_Property; Expected : S.Compute_Unit_Counts;
@@ -230,6 +257,7 @@ procedure Partitioning_Live is
                    & References (First)'Image & " after context creation (observation)");
          Observe_Context (Context, Devices, Label);
          Compute (Context, Devices, Label);
+         Reject_Sibling (First, Devices (2), Label);
 
          --  A second reference, independent of the creating owner.
          S.Retain (Keeper, Devices (Count), Result); OK (Result, Label & ": retain");

@@ -222,18 +222,30 @@ signaled, waited for or synchronized implicitly.
 
 ### Sub-device identities in contexts and programs
 
-The specification lets sub-devices be used wherever their parent can. PoCL 6.0
-and 5.0 report the **root** device in `CL_CONTEXT_DEVICES` and
-`CL_PROGRAM_DEVICES` for a context created from sub-devices, while
-`CL_QUEUE_DEVICE` reports the sub-device. `Contexts.Associated_Devices` and
-`Programs.Associated_Devices` report what the runtime says.
+**Specification.** Contexts may be created from sub-devices and
+`CL_CONTEXT_DEVICES` lists the devices and sub-devices in the context. A program
+created from source is associated with the devices of its context.
 
-`Programs.Build` therefore accepts a requested device that is listed, or that
-`CL_DEVICE_PARENT_DEVICE` shows was partitioned from a listed device (a program
-built for a parent serves its sub-devices). Parents are queried only for an
-unlisted identity. The chain is bounded, and a failed query keeps its status,
-except that `CL_INVALID_VALUE` (no such selector before 1.2) means "not a
-member". The identities are forwarded to `clBuildProgram` unchanged.
+**Binding rule.** `Programs.Associated_Devices` is the authoritative build list.
+`Programs.Build` accepts only identities in it, as it did before OPENCL-021. It
+makes no ancestry query, and no record of the devices given to
+`Contexts.Create` is kept.
+
+**Observed limitation, not an OpenCL guarantee.** PoCL 6.0 and 5.0 report the
+**root** device in `CL_CONTEXT_DEVICES` and `CL_PROGRAM_DEVICES` for a context
+created from sub-devices, while `CL_QUEUE_DEVICE` reports the sub-device. There,
+`Build` rejects the sub-devices themselves with `Invalid_Argument`. Build for the
+reported devices and execute on the sub-device queues:
+
+```ada
+Build_Result := Programs.Build
+  (Program, Programs.Associated_Devices (Program).Value);  --  check Kind first
+```
+
+The specification lets an executable built for a parent device serve all its
+sub-devices. Code written this way also works where the list names the
+sub-devices. A sibling that the list does not name is rejected by the binding,
+even where the runtime's own `clBuildProgram` accepts it (PoCL 6.0 does).
 
 ## Managed context ownership and queries
 
@@ -906,8 +918,9 @@ this Ada API, not a Raw ABI restriction.
 `Build` requires a nonempty explicit list of distinct, non-null device
 identities, in the caller's order. It validates membership using native
 program metadata and propagates metadata failures before compilation. A
-device that is not listed is accepted if it was partitioned from a listed one;
-see [sub-device identities](#sub-device-identities-in-contexts-and-programs).
+device that the program does not report is rejected, including a sub-device of a
+reported one; see
+[sub-device identities](#sub-device-identities-in-contexts-and-programs).
 `Build_Limits` bounds the device count (4,096 by default), native list bytes
 (64 KiB), membership queries and logical options bytes (64 KiB). Nonempty
 options are copied exactly with one extra NUL byte, included in the

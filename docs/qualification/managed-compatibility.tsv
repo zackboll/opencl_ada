@@ -105,7 +105,7 @@ Programs|Associated_Context|1.0|clGetProgramInfo|CL_PROGRAM_CONTEXT|-|program
 Programs|Reference_Count|1.0|clGetProgramInfo|CL_PROGRAM_REFERENCE_COUNT|-|program
 Programs|Number_Of_Devices|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES|-|program
 Programs|Associated_Devices|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES|-|program
-Programs|Build|1.0|clBuildProgram clGetProgramInfo clGetDeviceInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_DEVICE_PARENT_DEVICE@1.2|online-compiler matching-OpenCL-C|program
+Programs|Build|1.0|clBuildProgram clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES|online-compiler matching-OpenCL-C|program
 Programs|Build_Status|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_STATUS|-|program
 Programs|Build_Options|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_OPTIONS|-|program
 Programs|Build_Log|1.0|clGetProgramBuildInfo|CL_PROGRAM_BUILD_LOG|-|program

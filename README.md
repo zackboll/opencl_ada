@@ -447,9 +447,11 @@ Partitioning is optional. A device that advertises no usable scheme is reported
 as `NOT_SUPPORTED`, and no other scheme is tried on your behalf. `Sub_Devices`
 is a limited owner: borrowing an identity retains nothing, and Ada values do not
 extend native lifetimes. A sub-device is a non-event object, so do not close or
-finalize its owner while any command waits on an unsignaled user event. PoCL
-lists the root device in a sub-device context; see the
-[partitioning contract](docs/architecture.md#device-partitioning-and-sub-devices)
+finalize its owner while any command waits on an unsignaled user event.
+Build programs for the devices `Programs.Associated_Devices` reports and run on
+sub-device queues. PoCL has been observed to report the root device there; see
+the
+[partitioning contract](docs/architecture.md#sub-device-identities-in-contexts-and-programs)
 and the [qualification record](docs/qualification/opencl-021.md).
 
 ## Development

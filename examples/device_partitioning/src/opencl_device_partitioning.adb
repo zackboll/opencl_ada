@@ -139,7 +139,15 @@ procedure OpenCL_Device_Partitioning is
       begin
          C.Create (Context, Platform, Devices, Status); Check ("context", Status);
          P.Create_From_Source (Program, Context, Source, Status); Check ("program", Status);
-         Check ("build", P.Build (Program, Devices));
+         --  Build for the devices the program reports, then execute on the
+         --  sub-device queues. That list should name the sub-devices; PoCL has
+         --  been observed to report their root device instead.
+         declare
+            Targets : constant DD.Lists.Result := P.Associated_Devices (Program);
+         begin
+            Check ("program devices", (Targets.Kind, Targets.Status));
+            Check ("build", P.Build (Program, Targets.Value));
+         end;
          for Index in Devices'Range loop
             Compute (Context, Program, Devices (Index), 7 + Index);
             Put_Line ("  Sub-device" & Index'Image & ": all" & Natural'Image (N) &

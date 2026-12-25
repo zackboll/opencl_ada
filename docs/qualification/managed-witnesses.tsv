@@ -55,7 +55,7 @@ Images.Operations|Copy_To_Buffer Copy_From_Buffer|image-operations|image_ops_liv
 
 Programs|Create_From_Source Close Finalize Is_Open|program|Successful and failed-source owners are exercised; failed-build owners also leave scope open on alternate cycles.
 Programs|Borrow Associated_Context Reference_Count Number_Of_Devices Associated_Devices|program|Inspect uses the borrowed handle for independent identity, count and device checks.
-Programs|Build Build_Status Build_Options Build_Log|program|Successful and intentionally invalid source builds check native status, options and logs, with exact budget boundaries. Attached-kernel rebuild is separate. The sub-device membership path of Build postdates these runs and is witnessed only by partitioning_live and fixtures.
+Programs|Build Build_Status Build_Options Build_Log|program|Successful and intentionally invalid source builds check native status, options and logs, with exact budget boundaries. Attached-kernel rebuild is separate.
 Kernels|Create|kernel|Built named kernels and unknown-name error; unbuilt-program error adjudicated separately, not qualified by this PASS.
 Kernels|Is_Open Borrow|kernel|Unsuccessful creation and explicit close leave owner closed; borrowed handle used for metadata and independent retain.
 Kernels|Close Finalize|arguments|Explicit close and unwinding each reduce retained argument references measured by an independent observer.

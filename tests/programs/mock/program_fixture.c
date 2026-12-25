@@ -38,9 +38,7 @@ static unsigned next_context, next_program, create_mode;
 static const void *expected_source;
 static size_t expected_length;
 static int expect_create;
-enum { CREATE, RELEASE, BUILD, INFO, BUILD_INFO, RETAIN, PARENT, KINDS };
-static unsigned parent_of[4] = {4, 4, 4, 4}; /* 4: a root device */
-static cl_int parent_code;
+enum { CREATE, RELEASE, BUILD, INFO, BUILD_INFO, RETAIN, KINDS };
 static atomic_uint calls[KINDS];
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cond = PTHREAD_COND_INITIALIZER;
@@ -180,20 +178,12 @@ cl_int CL_API_CALL __wrap_clReleaseProgram(cl_program p)
     return CL_SUCCESS;
 }
 
-void fixture_parent(unsigned child, unsigned parent, cl_int code)
-{ check(child < 4 && parent <= 4, "parent control"); parent_of[child] = parent; parent_code = code; }
+/* Admission comes from the program's device list alone: no ancestry query. */
 cl_int CL_API_CALL __wrap_clGetDeviceInfo(cl_device_id d, cl_device_info name, size_t cap, void *out,
                                           size_t *written)
 {
-    ++calls[PARENT];
-    check(name == CL_DEVICE_PARENT_DEVICE && cap == sizeof(cl_device_id) && out && written, "parent query");
-    unsigned i = 0;
-    while (i < 4 && d != &devices[i]) ++i;
-    check(i < 4, "parent query identity");
-    if (parent_code) return parent_code;
-    const cl_device_id parent = parent_of[i] == 4 ? NULL : &devices[parent_of[i]];
-    memcpy(out, &parent, sizeof parent); *written = sizeof parent;
-    return CL_SUCCESS;
+    (void)d; (void)name; (void)cap; (void)out; (void)written;
+    check(0, "unexpected device query"); return CL_INVALID_OPERATION;
 }
 
 static unsigned index_of(cl_context ctx, cl_device_id device)
@@ -217,12 +207,7 @@ cl_int CL_API_CALL __wrap_clBuildProgram(cl_program p, cl_uint count, const cl_d
     for (unsigned i = 0; i < count; ++i) {
         check(ids[i] == p->expected_ids[i], "build device identity/order");
         unsigned j = index_of(p->parent, ids[i]);
-        for (unsigned d = 0; d < 4; ++d)
-            if (ids[i] == &devices[d])
-                for (unsigned a = parent_of[d], level = 0; j == p->parent->count && a < 4 && level < 4; ++level) {
-                    j = index_of(p->parent, &devices[a]);
-                    a = parent_of[a];
-                }
+        if (p->meta == 8 && ids[i] == &devices[0]) j = 0; /* reported for the context device */
         check(j < p->parent->count, "unassociated device forwarded");
         p->options[j] = p->expected_options ? p->expected_options : "";
         p->states[j] = p->build_code ? CL_BUILD_ERROR : CL_BUILD_SUCCESS;
@@ -262,6 +247,7 @@ cl_int CL_API_CALL __wrap_clGetProgramInfo(cl_program p, cl_program_info name, s
         if (p->meta == 5) { *written = sizeof(cl_device_id); return CL_SUCCESS; }
         if (p->meta == 6) ids[1] = ids[0];
         if (p->meta == 7 && out) { *written = cap + 1; return CL_SUCCESS; }
+        if (p->meta == 8) ids[0] = &devices[0]; /* root reported for a sub-device context */
         return reply(cap, out, written, ids, ctx->count * sizeof *ids, _Alignof(cl_device_id));
     default: check(0, "wrong program information selector"); return CL_INVALID_VALUE;
     }
