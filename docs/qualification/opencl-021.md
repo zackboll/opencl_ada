@@ -235,6 +235,8 @@ closed, and partitions a sub-device again.
 
 ## Local qualification campaign
 
-The commit that introduces this record is the candidate. Its full campaign had
-not completed when the commit was made, so no campaign result is claimed here.
-The development runs above are not a substitute for it.
+No completed campaign is recorded in this revision, and the development runs
+above are not a substitute for one. A first campaign on the earlier candidate
+`7841c49bc9a4d1f770dc23f45ccdebc5c625175b` ended during the OpenCL 1.2 profile
+gate, without a completion marker or a recorded failure. Its cause is unknown,
+and its partial results are not claimed for this candidate.
