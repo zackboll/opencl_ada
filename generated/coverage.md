@@ -10,7 +10,7 @@ The inventory does not establish runtime coverage or device feature support.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1.0 | 66 | 56 | 7 | 3 | 50/55 | 197/314 |
 | 1.1 | 8 | 6 | 2 | 0 | 1/1 | 17/32 |
-| 1.2 | 15 | 5 | 8 | 2 | 2/9 | 23/91 |
+| 1.2 | 15 | 6 | 7 | 2 | 6/9 | 41/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 68 | 139 | 45 |
-| Types | 249 | 60 | 120 | 69 |
-| Constants | 1334 | 257 | 1008 | 69 |
+| Commands | 252 | 69 | 138 | 45 |
+| Types | 249 | 64 | 116 | 69 |
+| Constants | 1334 | 275 | 990 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -72,6 +72,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetEventInfo` → `OpenCL.Raw.Get_Event_Info` (CL_VERSION_1_0)
 - `clGetEventProfilingInfo` → `OpenCL.Raw.Get_Event_Profiling_Info` (CL_VERSION_1_0)
 - `clGetImageInfo` → `OpenCL.Raw.Get_Image_Info` (CL_VERSION_1_0)
+- `clGetKernelArgInfo` → `OpenCL.Raw.Get_Kernel_Arg_Info` (CL_VERSION_1_2)
 - `clGetKernelInfo` → `OpenCL.Raw.Get_Kernel_Info` (CL_VERSION_1_0)
 - `clGetKernelWorkGroupInfo` → `OpenCL.Raw.Get_Kernel_Work_Group_Info` (CL_VERSION_1_0)
 - `clGetMemObjectInfo` → `OpenCL.Raw.Get_Mem_Object_Info` (CL_VERSION_1_0)

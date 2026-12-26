@@ -390,6 +390,14 @@ cl_int CL_API_CALL __wrap_clGetMemObjectInfo(cl_mem m, cl_mem_info key, size_t n
     check(key == CL_MEM_CONTEXT, "memory selector");
     return reply(n, v, written, &m->context, sizeof m->context);
 }
+cl_int CL_API_CALL __wrap_clGetKernelArgInfo(cl_kernel k, cl_uint i, cl_kernel_arg_info key,
+                                           size_t n, void *v, size_t *written)
+{
+    (void)k; (void)i; (void)key; (void)n; (void)v; (void)written;
+    check(0, "unexpected clGetKernelArgInfo");
+    return CL_INVALID_OPERATION;
+}
+
 long __wrap_clCreateProgramWithBinary(void);
 long __wrap_clCreateProgramWithBinary(void) { check(0, "unexpected clCreateProgramWithBinary"); return 0; }
 
