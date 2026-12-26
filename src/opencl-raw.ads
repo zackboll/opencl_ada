@@ -379,6 +379,7 @@ package OpenCL.Raw is
    Mem_Map_Count : constant Mem_Info := 16#1104#;
    Map_Failure : constant Int := -12;
    Command_Map_Buffer : constant Command_Type := 16#11FB#;
+   Command_Map_Image : constant Command_Type := 16#11FC#;
    Command_Unmap_Mem_Object : constant Command_Type := 16#11FD#;
    Order_R : constant Channel_Order := 16#10B0#;
    Order_A : constant Channel_Order := 16#10B1#;
@@ -1186,6 +1187,38 @@ package OpenCL.Raw is
    --  @param Flags Map_Read, Map_Write, both, or Map_Write_Invalidate_Region alone.
    --  @param Offset Byte offset of the mapped region.
    --  @param Size Positive number of bytes to map.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return The mapped host address, or System.Null_Address on failure.
+
+   function Enqueue_Map_Image
+     (Item                    : Command_Queue;
+      Image                   : Mem;
+      Blocking_Map            : Bool;
+      Flags                   : Map_Flags;
+      Origin                  : access constant Size_T;
+      Region                  : access constant Size_T;
+      Image_Row_Pitch         : access Size_T;
+      Image_Slice_Pitch       : access Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event;
+      Errcode_Ret             : access Int) return System.Address
+     with Import, Convention => C, External_Name => "clEnqueueMapImage";
+   --  Enqueue an image map (core 1.0) and return the mapped host address. A
+   --  blocking map returns after the region is accessible; a nonblocking map's
+   --  address must not be used until the map command completes. Access stops
+   --  once a matching unmap is enqueued. The result is null on failure.
+   --  @param Item A live host command queue.
+   --  @param Image A live image in the queue's context.
+   --  @param Blocking_Map CL_TRUE or CL_FALSE.
+   --  @param Flags Map_Read, Map_Write, both, or Map_Write_Invalidate_Region alone.
+   --  @param Origin First of three native coordinates.
+   --  @param Region First of three native extents in pixels.
+   --  @param Image_Row_Pitch Required writable byte stride output.
+   --  @param Image_Slice_Pitch Writable slice stride; optional for ordinary 2D images.
    --  @param Num_Events_In_Wait_List Length of the native wait list.
    --  @param Event_Wait_List Null or access to the first contiguous event handle.
    --  @param Event_Ret Optional writable event handle storage.

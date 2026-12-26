@@ -58,6 +58,13 @@
     "excerpt": ["      I.Create_2D (Image, Context, Format, Width, Height, I.Read_Write, Result);", "      I.Close (Image, Result);"]
   },
   {
+    "id": "image_mapping", "title": "Map a pitched image rectangle", "milestone": 25,
+    "contract": "managed-image-mapping",
+    "description": "Read a mapped rectangle, update a smaller patch and verify every image byte. Repeat with scope cleanup and check access after closing both original owners.",
+    "note": "Image support and formats are optional. A successful map with an unsafe stride still needs unmapping. Map, synchronization and finalization may block indefinitely.",
+    "excerpt": ["      M.Map (Region, Queue, Image, 2, 1, 6, 4, M.Read_Write, Mapped);", "      --  Repeat from the original bytes, this time relying on scope cleanup."]
+  },
+  {
     "id": "image_operations", "title": "Fill and copy images on the device", "milestone": 18,
     "contract": "managed-image-operations",
     "description": "Fill two 8x6 RGBA images with typed colors, copy a patch from a buffer into one, copy a rectangle between the images, fill a corner, copy the result into a buffer and check every byte of the buffer and both images.",

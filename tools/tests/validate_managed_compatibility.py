@@ -78,7 +78,7 @@ OPTIONAL_WITNESSES = {
     "profiling-enabled": "profiling",
     # An optional device capability, independent of any core version floor.
     # Each image package needs its own operation-specific live witness.
-    "image-support": ("image", "image-operations", "image-arguments", "sampler"),
+    "image-support": ("image", "image-mapping", "image-operations", "image-arguments", "sampler"),
 }
 
 

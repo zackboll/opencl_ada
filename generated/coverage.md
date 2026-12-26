@@ -8,7 +8,7 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 56 | 7 | 3 | 50/55 | 197/314 |
+| 1.0 | 66 | 57 | 7 | 2 | 50/55 | 198/314 |
 | 1.1 | 8 | 6 | 2 | 0 | 1/1 | 17/32 |
 | 1.2 | 15 | 5 | 8 | 2 | 2/9 | 23/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 68 | 139 | 45 |
+| Commands | 252 | 69 | 139 | 44 |
 | Types | 249 | 60 | 120 | 69 |
-| Constants | 1334 | 257 | 1008 | 69 |
+| Constants | 1334 | 258 | 1007 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -54,6 +54,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clEnqueueFillBuffer` → `OpenCL.Raw.Enqueue_Fill_Buffer` (CL_VERSION_1_2)
 - `clEnqueueFillImage` → `OpenCL.Raw.Enqueue_Fill_Image` (CL_VERSION_1_2)
 - `clEnqueueMapBuffer` → `OpenCL.Raw.Enqueue_Map_Buffer` (CL_VERSION_1_0)
+- `clEnqueueMapImage` → `OpenCL.Raw.Enqueue_Map_Image` (CL_VERSION_1_0)
 - `clEnqueueMarkerWithWaitList` → `OpenCL.Raw.Enqueue_Marker_With_Wait_List` (CL_VERSION_1_2)
 - `clEnqueueNDRangeKernel` → `OpenCL.Raw.Enqueue_ND_Range_Kernel` (CL_VERSION_1_0)
 - `clEnqueueReadBuffer` → `OpenCL.Raw.Enqueue_Read_Buffer` (CL_VERSION_1_0)

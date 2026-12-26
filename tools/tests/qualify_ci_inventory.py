@@ -27,7 +27,7 @@ REQUIRED_SUITES = frozenset({
     "program_binary",  # Added by OPENCL-022.
     "abi", "argument", "async", "buffer", "buffer_mapping", "buffer_operation",
     "capability_r1", "context", "discovery", "event", "execution", "image",
-    "image_operation", "kernel", "program", "queue", "transfer",
+    "image_mapping", "image_operation", "kernel", "program", "queue", "transfer",
     # Added by OPENCL-020.
     "user_event",
 })

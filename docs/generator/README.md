@@ -302,3 +302,13 @@ every other pointer-to-pointer still fails closed.
 This brings the inventory to 68 commands, 60 registry types, 257 registry
 constants and 14 synthesized declarations. `unsigned char` moves from
 unsupported to deferred: it is a dependency of an emitted mapping.
+
+### OPENCL-025: image mapping
+
+`policy.POINTER_RESULTS` admits exactly `clEnqueueMapBuffer` and
+`clEnqueueMapImage`, and only for an unqualified single `void *` result.
+The latter adds one core 1.0 command and `CL_COMMAND_MAP_IMAGE` without
+new types or helpers. Const origin and extent pointers and writable pitch
+outputs use the existing native `size_t` lowering. The [ABI checks](../abi.md#image-mapping)
+are independent of the generated declaration inventory; neither establishes
+device image support. Regenerate with `python3 tools/generate_bindings.py`.

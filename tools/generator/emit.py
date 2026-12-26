@@ -172,6 +172,25 @@ MEMORY_DOCS["clEnqueueMapBuffer"] = [
     "@param Errcode_Ret Optional writable status storage.",
     "@return The mapped host address, or System.Null_Address on failure.",
 ]
+MEMORY_DOCS["clEnqueueMapImage"] = [
+    "Enqueue an image map (core 1.0) and return the mapped host address. A",
+    "blocking map returns after the region is accessible; a nonblocking map's",
+    "address must not be used until the map command completes. Access stops",
+    "once a matching unmap is enqueued. The result is null on failure.",
+    "@param Item A live host command queue.",
+    "@param Image A live image in the queue's context.",
+    "@param Blocking_Map CL_TRUE or CL_FALSE.",
+    "@param Flags Map_Read, Map_Write, both, or Map_Write_Invalidate_Region alone.",
+    "@param Origin First of three native coordinates.",
+    "@param Region First of three native extents in pixels.",
+    "@param Image_Row_Pitch Required writable byte stride output.",
+    "@param Image_Slice_Pitch Writable slice stride; optional for ordinary 2D images.",
+    "@param Num_Events_In_Wait_List Length of the native wait list.",
+    "@param Event_Wait_List Null or access to the first contiguous event handle.",
+    "@param Event_Ret Optional writable event handle storage.",
+    "@param Errcode_Ret Optional writable status storage.",
+    "@return The mapped host address, or System.Null_Address on failure.",
+]
 MEMORY_DOCS["clEnqueueUnmapMemObject"] = [
     "Enqueue an unmap (core 1.0) of an address returned by a map of Memory.",
     "Success means the command was accepted, not that the unmap completed.",
