@@ -3,9 +3,10 @@
 """OPENCL-023: only the named oracle diagnostic kills each mutant."""
 
 from pathlib import Path
-import re
 import resource
 import shutil
+import signal
+import subprocess
 from tempfile import TemporaryDirectory
 
 from qualify_abi_mutations import ROOT, run
@@ -61,8 +62,35 @@ MOCK = (
      "      Count := Read_Count", "unexpected kernel retain"),
     ("assign during observation", BODY, "Count := Read_Count",
      "if CL.Set_Kernel_Arg (Borrow (Owner), Index, 1, System.Null_Address) /= CL.Success then\n"
-     "         raise Program_Error; end if;\n      Count := Read_Count", "unexpected assignment"),
+     "         raise Program_Error; end if;\n      Count := Read_Count", "unexpected assignment or kernel identity"),
 )
+
+
+C_CHECKS = {"argument index forwarding", "argument index validation",
+            "unexpected kernel retain", "unexpected assignment or kernel identity"}
+
+
+def run_oracle(command, root, mode, diagnostic, timeout=30):
+    # Run the binary directly: a timeout or failed launch raises, and signal
+    # deaths cannot be confused with a program exiting with 128 + signal.
+    result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=timeout)
+    code = result.returncode
+    lines = [line for line in result.stderr.splitlines() if line]
+    if diagnostic is None:
+        accepted = code == 0
+    elif diagnostic in C_CHECKS:
+        # The C fixture aborts. GNAT can intercept SIGABRT and raise instead.
+        message = f"argument mock: {diagnostic}"
+        accepted = mode == "mock" and (
+            (code == -signal.SIGABRT and lines == [message]) or
+            (code == 1 and lines == [message, "raised PROGRAM_ERROR : unhandled signal"]))
+    else:
+        # Only the mock prints the label before raising Program_Error.
+        expected = [diagnostic] if mode == "mock" else []
+        accepted = code == 1 and lines == [*expected, f"raised PROGRAM_ERROR : {diagnostic}"]
+    if not accepted or (diagnostic is not None and result.stdout):
+        raise RuntimeError(f"{command}: unexpected oracle exit {code}; expected {diagnostic!r}\n"
+                           f"{result.stdout}{result.stderr}")
 
 
 def qualify(mode, cases):
@@ -82,8 +110,7 @@ def qualify(mode, cases):
             if path:
                 mutate(root, path, ((old, new),))
             run(["alr", "-n", "build", "--", f"-XKERNEL_ARGUMENT_INFO_TEST_MODE={mode}"], test)
-            run(["timeout", "30", f"./bin/kernel_argument_info_{mode}"], test,
-                re.escape(diagnostic) if diagnostic else None)
+            run_oracle([f"./bin/kernel_argument_info_{mode}"], test, mode, diagnostic)
             print(f"PASS: kernel argument info {mode}: {label}: {diagnostic or 'unmodified passed'}", flush=True)
             shutil.rmtree(root)
 

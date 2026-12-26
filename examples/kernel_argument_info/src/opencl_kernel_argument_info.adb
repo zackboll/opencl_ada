@@ -49,10 +49,14 @@ procedure OpenCL_Kernel_Argument_Info is
       end if;
    end Check;
 
+   type Property_Counts is record
+      Attempted, Verified, Unavailable, Capability_Skipped : Natural := 0;
+   end record;
+
    procedure Inspect
      (Kernel : K.Kernel; Index : K.Argument_Index; Name, Spelling : String;
       Space : A.Address_Space; Bits : OpenCL.Raw.Kernel_Arg_Type_Qualifier;
-      Missing : in out Natural; Mode : A.Access_Mode := A.No_Access_Qualifier)
+      Counts : in out Property_Counts; Mode : A.Access_Mode := A.No_Access_Qualifier)
    is
       Arg : constant R.Strings.Result := A.Argument_Name (Kernel, Index);
       Typ : constant R.Strings.Result := A.Argument_Type_Name (Kernel, Index);
@@ -62,14 +66,16 @@ procedure OpenCL_Kernel_Argument_Info is
 
       procedure Verify (Field : String; Result : R.Outcome; Matches : Boolean) is
       begin
+         Counts.Attempted := Counts.Attempted + 1;
          if A.Is_Unavailable (Result.Kind, Result.Status) then
-            Missing := Missing + 1;
+            Counts.Unavailable := Counts.Unavailable + 1;
             Put_Line ("    " & Name & ": " & Field & " unavailable (-19)");
          else
             Check (Field, Result);
             if not Matches then
                raise Program_Error with Name & ": unexpected " & Field;
             end if;
+            Counts.Verified := Counts.Verified + 1;
          end if;
       end Verify;
    begin
@@ -77,7 +83,7 @@ procedure OpenCL_Kernel_Argument_Info is
                 " " & (if Typ.Kind = R.Success then Typ.Value else "?") &
                 " " & (if Addr.Kind = R.Success then Addr.Value.Space'Image else "?") &
                 " " & (if Acc.Kind = R.Success then Acc.Value.Mode'Image else "?") &
-                " flags" & (if Flags.Kind = R.Success then Flags.Value.Native'Image else "?"));
+                " flags" & (if Flags.Kind = R.Success then Flags.Value.Native'Image else " ?"));
       Verify ("name", (Arg.Kind, Arg.Status), Arg.Kind = R.Success and then Arg.Value = Name);
       Verify ("type", (Typ.Kind, Typ.Status), Typ.Kind = R.Success and then Typ.Value = Spelling);
       Verify ("address", (Addr.Kind, Addr.Status), Addr.Kind = R.Success and then Addr.Value.Space = Space);
@@ -95,7 +101,7 @@ procedure OpenCL_Kernel_Argument_Info is
       Host_B : aliased constant B.Byte_Array := [for I in 0 .. N - 1 => B.Byte ((7 * I + 5) mod 256)];
       Host_Out : aliased B.Byte_Array := [0 .. N - 1 => 0];
       Images : constant OpenCL.Images.Flags.Result := OpenCL.Images.Supports_Images (Device);
-      Missing : Natural := 0;
+      Counts : Property_Counts;
       Result : R.Outcome;
       Assigned : K.Assignment_Result;
       Name : constant R.Strings.Result := D.Devices.Name (Device);
@@ -108,6 +114,7 @@ procedure OpenCL_Kernel_Argument_Info is
       Check ("create queue", Result);
       Put_Line (if Options = "" then "Without -cl-kernel-arg-info" else "With " & Options);
       Check ("image support", (Images.Kind, Images.Status));
+      Put_Line ("  Image support: " & Images.Value'Image);
       P.Create_From_Source (Program, Context, Source & (if Images.Value then Image_Source else ""), Result);
       Check ("create program", Result);
       Check ("build", P.Build (Program, [Device], Options));
@@ -116,29 +123,44 @@ procedure OpenCL_Kernel_Argument_Info is
       if K.Number_Of_Arguments (Kernel).Value /= 5 then
          raise Program_Error with "argument count";
       end if;
-      Inspect (Kernel, 0, "a", "uchar*", A.Global, 3, Missing);
-      Inspect (Kernel, 1, "b", "uchar*", A.Constant_Space, 1, Missing);
-      Inspect (Kernel, 2, "out", "uchar*", A.Global, 4, Missing);
-      Inspect (Kernel, 3, "bias", "int", A.Private_Space, 0, Missing);
-      Inspect (Kernel, 4, "scratch", "uchar*", A.Local, 0, Missing);
+      Inspect (Kernel, 0, "a", "uchar*", A.Global, 3, Counts);
+      Inspect (Kernel, 1, "b", "uchar*", A.Constant_Space, 1, Counts);
+      Inspect (Kernel, 2, "out", "uchar*", A.Global, 4, Counts);
+      Inspect (Kernel, 3, "bias", "int", A.Private_Space, 0, Counts);
+      Inspect (Kernel, 4, "scratch", "uchar*", A.Local, 0, Counts);
+      if Counts.Attempted /= 25 then
+         raise Program_Error with "incomplete mandatory argument observations";
+      end if;
       if Images.Value then
          declare
             Image_Kernel : K.Kernel;
          begin
             K.Create (Image_Kernel, Program, "images", Result);
             Check ("create image kernel", Result);
-            Inspect (Image_Kernel, 0, "src", "image2d_t", A.Global, 0, Missing, A.Read_Only);
-            Inspect (Image_Kernel, 1, "dst", "image2d_t", A.Global, 0, Missing, A.Write_Only);
+            Inspect (Image_Kernel, 0, "src", "image2d_t", A.Global, 0, Counts, A.Read_Only);
+            Inspect (Image_Kernel, 1, "dst", "image2d_t", A.Global, 0, Counts, A.Write_Only);
             K.Close (Image_Kernel, Result);
             Check ("close image kernel", Result);
          end;
       else
+         Counts.Capability_Skipped := 10;
          Put_Line ("  Image support unavailable; skipped image arguments");
       end if;
-      if Missing = 0 then
-         Put_Line ("  Introspection verified");
+      if Counts.Attempted /= (if Images.Value then 35 else 25)
+        or else Counts.Attempted + Counts.Capability_Skipped /= 35
+        or else Counts.Verified + Counts.Unavailable /= Counts.Attempted
+      then
+         raise Program_Error with "inconsistent metadata property counts";
+      end if;
+      Put_Line ("  Properties: attempted" & Counts.Attempted'Image &
+                ", verified" & Counts.Verified'Image & ", unavailable" & Counts.Unavailable'Image &
+                ", capability-skipped" & Counts.Capability_Skipped'Image);
+      if Counts.Unavailable /= 0 then
+         Put_Line ("  Introspection not fully qualified; unavailable properties:" & Counts.Unavailable'Image);
+      elsif Counts.Capability_Skipped /= 0 then
+         Put_Line ("  Introspection verified for non-image arguments only");
       else
-         Put_Line ("  Introspection not fully qualified; unavailable properties:" & Missing'Image);
+         Put_Line ("  Introspection verified");
       end if;
 
       B.Create (Input, Context, N, B.Read_Only, Result);

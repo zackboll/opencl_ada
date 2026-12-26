@@ -105,13 +105,9 @@ qualify_example() (
             printf '%s\n' "$output" | grep -Fq "$line"
         done
     elif [ "$2" = opencl_kernel_argument_info ]; then
-        printf '%s\n' "$output" | grep -Fxq 'Without -cl-kernel-arg-info'
-        printf '%s\n' "$output" | grep -Fxq 'With -cl-kernel-arg-info'
-        test "$(printf '%s\n' "$output" | grep -Fxc '  All 256 results match the CPU calculation')" = 2
-        test "$(printf '%s\n' "$output" | grep -Fxc 'Execution verified; every owner explicitly closed')" = 2
-        # The pinned PoCL and Oclgrind gates must actually observe metadata
-        # with the option. Do not require availability without it.
-        printf '%s\n' "$output" | sed -n '/^With -cl-kernel-arg-info$/,$p' | grep -Fxq '  Introspection verified'
+        # Recount the individual fields in each build, not the success markers.
+        # Both pinned runtimes also have to pass the image kernel consumer.
+        printf '%s\n' "$output" | python3 "$root/tools/tests/verify_argument_witness.py" --require-images
     elif [ "$2" = opencl_program_binaries ]; then
         printf '%s\n' "$output" | grep -Fq '  Device: '
         for line in '  Exported the binary and closed the source program' \

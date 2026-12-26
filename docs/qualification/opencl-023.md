@@ -46,11 +46,28 @@ image operation and user event fixtures also forbid the new import.
 
 `tools/tests/qualify_kernel_argument_info_mutations.py` runs separate ABI
 and mock controls plus 7 ABI and 20 behavioral mutants in disposable copies.
-Only a nonzero execution with the intended diagnostic counts as detection;
-compile failures do not count. Shard 3 runs it on both hosted architectures
+The runner executes each binary directly with a 30-second deadline. Ada
+rejections require exit 1 and the exact `PROGRAM_ERROR` diagnostic (plus the
+mock's label). Only the C fixture checks may instead abort: the exact fixture
+message must accompany `SIGABRT` or GNAT's exit 1 with `PROGRAM_ERROR :
+unhandled signal`. A timeout after printing the right text, launch or build
+failure, other signal, unrelated diagnostic or other exit cannot count as a
+detection. Shard 3 runs it on both hosted architectures
 using the existing compiler budget and scheduler. `alr test` includes the ABI
 and mock, and consumer qualification requires actual introspection with the
 option on the pinned runtimes, not just successful execution.
+
+Each build counts attempted, verified, unavailable and capability-skipped
+properties separately. All 25 non-image properties are mandatory. Only a
+negative image capability permits skipping the other 10, never missing
+metadata. `qualify_consumer.sh` calls `verify_argument_witness.py` to
+reconstruct the counts from individual argument rows and match the exact
+per-field `-19` reports, summary, computation and closure in each build.
+The pinned PoCL and Oclgrind gates require images and all 35 successes with
+the option. Without it, unavailable fields are permitted but omissions are
+not. `test_kernel_argument_info.py` exercises both rejection conventions,
+timeouts after diagnostics, incomplete or duplicate observations, false
+success markers, miscounts and inappropriate capability skips.
 
 ## Local Linux x86-64 observations
 
@@ -74,11 +91,16 @@ example, not a compatibility decision by the API. The optional AMD source
 probe failed at compilation (the driver's PCH referenced a missing Clang 17
 header); no GPU introspection result is claimed.
 
-Generator verification, previous Raw baselines through OPENCL-022, 130 Python
+Before R1, generator verification, previous Raw baselines through OPENCL-022, 130 Python
 tests, 15 compatibility inventory tests, the new ABI and 159 deterministic
 checks, kernel and argument ABI/mock/PoCL regressions, and 20 repetitions of
 the legacy compatibility gate passed locally. Focused builds used GNAT 16
 with `-gnata -gnatVa`. The existing kernel and argument unit sources and
-shared query implementation are unchanged. No older runtime or mutation
-results are counted as passes for this change. Follow the pull request for
-remaining gate results and architecture-specific hosted evidence.
+shared query implementation are unchanged. Stage B completed on reviewed
+commit `6ccc46a6317c4fa3983c9d68f5b6085db18c3fb6` (tree
+`631b44addfa4e606fc8413e82daeedd1efba24a7`). R1 leaves the resolver, ABI,
+kernel, argument, image-operation, sampler and user-event mutation suites
+and their inputs unchanged. Their Stage B passes remain applicable; the
+previous argument-info mutation and live consumer verdicts do not qualify
+R1. See [PR #28](https://github.com/zackboll/opencl_ada/pull/28) for exact
+R1 candidate identities, reruns and architecture-specific hosted evidence.
