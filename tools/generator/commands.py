@@ -19,6 +19,8 @@ def lower(registry, command):
     def parameter(param):
         if (command.name, param.name) == policy.SOURCE_PARAMETER:
             return lower_declarator(registry, param.type, source_pointer=policy.SOURCE_POINTER)
+        if (command.name, param.name) == policy.BINARY_PARAMETER:
+            return lower_declarator(registry, param.type, binary_pointer=policy.BINARY_POINTER)
         if param.type.kind == "callback":
             return lower_callback(registry, param.type)
         return lower_declarator(registry, param.type)
@@ -79,6 +81,8 @@ def emit(registry, command, name, types, overrides, callbacks=None):
     formals.claim("C character package", override="Interfaces")
     if command.name == policy.SOURCE_PARAMETER[0]:
         formals.claim("source element type", override=policy.SOURCE_POINTER)
+    if command.name == policy.BINARY_PARAMETER[0]:
+        formals.claim("binary element type", override=policy.BINARY_POINTER)
     for typename in sorted(set((callbacks or {}).values())):
         formals.claim(f"callback type {typename}", override=typename)
     params = []

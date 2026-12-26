@@ -56,7 +56,10 @@ def reports(registry, pins, emitted, dependencies):
                         for name, (ada, _) in sorted(policy.PROPERTY_KEYS.items())] +
                        ([{"ada": f"OpenCL.Raw.{policy.SOURCE_POINTER}", "kind": "source pointer element",
                           "for": ".".join(policy.SOURCE_PARAMETER)}]
-                        if policy.SOURCE_PARAMETER[0] in emitted["command"] else []),
+                        if policy.SOURCE_PARAMETER[0] in emitted["command"] else []) +
+                       ([{"ada": f"OpenCL.Raw.{policy.BINARY_POINTER}", "kind": "binary pointer element",
+                          "for": ".".join(policy.BINARY_PARAMETER)}]
+                        if policy.BINARY_PARAMETER[0] in emitted["command"] else []),
     }
     version_rows = {key: {} for key in versions}
     for kind, section, table in (("command", "commands", registry.commands), ("type", "types", registry.types),

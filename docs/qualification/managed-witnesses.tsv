@@ -96,3 +96,6 @@ Events.User_Events|Create Borrow State Complete Fail Close|user-events|user_even
 Events.User_Events|Execution_Status|user-events|user_event_live reads the pending status of an unsignaled owner; independent native queries confirm CL_SUBMITTED and exact terminal statuses through the borrowed identity.
 Events.User_Events|Finalize|user-events|user_event_live leaves an unsignaled event to scope exit and observes the gated marker terminate.
 Events.User_Events|Is_Open|user-event-detail|The live harness only observes it on a refused close; transitions are fixture-only.
+Programs.Binaries|Binary_Sizes Binary_Size Binary_Type|program-binary|program_binary_live queries the sizes and type of built and imported programs and compares the size with a native query.
+Programs.Binaries|Export_Binary|program-binary|program_binary_live compares the exported bytes with an independent native retrieval.
+Programs.Binaries|Create_From_Binary|program-binary|program_binary_live imports, builds and executes exported binaries, rejects garbage and checks context references.

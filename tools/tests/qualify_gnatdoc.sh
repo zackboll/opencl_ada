@@ -165,3 +165,13 @@ for phrase in 'PENDING USER EVENTS RESTRICT RELEASE' 'FINALIZATION TRIES TO FAIL
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed user events and their release restriction'
+page=$(grep -ilF '<h1>OpenCL.Programs.Binaries</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Binary_Limits Binary_Sizes Binary_Size Binary_Type Binary_Class Export_Binary Export_State Export_Result \
+              Create_From_Binary Creation_State Creation_Result Default_Max_Binary_Bytes Default_Max_Total_Bytes; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'BINARIES ARE NOT PORTABLE' 'opaque' 'released exactly once'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes managed program binaries and their portability limit'

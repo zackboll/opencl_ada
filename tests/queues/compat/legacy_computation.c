@@ -139,6 +139,14 @@ cl_command_queue CL_API_CALL clCreateCommandQueue(cl_context c, cl_device_id d,
     return &queue;
 }
 
+cl_program CL_API_CALL clCreateProgramWithBinary(cl_context c, cl_uint n, const cl_device_id *d, const size_t *lengths,
+                                               const unsigned char **binaries, cl_int *loaded, cl_int *status)
+{
+    (void)c; (void)n; (void)d; (void)lengths; (void)binaries; (void)loaded;
+    if (status) *status = CL_INVALID_OPERATION;
+    return NULL;
+}
+
 cl_program CL_API_CALL clCreateProgramWithSource(cl_context c, cl_uint n, const char **s,
                                                  const size_t *length, cl_int *status)
 {

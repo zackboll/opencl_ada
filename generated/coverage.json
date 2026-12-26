@@ -3,13 +3,13 @@
     {
       "commands": {
         "deferred": 7,
-        "generated": 55,
+        "generated": 56,
         "registered": 66,
-        "unsupported": 4
+        "unsupported": 3
       },
       "constants": {
-        "deferred": 74,
-        "generated": 195,
+        "deferred": 72,
+        "generated": 197,
         "registered": 314,
         "unsupported": 45
       },
@@ -52,8 +52,8 @@
         "unsupported": 2
       },
       "constants": {
-        "deferred": 66,
-        "generated": 20,
+        "deferred": 63,
+        "generated": 23,
         "registered": 91,
         "unsupported": 5
       },
@@ -2245,7 +2245,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Create_Program_With_Binary",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_context",
@@ -2264,8 +2264,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "pointer-to-pointer declarator",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "clCreateProgramWithBuiltInKernels": {
         "abi_annotations": {
@@ -24911,7 +24911,7 @@
         "status": "generated"
       },
       "CL_PROGRAM_BINARIES": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Program_Binaries",
         "expression": "0x1166",
         "form": "value",
         "group": "cl_device_info",
@@ -24923,11 +24923,11 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PROGRAM_BINARY_SIZES": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Program_Binary_Sizes",
         "expression": "0x1165",
         "form": "value",
         "group": "cl_device_info",
@@ -24939,8 +24939,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PROGRAM_BINARY_TYPE": {
         "ada": "OpenCL.Raw.Program_Binary_Type_Info",
@@ -24959,7 +24959,7 @@
         "status": "generated"
       },
       "CL_PROGRAM_BINARY_TYPE_COMPILED_OBJECT": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Program_Binary_Type_Compiled_Object",
         "expression": "0x1",
         "form": "value",
         "group": "cl_program_binary_type",
@@ -24971,8 +24971,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PROGRAM_BINARY_TYPE_EXECUTABLE": {
         "ada": "OpenCL.Raw.Program_Binary_Type_Executable",
@@ -25007,7 +25007,7 @@
         "status": "deferred"
       },
       "CL_PROGRAM_BINARY_TYPE_LIBRARY": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Program_Binary_Type_Library",
         "expression": "0x2",
         "form": "value",
         "group": "cl_program_binary_type",
@@ -25019,11 +25019,11 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PROGRAM_BINARY_TYPE_NONE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Program_Binary_Type_None",
         "expression": "0x0",
         "form": "value",
         "group": "cl_program_binary_type",
@@ -25035,8 +25035,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_PROGRAM_BUILD_GLOBAL_VARIABLE_TOTAL_SIZE": {
         "ada": null,
@@ -32835,8 +32835,8 @@
         ],
         "kind": "basetype",
         "membership": [],
-        "reason": "unsigned char: no ABI mapping for basetype unsigned char",
-        "status": "unsupported"
+        "reason": "used by an emitted mapping; no separate Ada declaration",
+        "status": "deferred"
       },
       "unsigned int": {
         "ada": null,
@@ -32950,27 +32950,32 @@
       "ada": "OpenCL.Raw.Source_Char_Pointer",
       "for": "clCreateProgramWithSource.strings",
       "kind": "source pointer element"
+    },
+    {
+      "ada": "OpenCL.Raw.Binary_Byte_Pointer",
+      "for": "clCreateProgramWithBinary.binaries",
+      "kind": "binary pointer element"
     }
   ],
   "target": "GNAT/Linux C ABI with OpenCL ICD; qualification recorded separately",
   "totals": {
     "commands": {
       "deferred": 139,
-      "generated": 67,
+      "generated": 68,
       "registered": 252,
-      "unsupported": 46
+      "unsupported": 45
     },
     "constants": {
-      "deferred": 1013,
-      "generated": 252,
+      "deferred": 1008,
+      "generated": 257,
       "registered": 1334,
       "unsupported": 69
     },
     "types": {
-      "deferred": 119,
+      "deferred": 120,
       "generated": 60,
       "registered": 249,
-      "unsupported": 70
+      "unsupported": 69
     }
   }
 }

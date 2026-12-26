@@ -37,6 +37,7 @@ preserved and there is no implicit fallback.
 | [`OpenCL.Images.Operations`](../src/opencl-images-operations.ads) | Synchronous device `Copy`, typed `Fill`, `Copy_To_Buffer` and `Copy_From_Buffer` for managed images |
 | [`OpenCL.Events.User_Events`](../src/opencl-events-user_events.ads) | Limited `User_Event` owner: `Create`, `Is_Open`, `Borrow`, `State`, `Execution_Status`, `Complete`, `Fail`, `Close` |
 | [`OpenCL.Programs`](../src/opencl-programs.ads) | Limited source program owner, four program metadata queries, synchronous `Build`, and three per-device build queries |
+| [`OpenCL.Programs.Binaries`](../src/opencl-programs-binaries.ads) | Binary sizes and type, bounded export for a selected device, and creation from a binary for a selected device |
 | [`OpenCL.Kernels`](../src/opencl-kernels.ads) | Limited named kernel owner, six kernel information queries, and five explicit-device work-group queries |
 
 Discovery never chooses a platform or device on the caller's behalf. Device
@@ -844,6 +845,120 @@ Separate queries do not form an atomic snapshot. Bounds constrain Ada
 allocations and retrieval attempts; they cannot stop an in-process ICD from
 violating its buffer contract, blocking, or allocating memory internally.
 See the [program qualification record](qualification/opencl-008.md).
+
+## Managed program binaries
+
+`OpenCL.Programs.Binaries` is a child of the source program API. It reuses the
+limited `Program` owner: there is no second owner type, and `Build`, the build
+queries, `Close`, finalization and kernel creation are unchanged.
+
+Binaries are opaque bytes. They are copied byte for byte, embedded zeros
+included, and are never interpreted, rewritten, compressed or checked. They
+are **not portable**: do not assume another device, implementation, driver,
+compiler or architecture accepts one. The package keeps no cache and defines
+no serialization format.
+
+### Queries
+
+`Binary_Sizes` returns every associated device with its size, in
+`CL_PROGRAM_DEVICES` order; `Binary_Size` selects one. Zero means the runtime
+offers no binary. `Binary_Type` (OpenCL 1.2) reports `No_Binary`,
+`Compiled_Object`, `Library`, `Executable` or `Unrecognized` with the exact
+native value. `Executable` describes the binary, not this program's build
+state: PoCL and Oclgrind report it for an imported program that has not been
+built. Before any successful build, PoCL rejects the size query with
+`CL_INVALID_PROGRAM` (`-44`) while Oclgrind and AMD return zero sizes; the
+binding preserves whichever happens.
+
+After a build for only some devices, runtimes also differ in the devices a
+program lists. PoCL keeps both context devices with a zero size for the unbuilt
+one; AMD 3590.0 narrows the list to the built device. A selected device that is
+no longer listed is `Invalid_Argument`.
+
+The device list and the sizes are separate native queries, so a size is only
+meaningful with the list it was read under. Both size queries read the list,
+then the sizes, then the list again, and publish only when the two lists name
+the same devices in the same order. A changed list is retried as a whole within
+`Limits.Max_Attempts`, then reported as `Retry_Exhausted`; `Binary_Size` picks
+its device from the confirmed list by identity, not by an earlier position. A
+change that is undone between the two list reads cannot be detected, and the
+result describes the program only at the time of the query.
+
+### Export
+
+`Export_Binary` writes into caller storage with any lower bound. `State`
+distinguishes a local rejection, a failed native query, `Binary_Unavailable`
+and `Exported`. The destination is written only for `Exported`, and only its
+first `Length` elements.
+
+The native retrieval call takes an array of destination pointers, one per
+associated device, with no capacity for any of them. The specification lets a
+null pointer skip a device, but PoCL 5.0 and 6.0 crash on a null destination
+for an available binary. The binding therefore allocates a destination for
+**every** nonzero size, and passes null only where the size is zero. Each
+attempt:
+
+1. reads the device list and sizes, then reads both again and requires them to
+   agree; only then is `Binary_Unavailable` reported or the limits applied to
+   every size;
+2. retrieves all available binaries;
+3. reads the sizes and device list again, and abandons the attempt if either
+   moved, so buffers from a stale snapshot are never passed to the runtime;
+4. retrieves again, with a differently prefilled buffer for the selected one;
+5. reads the sizes and device list once more.
+
+A change in sizes, device order or device count seen by these reads is retried
+within `Limits.Max_Attempts` (3), then reported as `Retry_Exhausted`. A failed
+or malformed retrieval call is reported as it is, without a retry, even if a
+concurrent change caused it. With unchanged metadata, any difference between
+the two retrievals, including a byte the runtime never wrote, is
+`Inconsistent_Response`; a runtime that serializes differently on consecutive
+calls therefore cannot be exported. Short or unwritten counts, unwritten sizes
+and a rewritten pointer slot are rejected the same way.
+
+Retrieval has no capacity argument. These checks narrow the window in which
+sizes can go stale but cannot close it: they cannot stop a runtime, or a
+concurrent build of the same program, from writing past a buffer. Synchronize
+the owner.
+
+### Limits
+
+`Binary_Limits` bounds one binary (64 MiB by default) and the temporary binary
+bytes of one call (256 MiB). An export counts every available binary plus the
+verification copy of the selected one. `Information` bounds the device count,
+metadata bytes and attempts. The destination must hold the whole binary;
+nothing is truncated.
+
+### Creation and ownership
+
+`Create_From_Binary` creates for exactly one explicitly selected device, after
+checking it against the context's device list. It requires an empty owner, an
+open context and nonempty bytes, and copies them for the native call. The
+program is not built. The `Raw` import keeps the complete multi-device form.
+
+`Creation_Result` keeps the creation status, the per-device binary status and
+any cleanup status apart. A status is present only if the runtime wrote it.
+
+| Native reply | `State` | Owner | A non-null handle is |
+| --- | --- | --- | --- |
+| success, handle, binary status success | `Created` | holds it | published |
+| `CL_INVALID_BINARY` as either status, with a failing creation status | `Binary_Rejected` | unchanged | released once |
+| any other failing creation status | `Creation_Failed` | unchanged | released once |
+| success, but no handle or no successful binary status | `Contradictory_Response` | unchanged | released once |
+| creation status never written | `Contradictory_Response` | unchanged | released once |
+
+**Conservative cleanup.** The specification returns null on failure. AMD
+3590.0 returns a live program together with `CL_INVALID_BINARY`: it has a
+reference count of one and holds a context reference until released. This API
+therefore releases, exactly once, every non-null handle it does not publish.
+This differs from the other managed creators, which leave a contradictory
+handle alone. A refused release is reported in `Cleanup`, is not retried, and
+leaves that reference behind.
+
+An imported program holds its own native context attachment and outlives the
+Ada context owner. A failed `Build` preserves the owner, its status and log.
+
+See the [OPENCL-022 record](qualification/opencl-022.md).
 
 ## Managed kernels and work-group metadata
 

@@ -285,3 +285,20 @@ are two formal names that avoid hiding the `Context` and `Event` subtype marks.
 No new lowering rule is required. This brings the inventory to 67 commands, 60
 registry types, 252 registry constants and 13 synthesized declarations.
 `clSetEventCallback` is not selected.
+
+### OPENCL-022: program binaries
+
+Select `clCreateProgramWithBinary`, `CL_PROGRAM_BINARY_SIZES`,
+`CL_PROGRAM_BINARIES` and the three remaining OpenCL 1.2
+`CL_PROGRAM_BINARY_TYPE_*` values. `clGetProgramInfo`,
+`clGetProgramBuildInfo`, `CL_PROGRAM_BINARY_TYPE`, the executable type value
+and `CL_INVALID_BINARY` were already emitted and are unchanged.
+
+One lowering rule is added, restricted to the `binaries` parameter of this one
+command and to the exact declarator `const unsigned char **`: it becomes
+`access Binary_Byte_Pointer`, a thin pointer to read-only
+`Interfaces.C.unsigned_char`. It is the only lowered use of `unsigned char`;
+every other pointer-to-pointer still fails closed.
+This brings the inventory to 68 commands, 60 registry types, 257 registry
+constants and 14 synthesized declarations. `unsigned char` moves from
+unsupported to deferred: it is a dependency of an emitted mapping.

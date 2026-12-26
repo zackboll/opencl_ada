@@ -317,6 +317,11 @@ package OpenCL.Raw is
    Device_Queue_Properties : constant Device_Info := 16#102A#;
    Program_Binary_Type_Info : constant Program_Build_Info := 16#1184#;
    Program_Binary_Type_Executable : constant Program_Binary_Type := 16#4#;
+   Program_Binary_Sizes : constant Program_Info := 16#1165#;
+   Program_Binaries : constant Program_Info := 16#1166#;
+   Program_Binary_Type_None : constant Program_Binary_Type := 16#0#;
+   Program_Binary_Type_Compiled_Object : constant Program_Binary_Type := 16#1#;
+   Program_Binary_Type_Library : constant Program_Binary_Type := 16#2#;
    Event_Command_Queue : constant Event_Info := 16#11D0#;
    Event_Command_Type : constant Event_Info := 16#11D1#;
    Event_Reference_Count : constant Event_Info := 16#11D2#;
@@ -462,6 +467,11 @@ package OpenCL.Raw is
      with Convention => C;
    --  A thin pointer to read-only source bytes. The native pointer slots
    --  themselves are not const in the pinned declaration.
+
+   type Binary_Byte_Pointer is access constant Interfaces.C.unsigned_char
+     with Convention => C;
+   --  A thin pointer to read-only opaque binary bytes. The native
+   --  pointer slots themselves are not const in the pinned declaration.
 
    type Context_Notify is access procedure
      (Errinfo      : access constant Interfaces.C.char;
@@ -754,6 +764,30 @@ package OpenCL.Raw is
      (Item : Program) return Int
      with Import, Convention => C, External_Name => "clRetainProgram";
    --  Acquire one native program reference on success.
+
+   function Create_Program_With_Binary
+     (On_Context    : Context;
+      Num_Devices   : UInt;
+      Device_List   : access constant Device_ID;
+      Lengths       : access constant Size_T;
+      Binaries      : access Binary_Byte_Pointer;
+      Binary_Status : access Int;
+      Errcode_Ret   : access Int) return Program
+     with Import, Convention => C, External_Name => "clCreateProgramWithBinary";
+   --  Create one program reference from device-specific binaries (core 1.0).
+   --  Device_List, Lengths and Binaries each address Num_Devices contiguous
+   --  elements in the same order. Binaries are opaque bytes, not C strings.
+   --  Binary_Status is null or addresses Num_Devices writable statuses.
+   --  Errcode_Ret is optional. The specification returns null on failure, but
+   --  some runtimes return a live reference with an error; release it.
+   --  @param On_Context The native parent context.
+   --  @param Num_Devices Number of devices, at least 1.
+   --  @param Device_List Access to the first of Num_Devices identities.
+   --  @param Lengths Access to the first of Num_Devices native byte counts.
+   --  @param Binaries Access to the first of Num_Devices binary pointers.
+   --  @param Binary_Status Optional per-device load statuses.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return The program handle, or null on failure.
 
    function Release_Program
      (Item : Program) return Int

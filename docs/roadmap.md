@@ -106,3 +106,9 @@ OPENCL-020 adds managed user events (`clCreateUserEvent`,
 background signaling workers, timeouts, cancellation and OpenCL 2.x
 dependencies remain out of scope, and the binding does not track which owners
 have commands waiting on a user event.
+
+OPENCL-022 adds managed program binary export and single-device import.
+Automatic program caches, cache invalidation, portable serialization, managed
+multi-device import, separate compilation and linking, intermediate-language
+programs, specialization constants, asynchronous builds and OpenCL 2.x/3.x
+optional features remain out of scope.

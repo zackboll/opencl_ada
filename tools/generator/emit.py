@@ -345,6 +345,21 @@ PROGRAM_DOCS = {
                                  "Lengths is null or points to Count contiguous native size_t values.",
                                  "A null Lengths or zero element selects NUL-terminated input.",
                                  "Errcode_Ret is optional; keep all storage live through the call."],
+    "clCreateProgramWithBinary": [
+        "Create one program reference from device-specific binaries (core 1.0).",
+        "Device_List, Lengths and Binaries each address Num_Devices contiguous",
+        "elements in the same order. Binaries are opaque bytes, not C strings.",
+        "Binary_Status is null or addresses Num_Devices writable statuses.",
+        "Errcode_Ret is optional. The specification returns null on failure, but",
+        "some runtimes return a live reference with an error; release it.",
+        "@param On_Context The native parent context.",
+        "@param Num_Devices Number of devices, at least 1.",
+        "@param Device_List Access to the first of Num_Devices identities.",
+        "@param Lengths Access to the first of Num_Devices native byte counts.",
+        "@param Binaries Access to the first of Num_Devices binary pointers.",
+        "@param Binary_Status Optional per-device load statuses.",
+        "@param Errcode_Ret Optional writable status storage.",
+        "@return The program handle, or null on failure."],
     "clRetainProgram": ["Acquire one native program reference on success."],
     "clReleaseProgram": ["Release one native program reference."],
     "clBuildProgram": ["Device_List and Options are nullable under the native contract.",
@@ -467,7 +482,7 @@ def raw(registry, pins):
     callbacks = {}
     for name in policy.COMMANDS:
         for param in registry.commands[name].parameters:
-            required.update(dep for dep in type_references(param.type) if dep in {"void", "char"})
+            required.update(dep for dep in type_references(param.type) if dep in {"void", "char", "unsigned char"})
             if param.type.kind != "callback":
                 continue
             key = (name, param.name)
@@ -637,6 +652,16 @@ def raw(registry, pins):
                   "     with Convention => C;",
                   "   --  A thin pointer to read-only source bytes. The native pointer slots",
                   "   --  themselves are not const in the pinned declaration."]
+
+    if policy.BINARY_PARAMETER[0] in policy.COMMANDS:
+        if not any(p.name == policy.BINARY_PARAMETER[1]
+                   for p in registry.commands[policy.BINARY_PARAMETER[0]].parameters):
+            raise RegistryError("missing selected binary pointer parameter")
+        binary_pointer = ns.claim("binary pointer element", override=policy.BINARY_POINTER)
+        lines += ["", f"   type {binary_pointer} is access constant Interfaces.C.unsigned_char",
+                  "     with Convention => C;",
+                  "   --  A thin pointer to read-only opaque binary bytes. The native",
+                  "   --  pointer slots themselves are not const in the pinned declaration."]
 
     for ada, decl in callbacks.items():
         lines.append("")

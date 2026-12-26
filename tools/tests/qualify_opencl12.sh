@@ -105,6 +105,7 @@ live contexts context CONTEXT
 live queues queue QUEUE --legacy-only
 live buffers buffer BUFFER --legacy-only --oclgrind-21.10
 live programs program PROGRAM
+live program_binaries program_binary PROGRAM_BINARY
 live kernels kernel KERNEL --oclgrind-21.10
 live arguments argument ARGUMENT
 live execution execution EXECUTION

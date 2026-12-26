@@ -39,3 +39,4 @@ sampler|NOT_EXECUTED|NOT_EXECUTED|image_kernel_live/image_kernel_live|Added afte
 sampler-detail|NOT_EXECUTED|NOT_EXECUTED|-/-|Sampler finalization and the open predicate are fixture-only; no live witness is claimed.
 user-events|NOT_EXECUTED|NOT_EXECUTED|user_event_live/user_event_live|Added after the retained COMPAT-003 runs; OPENCL-020 local PoCL and Oclgrind results are in opencl-020.md and are not promoted into these runs.
 user-event-detail|NOT_EXECUTED|NOT_EXECUTED|-/-|The open predicate and refused-release containment are fixture-only; no live witness is claimed.
+program-binary|NOT_EXECUTED|NOT_EXECUTED|program_binary_live/program_binary_live|Added after the retained COMPAT-003 runs; OPENCL-022 local PoCL and Oclgrind results are in opencl-022.md and are not promoted into these runs.

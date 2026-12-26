@@ -1,0 +1,11 @@
+name = "opencl_program_binaries"
+description = "Standalone OpenCL program binary export, import and execution example"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_program_binaries"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

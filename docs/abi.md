@@ -386,6 +386,19 @@ unsigned `Command_Type`.
 the prototypes, representations, constants and full-width status forwarding
 against the pinned `cl.h`. See the [OPENCL-020 record](qualification/opencl-020.md).
 
+### Program binaries
+
+`clCreateProgramWithBinary` (core 1.0) is `Create_Program_With_Binary`:
+context, `UInt` device count, read-only device array, read-only native `size_t`
+array, `access Binary_Byte_Pointer` to the pointer array, and two nullable
+`access Int` outputs for the per-device and creation statuses.
+`clGetProgramInfo` returns `CL_PROGRAM_BINARY_SIZES` as a `size_t` array and
+fills `CL_PROGRAM_BINARIES` through an array of caller pointers.
+`cl_program_binary_type` is an unsigned 32-bit value.
+[`program_binary_oracle.c`](../tests/program_binaries/abi/program_binary_oracle.c)
+checks prototypes, strides, constants, full-width counts and signed statuses
+against the pinned `cl.h`.
+
 ## NDRange enqueue
 
 The generated `Enqueue_ND_Range_Kernel` directly imports

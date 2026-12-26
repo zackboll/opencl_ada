@@ -15,7 +15,8 @@ diagnostics, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
 explicit kernel, marker and barrier dependencies, per-command completion and
 profiling, and managed user events let the application decide when dependent
-commands may start. For the initial release, target an **OpenCL 1.2 or newer device**
+commands may start. A built program's device-specific binary can be exported and
+imported again without recompiling the source. For the initial release, target an **OpenCL 1.2 or newer device**
 with a compatible Linux ICD loader and an online compiler for source kernels.
 The legacy path does not require any OpenCL 2.x exports. The managed baseline
 has been exercised on Oclgrind 21.10 (an OpenCL 1.2 simulator) and PoCL 6.0
@@ -286,6 +287,26 @@ the original Buffer owner is safe after assignment. Check `Assignment` and
 `Arguments_Ready` is bookkeeping, not a signature or launch check. See the
 [argument contracts](docs/architecture.md#managed-kernel-arguments).
 
+### Reuse a compiled program
+
+The [program binaries example](examples/program_binaries/src/opencl_program_binaries.adb)
+builds a source program, exports the selected device's binary, closes the
+program, creates a new one from those bytes and checks all 256 results:
+
+```sh
+cd examples/program_binaries
+OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run
+```
+
+`OpenCL.Programs.Binaries` provides `Binary_Sizes`, `Binary_Size`,
+`Binary_Type`, `Export_Binary` and `Create_From_Binary`; the imported program
+is built with `Programs.Build`. Limits default to 64 MiB per binary and 256 MiB
+per call. **A binary is specific to what produced it**: do not assume another
+device, driver, compiler or architecture accepts it, and keep the source as a
+fallback. This is not a program cache. See the
+[binary contracts](docs/architecture.md#managed-program-binaries) and the
+[qualification record](docs/qualification/opencl-022.md).
+
 ### Run a managed kernel
 
 Run the complete [vector-addition example](examples/vector_add/src/opencl_vector_add.adb)
@@ -441,7 +462,8 @@ not a claim of complete support for any OpenCL version. See the
 [image qualification record](docs/qualification/opencl-017.md),
 [image operation qualification record](docs/qualification/opencl-018.md),
 [sampler qualification record](docs/qualification/opencl-019.md),
-[user event qualification record](docs/qualification/opencl-020.md) and
+[user event qualification record](docs/qualification/opencl-020.md),
+[program binary qualification record](docs/qualification/opencl-022.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 
 See [CI qualification](docs/qualification/opencl-ci-001.md) for the native
