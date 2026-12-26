@@ -79,6 +79,14 @@ package OpenCL.Raw is
 
    type Kernel_Info is new Interfaces.Unsigned_32;
    --  Selector for the type and layout of kernel information.
+   type Kernel_Arg_Info is new Interfaces.Unsigned_32;
+   --  Selector for one kernel argument's metadata.
+   type Kernel_Arg_Address_Qualifier is new Interfaces.Unsigned_32;
+   --  Native argument address space.
+   type Kernel_Arg_Access_Qualifier is new Interfaces.Unsigned_32;
+   --  Native argument access qualifier.
+   type Kernel_Arg_Type_Qualifier is new Interfaces.Unsigned_64;
+   --  Full native bitfield of argument type qualifiers.
    type Kernel_Work_Group_Info is new Interfaces.Unsigned_32;
    --  Selector for per-device kernel work-group information.
    type Float is new Interfaces.C.C_float;
@@ -296,6 +304,24 @@ package OpenCL.Raw is
    Kernel_Reference_Count : constant Kernel_Info := 16#1192#;
    Kernel_Context : constant Kernel_Info := 16#1193#;
    Kernel_Program : constant Kernel_Info := 16#1194#;
+   Kernel_Arg_Info_Not_Available : constant Int := -19;
+   Kernel_Arg_Address_Qualifier_Info : constant Kernel_Arg_Info := 16#1196#;
+   Kernel_Arg_Access_Qualifier_Info : constant Kernel_Arg_Info := 16#1197#;
+   Kernel_Arg_Type_Name : constant Kernel_Arg_Info := 16#1198#;
+   Kernel_Arg_Type_Qualifier_Info : constant Kernel_Arg_Info := 16#1199#;
+   Kernel_Arg_Name : constant Kernel_Arg_Info := 16#119A#;
+   Kernel_Arg_Address_Global : constant Kernel_Arg_Address_Qualifier := 16#119B#;
+   Kernel_Arg_Address_Local : constant Kernel_Arg_Address_Qualifier := 16#119C#;
+   Kernel_Arg_Address_Constant : constant Kernel_Arg_Address_Qualifier := 16#119D#;
+   Kernel_Arg_Address_Private : constant Kernel_Arg_Address_Qualifier := 16#119E#;
+   Kernel_Arg_Access_Read_Only : constant Kernel_Arg_Access_Qualifier := 16#11A0#;
+   Kernel_Arg_Access_Write_Only : constant Kernel_Arg_Access_Qualifier := 16#11A1#;
+   Kernel_Arg_Access_Read_Write : constant Kernel_Arg_Access_Qualifier := 16#11A2#;
+   Kernel_Arg_Access_None : constant Kernel_Arg_Access_Qualifier := 16#11A3#;
+   Kernel_Arg_Type_None : constant Kernel_Arg_Type_Qualifier := 0;
+   Kernel_Arg_Type_Const : constant Kernel_Arg_Type_Qualifier := 16#1#;
+   Kernel_Arg_Type_Restrict : constant Kernel_Arg_Type_Qualifier := 16#2#;
+   Kernel_Arg_Type_Volatile : constant Kernel_Arg_Type_Qualifier := 16#4#;
    Kernel_Attributes : constant Kernel_Info := 16#1195#;
    Kernel_Work_Group_Size : constant Kernel_Work_Group_Info := 16#11B0#;
    Kernel_Compile_Work_Group_Size : constant Kernel_Work_Group_Info := 16#11B1#;
@@ -858,6 +884,21 @@ package OpenCL.Raw is
       Param_Value          : System.Address;
       Param_Value_Size_Ret : access Size_T) return Int
      with Import, Convention => C, External_Name => "clGetKernelInfo";
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+
+   function Get_Kernel_Arg_Info
+     (Item                 : Kernel;
+      Arg_Index            : UInt;
+      Param_Name           : Kernel_Arg_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetKernelArgInfo";
+   --  Zero-based argument index. Metadata may be unavailable even on OpenCL 1.2.
    --  For a size query, pass zero and System.Null_Address and request the
    --  byte count via Param_Value_Size_Ret. For a value query, supply writable
    --  storage of at least Param_Value_Size bytes with the required alignment

@@ -186,7 +186,7 @@ def render_api(raw, directory, source, info):
             "OpenCL.Contexts", "OpenCL.Command_Queues", "OpenCL.Buffers", "OpenCL.Buffers.Mapping", "OpenCL.Images",
             "OpenCL.Images.Operations",
             "OpenCL.Samplers", "OpenCL.Programs", "OpenCL.Programs.Binaries",
-            "OpenCL.Kernels", "OpenCL.Execution"}),
+            "OpenCL.Kernels", "OpenCL.Kernels.Argument_Info", "OpenCL.Execution"}),
         ("Events, asynchronous execution and transfers", lambda name: name.startswith("OpenCL.Events")),
     )
     lists = []

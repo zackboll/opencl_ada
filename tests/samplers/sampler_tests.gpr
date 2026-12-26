@@ -49,7 +49,7 @@ project Sampler_Tests is
                "-Wl,--wrap=clEnqueueWriteImage", "-Wl,--wrap=clFinish", "-Wl,--wrap=clFlush",
                "-Wl,--wrap=clGetCommandQueueInfo", "-Wl,--wrap=clGetContextInfo", "-Wl,--wrap=clGetDeviceIDs",
                "-Wl,--wrap=clGetDeviceInfo", "-Wl,--wrap=clGetEventInfo", "-Wl,--wrap=clGetEventProfilingInfo",
-               "-Wl,--wrap=clGetImageInfo", "-Wl,--wrap=clGetKernelInfo", "-Wl,--wrap=clGetKernelWorkGroupInfo",
+               "-Wl,--wrap=clGetImageInfo", "-Wl,--wrap=clGetKernelArgInfo", "-Wl,--wrap=clGetKernelInfo", "-Wl,--wrap=clGetKernelWorkGroupInfo",
                "-Wl,--wrap=clGetMemObjectInfo", "-Wl,--wrap=clGetPlatformIDs", "-Wl,--wrap=clGetPlatformInfo",
                "-Wl,--wrap=clGetProgramBuildInfo", "-Wl,--wrap=clGetProgramInfo", "-Wl,--wrap=clGetSamplerInfo",
                "-Wl,--wrap=clGetSupportedImageFormats", "-Wl,--wrap=clReleaseCommandQueue",

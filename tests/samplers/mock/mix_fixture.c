@@ -166,6 +166,14 @@ cl_context CL_API_CALL __wrap_clCreateContext(const cl_context_properties *p, cl
 }
 cl_int CL_API_CALL __wrap_clReleaseContext(cl_context c)
 { check(c && c->refs, "release context"); --c->refs; return CL_SUCCESS; }
+cl_int CL_API_CALL __wrap_clGetKernelArgInfo(cl_kernel k, cl_uint i, cl_kernel_arg_info key,
+                                           size_t n, void *v, size_t *written)
+{
+    (void)k; (void)i; (void)key; (void)n; (void)v; (void)written;
+    check(0, "unexpected clGetKernelArgInfo");
+    return CL_INVALID_OPERATION;
+}
+
 void __wrap_clCreateProgramWithBinary(void);
 void __wrap_clCreateProgramWithBinary(void) { check(0, "unexpected clCreateProgramWithBinary"); }
 

@@ -51,6 +51,11 @@ command = ["sh", "run.sh"]
 
 [[actions]]
 type = "test"
+directory = "tests/kernel_argument_info"
+command = ["sh", "run.sh"]
+
+[[actions]]
+type = "test"
 directory = "tests/arguments"
 command = ["sh", "run.sh"]
 

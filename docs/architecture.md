@@ -38,6 +38,7 @@ preserved and there is no implicit fallback.
 | [`OpenCL.Events.User_Events`](../src/opencl-events-user_events.ads) | Limited `User_Event` owner: `Create`, `Is_Open`, `Borrow`, `State`, `Execution_Status`, `Complete`, `Fail`, `Close` |
 | [`OpenCL.Programs`](../src/opencl-programs.ads) | Limited source program owner, four program metadata queries, synchronous `Build`, and three per-device build queries |
 | [`OpenCL.Programs.Binaries`](../src/opencl-programs-binaries.ads) | Binary sizes and type, bounded export for a selected device, and creation from a binary for a selected device |
+| [`OpenCL.Kernels.Argument_Info`](../src/opencl-kernels-argument_info.ads) | Optional names, type spellings and lossless qualifier observations on an existing kernel |
 | [`OpenCL.Kernels`](../src/opencl-kernels.ads) | Limited named kernel owner, six kernel information queries, and five explicit-device work-group queries |
 
 Discovery never chooses a platform or device on the caller's behalf. Device
@@ -1006,6 +1007,50 @@ from device-wide limits. Preferred multiples and memory use depend on the
 implementation; these observations alone cannot establish that an NDRange
 is valid. See the [selector availability notes](abi.md#kernel-information-and-work-group-information)
 and [kernel qualification record](qualification/opencl-009.md).
+
+## Managed kernel argument introspection
+
+`OpenCL.Kernels.Argument_Info` borrows the existing limited kernel during
+one query. Synchronize access and closure as for its parent. Each operation
+checks the open state locally and validates the zero-based `Argument_Index`
+against `CL_KERNEL_NUM_ARGS` without narrowing. An out-of-range index (including
+any index for a zero-argument kernel) is `Invalid_Argument` without a native
+status. A native `CL_INVALID_ARG_INDEX` instead remains `Runtime_Failure`
+with status -49. `Is_Unavailable (Reply.Kind, Reply.Status)` tests for
+`Runtime_Failure` with `CL_KERNEL_ARG_INFO_NOT_AVAILABLE` (-19), not for an
+invalid index, a missing loader symbol or an arbitrary failure.
+
+The OpenCL 1.2 entry point does not promise that information was retained.
+Pass `-cl-kernel-arg-info` explicitly to `Programs.Build` to request it for
+source compilation. Absence of the option does not imply absence of metadata.
+The binding never builds, changes options, caches results or queries a
+second program. Properties are separate observations, not a snapshot.
+
+`Discovery.Limits.Max_Information_Bytes` bounds each native buffer, including
+the count and terminators. `Argument_Name` and `Argument_Type_Name` use the
+shared bounded string reader: no zero-byte reply, missing final NUL or
+interior NUL; a single NUL represents an empty string. Return all preceding
+bytes, without trimming or interpreting them. Confirm a shorter fill at the
+shorter capacity. Retry `CL_INVALID_VALUE` only on confirmed growth. Apply
+`Max_Attempts` and the byte limit again, reporting `Retry_Exhausted` or
+`Resource_Limit` rather than truncating. No binding can contain a driver
+writing outside the provided storage.
+
+Fixed values (including the count) require two matching exact-width replies
+into buffers initialized to zero and all ones respectively. This detects
+consistent partial or missing writes without reserving any native value.
+Contradictions are `Inconsistent_Response`; a native failure on either read
+preserves its status. This fixed check is independent of string retries.
+`Address_Qualifier` and `Access_Qualifier` preserve the 32-bit `Native` value
+alongside the decoded space or mode. `Unknown_Access` differs from a reported
+`No_Access_Qualifier`. `Type_Qualifiers` returns the complete 64-bit `Native`
+mask, three independent Booleans and the remaining `Unknown_Bits`.
+
+Metadata neither validates an Ada representation nor supplies structure
+layout, vector alignment or ABI size. Qualifiers are not memory ownership
+guarantees. No query assigns, retains, releases or enqueues. `Set_Argument`,
+`Arguments_Ready` and execution do not call these queries or require them to
+succeed. See [OPENCL-023 qualification](qualification/opencl-023.md).
 
 ## Managed kernel arguments
 

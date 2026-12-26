@@ -416,3 +416,14 @@ and non-null optional pointers, writable event output separate from dependency
 storage, exact native statuses, and `CL_COMMAND_NDRANGE_KERNEL`. The local-memory
 capacity selector returns `cl_ulong`, not `size_t`. The system loader symbol
 is checked separately from linker interposition.
+
+### Kernel argument metadata (OpenCL 1.2)
+
+`clGetKernelArgInfo` takes a kernel, `cl_uint` index, `cl_kernel_arg_info`
+selector, native `size_t`, writable `void *` and `size_t *`, returning signed
+`cl_int`. Selectors and address/access qualifiers are `cl_uint`, not C enums;
+type qualifiers are a `cl_bitfield` (`cl_ulong`). The independent C11 oracle
+in `tests/kernel_argument_info/abi` checks the pinned prototype including
+`CL_API_CALL`, layouts, all selected constants, full-width argument passing
+and signed status return against the generated Ada import. Availability of
+this loader symbol says nothing about a particular program's metadata.

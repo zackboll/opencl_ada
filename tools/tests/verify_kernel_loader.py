@@ -4,7 +4,7 @@
 
 from ctypes import CDLL
 
-SYMBOLS = ("clCreateKernel", "clRetainKernel", "clReleaseKernel", "clGetKernelInfo", "clGetKernelWorkGroupInfo")
+SYMBOLS = ("clCreateKernel", "clRetainKernel", "clReleaseKernel", "clGetKernelInfo", "clGetKernelArgInfo", "clGetKernelWorkGroupInfo")
 
 if __name__ == "__main__":
     loader = CDLL("libOpenCL.so.1")
