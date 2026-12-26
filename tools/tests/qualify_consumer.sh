@@ -147,6 +147,20 @@ qualify_example() (
         printf '%s\n' "$output" | grep -Fxq '  User event signaled; dependent commands completed'
         printf '%s\n' "$output" | grep -Fxq '  All 256 results match the independent CPU calculation'
         printf '%s\n' "$output" | grep -Fxq 'User event graph verified; every owner released'
+    elif [ "$2" = opencl_device_partitioning ]; then
+        printf '%s\n' "$output" | grep -Fq '  Device: '
+        if printf '%s\n' "$output" | grep -Fxq 'Device partitioning verified; every owner released'; then
+            for line in '  Maximum sub-devices: ' '  Partition schemes: ' '  Created '; do
+                printf '%s\n' "$output" | grep -Fq "$line"
+            done
+            for index in 1 2; do
+                printf '%s\n' "$output" | grep -Fxq "  Sub-device $index: all 256 results match the independent CPU calculation"
+            done
+        else
+            # An explicit capability limitation is a valid, distinct outcome.
+            printf '%s\n' "$output" | grep -Fxq 'NOT_SUPPORTED: no device can be partitioned equally or by counts; nothing was computed'
+            printf '%s\n' 'NOT_SUPPORTED: device partitioning example reported a capability limitation'
+        fi
     elif [ "$2" = opencl_async_transfers ]; then
         printf '%s\n' "$output" | grep -Fxq '  Graph submitted: 2 nonblocking writes -> kernel -> nonblocking read'
         printf '%s\n' "$output" | grep -Fxq '  All 256 results match the independent CPU calculation'
@@ -176,6 +190,7 @@ qualify_example "$root/examples/user_events" opencl_user_events
 qualify_example "$root/examples/image_objects" opencl_image_objects
 qualify_example "$root/examples/image_operations" opencl_image_operations
 qualify_example "$root/examples/image_kernels" opencl_image_kernels
+qualify_example "$root/examples/device_partitioning" opencl_device_partitioning
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -184,7 +199,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer buffer_operations:opencl_buffer_operations buffer_mapping:opencl_buffer_mapping programs:opencl_managed_program program_binaries:opencl_program_binaries kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers user_events:opencl_user_events image_objects:opencl_image_objects image_operations:opencl_image_operations image_kernels:opencl_image_kernels; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer buffer_operations:opencl_buffer_operations buffer_mapping:opencl_buffer_mapping programs:opencl_managed_program program_binaries:opencl_program_binaries kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers user_events:opencl_user_events image_objects:opencl_image_objects image_operations:opencl_image_operations image_kernels:opencl_image_kernels device_partitioning:opencl_device_partitioning; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

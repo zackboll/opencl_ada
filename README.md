@@ -16,7 +16,9 @@ bounded synchronous or asynchronous NDRange execution. Managed events support
 explicit kernel, marker and barrier dependencies, per-command completion and
 profiling, and managed user events let the application decide when dependent
 commands may start. A built program's device-specific binary can be exported and
-imported again without recompiling the source. For the initial release, target an **OpenCL 1.2 or newer device**
+imported again without recompiling the source. Supported devices can be partitioned into managed
+sub-devices that work with the same contexts, queues, programs and kernels.
+For the initial release, target an **OpenCL 1.2 or newer device**
 with a compatible Linux ICD loader and an online compiler for source kernels.
 The legacy path does not require any OpenCL 2.x exports. The managed baseline
 has been exercised on Oclgrind 21.10 (an OpenCL 1.2 simulator) and PoCL 6.0
@@ -430,6 +432,27 @@ runtimes block in `Flush` behind an unsignaled event. See the
 [user event contract](docs/architecture.md#managed-user-events) and the
 [qualification record](docs/qualification/opencl-020.md).
 
+### Partition a device into sub-devices
+
+The [device partitioning example](examples/device_partitioning/src/opencl_device_partitioning.adb)
+prints a device's advertised capabilities, creates two sub-devices, computes on
+each through the managed context, queue, program and kernel APIs, and releases
+them with a checked `Close`.
+
+```sh
+(cd examples/device_partitioning && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+```
+
+Partitioning is optional. A device that advertises no usable scheme is reported
+as `NOT_SUPPORTED`, and no other scheme is tried on your behalf. `Sub_Devices`
+is a limited owner: borrowing an identity retains nothing, and Ada values do not
+extend native lifetimes. A sub-device is a non-event object, so do not close or
+finalize its owner while any command waits on an unsignaled user event.
+Build programs for the devices `Programs.Associated_Devices` reports and run on
+sub-device queues. The tested PoCL versions report the root in the program's
+device list, not on the queues. See the [partitioning contract](docs/architecture.md#sub-device-identities-in-contexts-and-programs)
+and the [qualification record](docs/qualification/opencl-021.md).
+
 ## Development
 
 `OpenCL.Raw` is generated from pinned Khronos inputs. Only the committed
@@ -463,6 +486,7 @@ not a claim of complete support for any OpenCL version. See the
 [image operation qualification record](docs/qualification/opencl-018.md),
 [sampler qualification record](docs/qualification/opencl-019.md),
 [user event qualification record](docs/qualification/opencl-020.md),
+[device partitioning qualification record](docs/qualification/opencl-021.md),
 [program binary qualification record](docs/qualification/opencl-022.md) and
 [roadmap](docs/roadmap.md) for maintenance and planned ABI work.
 

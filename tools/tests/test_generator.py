@@ -1241,6 +1241,60 @@ class PinnedRegistryTests(unittest.TestCase):
         # Event callbacks remain outside the selection.
         self.assertNotIn("clSetEventCallback", emitted["command"])
 
+    # OPENCL-021: device partitioning.
+
+    def test_partition_command_signatures_and_membership(self):
+        for name, lowered in (
+            ("clCreateSubDevices", ["Device_ID", "access constant Device_Partition_Property", "UInt",
+                                    "access Device_ID", "access UInt"]),
+            ("clRetainDevice", ["Device_ID"]), ("clReleaseDevice", ["Device_ID"]),
+        ):
+            with self.subTest(name=name):
+                cmd = self.api.commands[name]
+                self.assertIn(("suffix", "CL_API_SUFFIX__VERSION_1_2"), cmd.annotations)
+                self.assertEqual([m.owner for m in self.api.memberships["command", name]
+                                  if m.kind == "feature" and m.action == "require"], ["CL_VERSION_1_2"])
+                result, args = commands.lower(self.api, cmd)
+                self.assertEqual(result.render(policy.TYPES), "Int")
+                self.assertEqual([a.render(policy.TYPES) for a in args], lowered)
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        self.assertEqual([emitted["command"][n] for n in ("clCreateSubDevices", "clRetainDevice", "clReleaseDevice")],
+                         ["Create_Sub_Devices", "Retain_Device", "Release_Device"])
+        self.assertIn('External_Name => "clCreateSubDevices"', ada)
+        self.assertNotIn("clCreateSubDevicesEXT", emitted["command"])
+
+    def test_partition_word_is_signed_pointer_width_and_affinity_is_unsigned_64(self):
+        self.assertEqual(resolve(self.api, "cl_device_partition_property"),
+                         (NativeInteger("Interfaces.C.ptrdiff_t", signed_pointer=True),
+                          ("intptr_t", "cl_device_partition_property")))
+        self.assertEqual(resolve(self.api, "cl_device_affinity_domain"),
+                         (Scalar(64, False, 8),
+                          ("uint64_t", "cl_ulong", "cl_bitfield", "cl_device_affinity_domain")))
+        ada, _, _ = emit.raw(self.api, self.pins)
+        self.assertIn("type Device_Partition_Property is new Intptr_T;", ada)
+        self.assertIn("type Device_Affinity_Domain is new Interfaces.Unsigned_64;", ada)
+
+    def test_partition_constants_and_membership(self):
+        ada, emitted, _ = emit.raw(self.api, self.pins)
+        expected = {
+            "Device_Info": {"CL_DEVICE_PARENT_DEVICE": 0x1042, "CL_DEVICE_PARTITION_MAX_SUB_DEVICES": 0x1043,
+                            "CL_DEVICE_PARTITION_PROPERTIES": 0x1044, "CL_DEVICE_PARTITION_AFFINITY_DOMAIN": 0x1045,
+                            "CL_DEVICE_PARTITION_TYPE": 0x1046, "CL_DEVICE_REFERENCE_COUNT": 0x1047},
+            "Device_Partition_Property": {
+                "CL_DEVICE_PARTITION_EQUALLY": 0x1086, "CL_DEVICE_PARTITION_BY_COUNTS": 0x1087,
+                "CL_DEVICE_PARTITION_BY_COUNTS_LIST_END": 0, "CL_DEVICE_PARTITION_BY_AFFINITY_DOMAIN": 0x1088},
+            "Device_Affinity_Domain": {
+                f"CL_DEVICE_AFFINITY_DOMAIN_{n}": 1 << bit for bit, n in enumerate(
+                    ("NUMA", "L4_CACHE", "L3_CACHE", "L2_CACHE", "L1_CACHE", "NEXT_PARTITIONABLE"))},
+            "Int": {"CL_DEVICE_PARTITION_FAILED": -18, "CL_INVALID_DEVICE_PARTITION_COUNT": -68},
+        }
+        for ada_type, values in expected.items():
+            for name, value in values.items():
+                with self.subTest(name=name):
+                    self.assertEqual(evaluate(self.api.constants[name], self.api.constants)[0], value)
+                    self.assertIn(f"{emitted['enum'][name]} : constant {ada_type} := ", ada)
+                    self.assertIn("CL_VERSION_1_2", [m.owner for m in self.api.memberships["enum", name]])
+
     def test_image_operation_constants(self):
         ada, emitted, _ = emit.raw(self.api, self.pins)
         for name, line, owner in (

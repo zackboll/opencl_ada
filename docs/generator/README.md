@@ -302,3 +302,11 @@ every other pointer-to-pointer still fails closed.
 This brings the inventory to 68 commands, 60 registry types, 257 registry
 constants and 14 synthesized declarations. `unsigned char` moves from
 unsupported to deferred: it is a dependency of an emitted mapping.
+
+### OPENCL-021: device partitioning
+
+On the OPENCL-022 baseline, select `clCreateSubDevices`, `clRetainDevice` and
+`clReleaseDevice`, six device selectors, four partition properties, six affinity
+bits and two errors. The partition property word is signed and pointer-sized;
+the affinity bitfield is unsigned and 64 bits. The integrated inventory is 71
+commands, 62 registry types, 275 constants and 14 synthesized declarations.

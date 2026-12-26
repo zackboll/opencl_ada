@@ -19,7 +19,7 @@ class InventoryFixtures(unittest.TestCase):
 
     def test_positive(self):
         inventory = validate(self.managed, self.evidence)
-        self.assertEqual(len(inventory), 224)
+        self.assertEqual(len(inventory), 241)
         self.assertEqual(inventory["Images.Create_2D"]["minimum_core"], "1.2")
         self.assertIn("image-support", inventory["Images.Read"]["requirements"])
         self.assertIn("clRetainMemObject", inventory["Buffers.Mapping.Map#1"]["commands"])

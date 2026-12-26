@@ -205,13 +205,24 @@ jobs:
       - name: Repeat deterministic user event scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/user_events/bin/user_event_mock || exit; done
+      - name: Repeat deterministic device partitioning scenarios 20 times
+        run: |
+          for i in $(seq 20); do timeout -k 5 30 ./tests/partitioning/bin/partitioning_mock || exit; done
+      - name: Require equal and by-counts partitioning on the native runtime
+        env:
+          OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
+        run: |
+          timeout -k 5 90 ./tests/partitioning/bin/partitioning_live --require-equally-and-counts
+          cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
+              tests/qualification/opencl12_partitioning.c -lOpenCL -o "$RUNNER_TEMP/opencl12_partitioning"
+          timeout -k 5 45 "$RUNNER_TEMP/opencl12_partitioning"
       - name: Repeat deterministic asynchronous execution scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/execution/bin/execution_mock --async || exit; done
       - name: Repeat deferred host-memory transfer scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/transfers/bin/transfer_mock || exit; done
-      - name: Build the Ada-only distribution and run all twenty independent Alire consumers
+      - name: Build the Ada-only distribution and run all twenty-one independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh
@@ -249,7 +260,8 @@ jobs:
             30125a91dafe63105aae116c9adb25f5a50799fc \
             48bca2ca8aab5580f8fb92925e3f9fceb576e266 \
             dcb038c22b04d87efe9f21ccac50314c68d03cbc \
-            35eb562d7f3ae0131ecbcf6c26cc35e35fbedeab
+            35eb562d7f3ae0131ecbcf6c26cc35e35fbedeab \
+            aef7c798d97a21d6e3b05a12ca63a79f3f3e1365
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

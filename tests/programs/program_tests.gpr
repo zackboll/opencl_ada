@@ -33,7 +33,8 @@ project Program_Tests is
             for Default_Switches ("Ada") use Program_Wrappers &
               ("-pthread", "-Wl,--wrap=clCreateContext", "-Wl,--wrap=clRetainContext",
                "-Wl,--wrap=clReleaseContext", "-Wl,--wrap=clCreateCommandQueue",
-               "-Wl,--wrap=clReleaseCommandQueue", "-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clReleaseMemObject");
+               "-Wl,--wrap=clReleaseCommandQueue", "-Wl,--wrap=clCreateBuffer", "-Wl,--wrap=clReleaseMemObject",
+               "-Wl,--wrap=clGetDeviceInfo");
          when "live" =>
             null;
       end case;

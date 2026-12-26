@@ -51,7 +51,10 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clCreateSampler": "Create_Sampler", "clRetainSampler": "Retain_Sampler",
             "clReleaseSampler": "Release_Sampler", "clGetSamplerInfo": "Get_Sampler_Info",
             # OPENCL-020: application-controlled user events (core 1.1).
-            "clCreateUserEvent": "Create_User_Event", "clSetUserEventStatus": "Set_User_Event_Status"}
+            "clCreateUserEvent": "Create_User_Event", "clSetUserEventStatus": "Set_User_Event_Status",
+            # OPENCL-021: device partitioning and sub-device references (core 1.2).
+            "clCreateSubDevices": "Create_Sub_Devices", "clRetainDevice": "Retain_Device",
+            "clReleaseDevice": "Release_Device"}
 # Buffer and image commands that enqueue work: same queue and event-output naming.
 BUFFER_ENQUEUES = ("clEnqueueCopyBuffer", "clEnqueueFillBuffer", "clEnqueueReadBufferRect",
                    "clEnqueueWriteBufferRect", "clEnqueueCopyBufferRect",
@@ -87,7 +90,9 @@ TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_channel_order": "Channel_Order", "cl_channel_type": "Channel_Type",
          "cl_image_info": "Image_Info", "cl_image_format": "Image_Format", "cl_image_desc": "Image_Desc",
          "cl_sampler": "Sampler", "cl_sampler_info": "Sampler_Info",
-         "cl_addressing_mode": "Addressing_Mode", "cl_filter_mode": "Filter_Mode"}
+         "cl_addressing_mode": "Addressing_Mode", "cl_filter_mode": "Filter_Mode",
+         "cl_device_partition_property": "Device_Partition_Property",
+         "cl_device_affinity_domain": "Device_Affinity_Domain"}
 
 # Exact record shapes qualified against cl.h and cl_ext.h. The lowering takes
 # member spelling, ordering, scalar representation and extent from the registry.
@@ -166,6 +171,7 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateSampler", "filter_mode"): "Filtering",
                **{(name, "sampler"): "Item" for name in
                   ("clRetainSampler", "clReleaseSampler", "clGetSamplerInfo")},
+               ("clRetainDevice", "device"): "Item", ("clReleaseDevice", "device"): "Item",
                # User-event formals that would hide the Context and Event subtype marks.
                ("clCreateUserEvent", "context"): "On_Context", ("clSetUserEventStatus", "event"): "Item",
                **{(name, "event"): "Event_Ret" for name in
@@ -460,6 +466,25 @@ CONSTANTS = {
     "CL_SAMPLER_FILTER_MODE": ("Sampler_Filter_Mode", "cl_sampler_info"),
     # OPENCL-020: the command type reported by a user event (core 1.1).
     "CL_COMMAND_USER": ("Command_User", "cl_command_type"),
+    # OPENCL-021: the core 1.2 partitioning inventory.
+    "CL_DEVICE_PARENT_DEVICE": ("Device_Parent_Device", "cl_device_info"),
+    "CL_DEVICE_PARTITION_MAX_SUB_DEVICES": ("Device_Partition_Max_Sub_Devices", "cl_device_info"),
+    "CL_DEVICE_PARTITION_PROPERTIES": ("Device_Partition_Properties", "cl_device_info"),
+    "CL_DEVICE_PARTITION_AFFINITY_DOMAIN": ("Device_Partition_Affinity_Domain", "cl_device_info"),
+    "CL_DEVICE_PARTITION_TYPE": ("Device_Partition_Type", "cl_device_info"),
+    "CL_DEVICE_REFERENCE_COUNT": ("Device_Reference_Count", "cl_device_info"),
+    "CL_DEVICE_PARTITION_EQUALLY": ("Device_Partition_Equally", "cl_device_partition_property"),
+    "CL_DEVICE_PARTITION_BY_COUNTS": ("Device_Partition_By_Counts", "cl_device_partition_property"),
+    "CL_DEVICE_PARTITION_BY_COUNTS_LIST_END": ("Device_Partition_By_Counts_List_End", "cl_device_partition_property"),
+    "CL_DEVICE_PARTITION_BY_AFFINITY_DOMAIN": ("Device_Partition_By_Affinity_Domain", "cl_device_partition_property"),
+    "CL_DEVICE_AFFINITY_DOMAIN_NUMA": ("Device_Affinity_NUMA", "cl_device_affinity_domain"),
+    "CL_DEVICE_AFFINITY_DOMAIN_L4_CACHE": ("Device_Affinity_L4_Cache", "cl_device_affinity_domain"),
+    "CL_DEVICE_AFFINITY_DOMAIN_L3_CACHE": ("Device_Affinity_L3_Cache", "cl_device_affinity_domain"),
+    "CL_DEVICE_AFFINITY_DOMAIN_L2_CACHE": ("Device_Affinity_L2_Cache", "cl_device_affinity_domain"),
+    "CL_DEVICE_AFFINITY_DOMAIN_L1_CACHE": ("Device_Affinity_L1_Cache", "cl_device_affinity_domain"),
+    "CL_DEVICE_AFFINITY_DOMAIN_NEXT_PARTITIONABLE": ("Device_Affinity_Next_Partitionable", "cl_device_affinity_domain"),
+    "CL_DEVICE_PARTITION_FAILED": ("Device_Partition_Failed", "cl_int"),
+    "CL_INVALID_DEVICE_PARTITION_COUNT": ("Invalid_Device_Partition_Count", "cl_int"),
 }
 
 # A second, typed use of a single registry definition (not a second enum).

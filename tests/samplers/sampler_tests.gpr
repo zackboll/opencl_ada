@@ -57,7 +57,8 @@ project Sampler_Tests is
                "-Wl,--wrap=clReleaseMemObject", "-Wl,--wrap=clReleaseProgram", "-Wl,--wrap=clReleaseSampler",
                "-Wl,--wrap=clRetainCommandQueue", "-Wl,--wrap=clRetainMemObject", "-Wl,--wrap=clRetainSampler",
                "-Wl,--wrap=clSetKernelArg", "-Wl,--wrap=clWaitForEvents",
-               "-Wl,--wrap=clCreateUserEvent", "-Wl,--wrap=clSetUserEventStatus");
+               "-Wl,--wrap=clCreateUserEvent", "-Wl,--wrap=clSetUserEventStatus",
+               "-Wl,--wrap=clCreateSubDevices", "-Wl,--wrap=clRetainDevice", "-Wl,--wrap=clReleaseDevice");
          when "live" =>
             null;
       end case;

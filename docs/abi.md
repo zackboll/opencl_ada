@@ -58,7 +58,8 @@ Managed code links directly only to core OpenCL 1.2 or earlier exports. The
 the mapping imports `clEnqueueMapBuffer` and `clEnqueueUnmapMemObject` and the
 other four managed image object imports are core 1.0. The deprecated
 `clCreateImage2D` and `clCreateImage3D` are Raw-only and never linked by the
-managed library. The generated Raw declarations remain intact:
+managed library. The device partitioning imports `clCreateSubDevices`,
+`clRetainDevice` and `clReleaseDevice` are core 1.2. The generated Raw declarations remain intact:
 calling `OpenCL.Raw.Create_Command_Queue_With_Properties` directly still
 requires its core 2.0 export. Merely using other Raw declarations does not.
 
@@ -398,6 +399,25 @@ fills `CL_PROGRAM_BINARIES` through an array of caller pointers.
 [`program_binary_oracle.c`](../tests/program_binaries/abi/program_binary_oracle.c)
 checks prototypes, strides, constants, full-width counts and signed statuses
 against the pinned `cl.h`.
+
+## Device partitioning commands
+
+`clCreateSubDevices`, `clRetainDevice` and `clReleaseDevice` (core 1.2) are
+generated as `Create_Sub_Devices`, `Retain_Device` and `Release_Device`.
+`cl_device_partition_property` is `intptr_t`: `Device_Partition_Property` is a
+distinct **signed** pointer-width derivation of `Intptr_T`, and the property
+list is an `access constant` pointer to its first word.
+`cl_device_affinity_domain` is `cl_bitfield`: `Device_Affinity_Domain` is an
+**unsigned 64-bit** type. They are separate representations and are qualified
+separately. `Out_Devices` and `Num_Devices_Ret` are nullable.
+
+The six `Device_Info` selectors 0x1042 to 0x1047, the four property constants
+(`Device_Partition_By_Counts_List_End` is zero), the six affinity bits and the
+errors -18 and -68 are generated. `cl_ext_device_fission` declarations are not
+selected.
+[`partitioning_oracle.c`](../tests/partitioning/abi/partitioning_oracle.c)
+checks these against the pinned `cl.h`. See the
+[OPENCL-021 record](qualification/opencl-021.md).
 
 ## NDRange enqueue
 

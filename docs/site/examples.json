@@ -121,6 +121,18 @@
     "excerpt": ["      U.Create (Start, Context, Result); Check (\"user event\", Result);", "      T.Copy_Result (Read, Host, Result); Check (\"copy result\", Result);"]
   },
   {
+    "id": "device_partitioning",
+    "title": "Compute on sub-devices",
+    "milestone": 21,
+    "contract": "device-partitioning-and-sub-devices",
+    "description": "Print a device's partition capabilities, create two managed sub-devices, verify their parent and compute units, run a kernel on each and compare every byte with a CPU calculation.",
+    "note": "Partitioning is optional, and an unsupported device is reported as NOT_SUPPORTED. Borrowing retains nothing. Do not release sub-devices while commands wait on an unsignaled user event.",
+    "excerpt": [
+      "         S.Partition_Equally (Sub_Devices, Device, Half, Result);",
+      "      Put_Line (\"Device partitioning verified; every owner released\");"
+    ]
+  },
+  {
     "id": "async_execution", "title": "Launch an asynchronous kernel graph", "milestone": 13,
     "contract": "managed-asynchronous-execution",
     "description": "Launch two kernels on same-context queues, explicitly flush the producer, and queue the consumer with the producer event as a dependency. Wait for the consumer and verify the computed bytes and sentinels.",

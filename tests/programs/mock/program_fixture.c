@@ -14,6 +14,7 @@ WRAP(clCreateContext); WRAP(clRetainContext); WRAP(clReleaseContext);
 WRAP(clCreateCommandQueue); WRAP(clReleaseCommandQueue); WRAP(clCreateBuffer); WRAP(clReleaseMemObject);
 WRAP(clCreateProgramWithSource); WRAP(clRetainProgram); WRAP(clReleaseProgram);
 WRAP(clBuildProgram); WRAP(clGetProgramInfo); WRAP(clGetProgramBuildInfo);
+WRAP(clGetDeviceInfo);
 #undef WRAP
 
 static struct _cl_platform_id { int tag; } platform;
@@ -177,6 +178,14 @@ cl_int CL_API_CALL __wrap_clReleaseProgram(cl_program p)
     return CL_SUCCESS;
 }
 
+/* Admission comes from the program's device list alone: no ancestry query. */
+cl_int CL_API_CALL __wrap_clGetDeviceInfo(cl_device_id d, cl_device_info name, size_t cap, void *out,
+                                          size_t *written)
+{
+    (void)d; (void)name; (void)cap; (void)out; (void)written;
+    check(0, "unexpected device query"); return CL_INVALID_OPERATION;
+}
+
 static unsigned index_of(cl_context ctx, cl_device_id device)
 {
     for (unsigned i = 0; i < ctx->count; ++i) if (ctx->ids[i] == device) return i;
@@ -198,6 +207,7 @@ cl_int CL_API_CALL __wrap_clBuildProgram(cl_program p, cl_uint count, const cl_d
     for (unsigned i = 0; i < count; ++i) {
         check(ids[i] == p->expected_ids[i], "build device identity/order");
         unsigned j = index_of(p->parent, ids[i]);
+        if (p->meta == 8 && ids[i] == &devices[0]) j = 0; /* reported for the context device */
         check(j < p->parent->count, "unassociated device forwarded");
         p->options[j] = p->expected_options ? p->expected_options : "";
         p->states[j] = p->build_code ? CL_BUILD_ERROR : CL_BUILD_SUCCESS;
@@ -237,6 +247,7 @@ cl_int CL_API_CALL __wrap_clGetProgramInfo(cl_program p, cl_program_info name, s
         if (p->meta == 5) { *written = sizeof(cl_device_id); return CL_SUCCESS; }
         if (p->meta == 6) ids[1] = ids[0];
         if (p->meta == 7 && out) { *written = cap + 1; return CL_SUCCESS; }
+        if (p->meta == 8) ids[0] = &devices[0]; /* root reported for a sub-device context */
         return reply(cap, out, written, ids, ctx->count * sizeof *ids, _Alignof(cl_device_id));
     default: check(0, "wrong program information selector"); return CL_INVALID_VALUE;
     }

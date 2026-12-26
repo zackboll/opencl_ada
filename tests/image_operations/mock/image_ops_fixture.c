@@ -510,3 +510,4 @@ FORBID(clRetainKernel) FORBID(clRetainMemObject) FORBID(clRetainProgram) FORBID(
 FORBID(clWaitForEvents) FORBID(clCreateImage2D) FORBID(clCreateImage3D)
 FORBID(clCreateSampler) FORBID(clRetainSampler) FORBID(clReleaseSampler) FORBID(clGetSamplerInfo)
 FORBID(clCreateUserEvent) FORBID(clSetUserEventStatus)
+FORBID(clCreateSubDevices) FORBID(clRetainDevice) FORBID(clReleaseDevice)

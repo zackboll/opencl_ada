@@ -456,3 +456,7 @@ REJECT(cl_int, clRetainCommandQueue, (cl_command_queue), CL_INVALID_OPERATION)
 REJECT(cl_event, clCreateUserEvent, (cl_context, cl_int *), NULL)
 REJECT(cl_int, clSetUserEventStatus, (cl_event, cl_int), CL_INVALID_OPERATION)
 REJECT(cl_int, clWaitForEvents, (cl_uint, const cl_event *), CL_INVALID_OPERATION)
+REJECT(cl_int, clCreateSubDevices, (cl_device_id, const cl_device_partition_property *, cl_uint,
+       cl_device_id *, cl_uint *), CL_INVALID_OPERATION)
+REJECT(cl_int, clRetainDevice, (cl_device_id), CL_INVALID_OPERATION)
+REJECT(cl_int, clReleaseDevice, (cl_device_id), CL_INVALID_OPERATION)

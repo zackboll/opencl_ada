@@ -43,6 +43,57 @@ package OpenCL.Discovery.Devices is
    package Work_Items is new Results.Sequences (Native_Size, Work_Item_List);
    --  Result of querying the per-dimension work-item limits.
 
+   type Partition_Property is new Raw.Device_Partition_Property;
+   --  One native signed pointer-width partition property word. Query results
+   --  preserve values unknown to this binding. The most negative word marks
+   --  unwritten query storage and is reported as Inconsistent_Response.
+
+   Equally : constant Partition_Property := Partition_Property (Raw.Device_Partition_Equally);
+   --  CL_DEVICE_PARTITION_EQUALLY.
+   By_Counts : constant Partition_Property := Partition_Property (Raw.Device_Partition_By_Counts);
+   --  CL_DEVICE_PARTITION_BY_COUNTS.
+   By_Affinity_Domain : constant Partition_Property :=
+     Partition_Property (Raw.Device_Partition_By_Affinity_Domain);
+   --  CL_DEVICE_PARTITION_BY_AFFINITY_DOMAIN.
+
+   type Partition_Property_List is array (Positive range <>) of Partition_Property;
+   --  One-based native property words in runtime order.
+
+   type Affinity_Domain is new Interfaces.Unsigned_64;
+   --  cl_device_affinity_domain bits. Combine or test with 'or' and 'and';
+   --  query results may contain additional bits from the runtime.
+
+   NUMA : constant Affinity_Domain := Affinity_Domain (Raw.Device_Affinity_NUMA);
+   --  Compute units sharing a NUMA node.
+   L4_Cache : constant Affinity_Domain := Affinity_Domain (Raw.Device_Affinity_L4_Cache);
+   --  Compute units sharing a level 4 data cache.
+   L3_Cache : constant Affinity_Domain := Affinity_Domain (Raw.Device_Affinity_L3_Cache);
+   --  Compute units sharing a level 3 data cache.
+   L2_Cache : constant Affinity_Domain := Affinity_Domain (Raw.Device_Affinity_L2_Cache);
+   --  Compute units sharing a level 2 data cache.
+   L1_Cache : constant Affinity_Domain := Affinity_Domain (Raw.Device_Affinity_L1_Cache);
+   --  Compute units sharing a level 1 data cache.
+   Next_Partitionable : constant Affinity_Domain :=
+     Affinity_Domain (Raw.Device_Affinity_Next_Partitionable);
+   --  The first level, from NUMA to L1, along which the device can be divided.
+
+   type Lineage (Is_Root : Boolean := True) is record
+      case Is_Root is
+         when True  => null;
+         when False => Parent : Device;
+      end case;
+   end record;
+   --  Whether a device is a root device or a sub-device of another device.
+   --  @field Is_Root True when the runtime reported a null parent.
+   --  @field Parent Borrowed identity of the parent; no reference is taken.
+
+   package Partition_Lists is new Results.Sequences (Partition_Property, Partition_Property_List);
+   --  Result of querying a partition property list.
+   package Domains is new Results.Scalars (Affinity_Domain);
+   --  Result of querying affinity domain bits.
+   package Lineages is new Results.Scalars (Lineage);
+   --  Result of querying a device's parent.
+
    function Enumerate
      (On_Platform : Platform; Filter : Device_Type := All_Types;
       Budget : Limits := Default_Limits) return Lists.Result;
@@ -202,4 +253,59 @@ package OpenCL.Discovery.Devices is
    --  @param Item A borrowed device identity.
    --  @param Budget Per-query byte and retry bounds.
    --  @return The validated inventory, an unavailable observation, or a failure.
+
+   function Parent (Item : Device; Budget : Limits := Default_Limits) return Lineages.Result;
+   --  Query CL_DEVICE_PARENT_DEVICE (OpenCL 1.2). A root device is a successful
+   --  Lineage with Is_Root True, distinct from a failed query. A device
+   --  reported as its own parent is Inconsistent_Response.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The lineage, or a failure with any native status.
+
+   function Max_Sub_Devices (Item : Device; Budget : Limits := Default_Limits) return Counts.Result;
+   --  Query CL_DEVICE_PARTITION_MAX_SUB_DEVICES (OpenCL 1.2). Zero is a valid
+   --  observation for a device that cannot be divided.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The maximum sub-device count or a failure.
+
+   function Partition_Properties (Item : Device; Budget : Limits := Default_Limits)
+                                  return Partition_Lists.Result;
+   --  Query the supported partition schemes (CL_DEVICE_PARTITION_PROPERTIES,
+   --  OpenCL 1.2). An empty list means the device advertises no scheme, whether
+   --  the runtime reported no bytes or a single zero. One final zero is
+   --  accepted and removed; any other zero is Inconsistent_Response. Unknown
+   --  values are preserved. A runtime version report is never consulted.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound and maximum fill attempts.
+   --  @return The advertised schemes in runtime order, or a failure.
+
+   function Partition_Affinity_Domains (Item : Device; Budget : Limits := Default_Limits)
+                                        return Domains.Result;
+   --  Query CL_DEVICE_PARTITION_AFFINITY_DOMAIN (OpenCL 1.2), preserving every
+   --  bit. Zero means no domain is supported.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The full-width mask or a failure.
+
+   function Partition_Type (Item : Device; Budget : Limits := Default_Limits)
+                            return Partition_Lists.Result;
+   --  Query the property list that created a sub-device
+   --  (CL_DEVICE_PARTITION_TYPE, OpenCL 1.2). The words, including zero
+   --  terminators, are returned as the runtime reported them; no bytes or a
+   --  single zero (a root device) give an empty list. A nonempty list must end
+   --  in zero, and a recognized scheme must have its specified shape, else
+   --  Inconsistent_Response. A by-counts list may end in one or two zeros:
+   --  some runtimes do not repeat the property-list terminator.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound and maximum fill attempts.
+   --  @return The partition type words or a failure.
+
+   function Reference_Count (Item : Device; Budget : Limits := Default_Limits) return Counts.Result;
+   --  Query CL_DEVICE_REFERENCE_COUNT (OpenCL 1.2). A root device reports one.
+   --  This is a runtime observation, not an ownership or synchronization
+   --  decision; zero is Inconsistent_Response.
+   --  @param Item A borrowed device identity.
+   --  @param Budget Information byte bound; this scalar query does not retry.
+   --  @return The positive native count or a failure.
 end OpenCL.Discovery.Devices;

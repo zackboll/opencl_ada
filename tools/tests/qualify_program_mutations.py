@@ -100,6 +100,11 @@ BEHAVIOR = (
     ("missing membership check", [edit(BODY, "if not (for some Item of Associated.Value => "
                                        "Views.Borrow (Item) = Views.Borrow (Device)) then", "if False then")],
      "unexpected build call"),
+    # OPENCL-021: relating devices by ancestry must not come back unnoticed.
+    ("ancestry query in admission", [edit(BODY, "Views.Borrow (Item) = Views.Borrow (Device)) then",
+                                          "Views.Borrow (Item) = Views.Borrow (Device))\n"
+                                          "               and then DD.Parent (Device).Kind /= R.Success then")],
+     "unexpected device query"),
     ("missing options terminator", [edit(BODY, "Bytes.Data (CL.Size_T (Option_Bytes)) := C.nul;",
                                           "Bytes.Data (CL.Size_T (Option_Bytes)) := C.To_C ('?');")],
      "exact build options and NUL"),
