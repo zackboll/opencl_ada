@@ -381,7 +381,8 @@ procedure Program_Mock is
       Sibling : constant D.Device := Other;
       Nested : constant D.Device := V.View (Dev (3));
 
-      procedure Rejected (Owner : P.Program; Devices : DD.Device_List; Label : String) is
+      --  The close-on-failure mutant requires a variable actual for Build.
+      procedure Rejected (Owner : in out P.Program; Devices : DD.Device_List; Label : String) is
          Before : constant T.unsigned := Calls (Build);
       begin
          Outcome (P.Build (Owner, Devices), R.Invalid_Argument);

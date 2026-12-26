@@ -34,6 +34,7 @@ project Partitioning_Tests is
                "-Wl,--wrap=clCreateImage2D",
                "-Wl,--wrap=clCreateImage3D",
                "-Wl,--wrap=clCreateKernel",
+               "-Wl,--wrap=clCreateProgramWithBinary",
                "-Wl,--wrap=clCreateProgramWithSource",
                "-Wl,--wrap=clCreateSampler",
                "-Wl,--wrap=clCreateSubDevices",
