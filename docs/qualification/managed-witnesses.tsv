@@ -99,3 +99,5 @@ Events.User_Events|Is_Open|user-event-detail|The live harness only observes it o
 Programs.Binaries|Binary_Sizes Binary_Size Binary_Type|program-binary|program_binary_live queries the sizes and type of built and imported programs and compares the size with a native query.
 Programs.Binaries|Export_Binary|program-binary|program_binary_live compares the exported bytes with an independent native retrieval.
 Programs.Binaries|Create_From_Binary|program-binary|program_binary_live imports, builds and executes exported binaries, rejects garbage and checks context references.
+Discovery.Devices|Linker_Available|compilation|compilation_live checks the linker separately before linking.
+Programs.Compilation|Compile Link|compilation|compilation_live compiles with embedded headers and checks binary types, failures and execution.

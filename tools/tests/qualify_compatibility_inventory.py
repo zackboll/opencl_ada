@@ -19,7 +19,10 @@ class InventoryFixtures(unittest.TestCase):
 
     def test_positive(self):
         inventory = validate(self.managed, self.evidence)
-        self.assertEqual(len(inventory), 224)
+        self.assertEqual(len(inventory), 227)
+        for name in ("Discovery.Devices.Linker_Available", "Programs.Compilation.Compile", "Programs.Compilation.Link"):
+            self.assertEqual(inventory[name]["minimum_core"], "1.2")
+            self.assertEqual({item["status"] for item in inventory[name]["qualification"].values()}, {"NOT_EXECUTED"})
         self.assertEqual(inventory["Images.Create_2D"]["minimum_core"], "1.2")
         self.assertIn("image-support", inventory["Images.Read"]["requirements"])
         self.assertIn("clRetainMemObject", inventory["Buffers.Mapping.Map#1"]["commands"])

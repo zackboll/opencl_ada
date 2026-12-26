@@ -416,3 +416,15 @@ and non-null optional pointers, writable event output separate from dependency
 storage, exact native statuses, and `CL_COMMAND_NDRANGE_KERNEL`. The local-memory
 capacity selector returns `cl_ulong`, not `size_t`. The system loader symbol
 is checked separately from linker interposition.
+### Separate compilation (OPENCL-024)
+
+The [C oracle](../tests/compilation/abi/compilation_oracle.c) checks both
+`CL_API_CALL` prototypes against pinned headers at `CL_TARGET_OPENCL_VERSION=120`.
+`const cl_program *` and `const cl_device_id *` address arrays of handles,
+not arrays of pointers to handle slots. `const char **` addresses writable
+pointer slots to immutable bytes. Device and input counts are `cl_uint`;
+status is signed `cl_int`, returned directly for compilation and through a
+writable pointer for linking. `clLinkProgram` returns a `cl_program` by value.
+Both take the same nullable `CL_CALLBACK` program notification and `void *`
+as `clBuildProgram`. Wrapped forwarding tests and real loader export checks
+are separate; the complete legacy loader includes both commands.

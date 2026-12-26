@@ -302,3 +302,12 @@ every other pointer-to-pointer still fails closed.
 This brings the inventory to 68 commands, 60 registry types, 257 registry
 constants and 14 synthesized declarations. `unsigned char` moves from
 unsupported to deferred: it is a dependency of an emitted mapping.
+
+### OPENCL-024: separate compilation
+
+The second authorized `const char **` site is exactly
+`clCompileProgram.header_include_names`. It shares `Source_Char_Pointer`
+with `clCreateProgramWithSource.strings`. Both new 1.2 commands use
+`Program_Notify`; callback signature conflicts still fail generation.
+The inventory is now 70 commands (69 through 1.2), 60 types, 263 constants
+and 14 helpers. The two new imports are both mandatory core 1.2 symbols.

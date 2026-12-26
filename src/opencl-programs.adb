@@ -83,6 +83,7 @@ package body OpenCL.Programs is
                Result := (Kind => R.Inconsistent_Response, Status => (True, Code));
             elsif Code = CL.Success then
                Owner.ID := ID;
+               Owner.From_Source := True;
                Result := (Kind => R.Success, Status => <>);
             else
                Result := (Kind => R.Runtime_Failure, Status => (True, Code));
@@ -105,6 +106,7 @@ package body OpenCL.Programs is
                return;
             end if;
             Owner.ID := CL.Null_Program;
+            Owner.From_Source := False;
          end;
       end if;
       Result := (Kind => R.Success, Status => <>);

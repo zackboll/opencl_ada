@@ -10,7 +10,7 @@ The inventory does not establish runtime coverage or device feature support.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1.0 | 66 | 56 | 7 | 3 | 50/55 | 197/314 |
 | 1.1 | 8 | 6 | 2 | 0 | 1/1 | 17/32 |
-| 1.2 | 15 | 5 | 8 | 2 | 2/9 | 23/91 |
+| 1.2 | 15 | 7 | 7 | 1 | 2/9 | 29/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 68 | 139 | 45 |
+| Commands | 252 | 70 | 138 | 44 |
 | Types | 249 | 60 | 120 | 69 |
-| Constants | 1334 | 257 | 1008 | 69 |
+| Constants | 1334 | 263 | 1002 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -31,6 +31,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 ## Generated commands
 
 - `clBuildProgram` → `OpenCL.Raw.Build_Program` (CL_VERSION_1_0)
+- `clCompileProgram` → `OpenCL.Raw.Compile_Program` (CL_VERSION_1_2)
 - `clCreateBuffer` → `OpenCL.Raw.Create_Buffer` (CL_VERSION_1_0)
 - `clCreateCommandQueue` → `OpenCL.Raw.Create_Command_Queue` (CL_VERSION_1_0)
 - `clCreateCommandQueueWithProperties` → `OpenCL.Raw.Create_Command_Queue_With_Properties` (CL_VERSION_2_0)
@@ -81,6 +82,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetProgramInfo` → `OpenCL.Raw.Get_Program_Info` (CL_VERSION_1_0)
 - `clGetSamplerInfo` → `OpenCL.Raw.Get_Sampler_Info` (CL_VERSION_1_0)
 - `clGetSupportedImageFormats` → `OpenCL.Raw.Get_Supported_Image_Formats` (CL_VERSION_1_0)
+- `clLinkProgram` → `OpenCL.Raw.Link_Program` (CL_VERSION_1_2)
 - `clReleaseCommandQueue` → `OpenCL.Raw.Release_Command_Queue` (CL_VERSION_1_0)
 - `clReleaseContext` → `OpenCL.Raw.Release_Context` (CL_VERSION_1_0)
 - `clReleaseEvent` → `OpenCL.Raw.Release_Event` (CL_VERSION_1_0)

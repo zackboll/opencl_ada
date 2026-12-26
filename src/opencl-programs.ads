@@ -162,6 +162,7 @@ package OpenCL.Programs is
 private
    type Program is new Ada.Finalization.Limited_Controlled with record
       ID : Raw.Program := Raw.Null_Program;
+      From_Source : Boolean := False;
    end record;
 
    overriding procedure Finalize (Owner : in out Program);

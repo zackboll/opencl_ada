@@ -107,6 +107,13 @@
     "note": "Wait is per command, not queue-wide Finish, and does not release its event. Keep the producer event live through consumer enqueue. Profile a completed event from a profiling-enabled queue; a status query may succeed while reporting a negative command status."
   },
   {
+    "id": "separate_compilation", "title": "Link separately compiled OpenCL C sources", "milestone": 24,
+    "contract": "managed-separate-compilation",
+    "description": "Compile two translation units sharing an in-memory header. Close the inputs, execute the linked kernel and compare all 256 bytes with a host calculation.",
+    "note": "Check compiler and linker availability separately. A library requires a further executable link before kernel creation.",
+    "excerpt": ["      PC.Link (Program, Context, [Device], [(Source => Main'Access), (Source => Helper'Access)], PC.Executable, Result);", "      Check (\"link\", Result);"]
+  },
+  {
     "id": "program_binaries", "title": "Reuse a compiled program binary", "milestone": 22,
     "contract": "managed-program-binaries",
     "description": "Build a source program, export the selected device's binary, close the program, create a new one from the bytes, execute it and check all 256 results against a CPU calculation.",

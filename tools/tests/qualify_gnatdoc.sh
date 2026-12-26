@@ -175,3 +175,9 @@ for phrase in 'BINARIES ARE NOT PORTABLE' 'opaque' 'released exactly once'; do
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed program binaries and their portability limit'
+page=$(grep -ilF '<h1>OpenCL.Programs.Compilation</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Header Header_List Input Program_List Output_Kind Limits Compile Link; do
+    grep -Eiq ">$entity<" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes managed separate compilation and linking'

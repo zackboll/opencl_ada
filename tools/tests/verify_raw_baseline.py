@@ -24,7 +24,8 @@ BASELINES = {"OPENCL-004": "35f4535ccaca9357a2f4dc6c1a4258c3443661d3",
              "OPENCL-017-R1": "30125a91dafe63105aae116c9adb25f5a50799fc",
              "OPENCL-018-R1": "48bca2ca8aab5580f8fb92925e3f9fceb576e266",
              "OPENCL-019-R1": "dcb038c22b04d87efe9f21ccac50314c68d03cbc",
-             "OPENCL-020-R1": "35eb562d7f3ae0131ecbcf6c26cc35e35fbedeab"}
+             "OPENCL-020-R1": "35eb562d7f3ae0131ecbcf6c26cc35e35fbedeab",
+             "OPENCL-022-R1": "b315db9dea9e9ffbb6bee89af503f8dcf3c974a4"}
 
 
 def git(*args):
@@ -76,7 +77,17 @@ def verify(label, base):
                 actual = new["symbols"][kind][name]
                 if actual != row:
                     raise ValueError(f"changed {label} selected {kind}: {name}")
-    if any(row not in new["synthesized"] for row in old["synthesized"]):
+    # OPENCL-024 reuses two existing declarations. Normalize only these
+    # exact additive use-site lists; do not relax declaration equality.
+    helpers = new["synthesized"]
+    for row in helpers:
+        if row["ada"] == "OpenCL.Raw.Program_Notify" and row["for"] == [
+                "clBuildProgram.pfn_notify", "clCompileProgram.pfn_notify", "clLinkProgram.pfn_notify"]:
+            row["for"] = ["clBuildProgram.pfn_notify"]
+        if row["ada"] == "OpenCL.Raw.Source_Char_Pointer" and row["for"] == [
+                "clCreateProgramWithSource.strings", "clCompileProgram.header_include_names"]:
+            row["for"] = "clCreateProgramWithSource.strings"
+    if any(row not in helpers for row in old["synthesized"]):
         raise ValueError(f"changed {label} synthesized declarations")
     git("diff", "--exit-code", base, "--", "upstream/khronos", "LICENSE")
     print(f"PASS: exact {label} declarations, coverage identities, pins and license preserved")

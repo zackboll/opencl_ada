@@ -187,8 +187,9 @@ jobs:
       - name: Repeat deterministic program scenarios 20 times
         run: |
           for i in $(seq 20); do timeout 30 ./tests/programs/bin/program_mock || exit; done
-      - name: Repeat deterministic program binary scenarios 20 times
+      - name: Repeat deterministic compilation and program binary scenarios 20 times
         run: |
+          for i in $(seq 20); do timeout -k 5 30 ./tests/compilation/bin/compilation_mock || exit; done
           for i in $(seq 20); do timeout -k 5 30 ./tests/program_binaries/bin/program_binary_mock || exit; done
       - name: Repeat deterministic kernel scenarios 20 times
         run: |
@@ -211,7 +212,7 @@ jobs:
       - name: Repeat deferred host-memory transfer scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/transfers/bin/transfer_mock || exit; done
-      - name: Build the Ada-only distribution and run all twenty independent Alire consumers
+      - name: Build the Ada-only distribution and run all twenty-one independent Alire consumers
         env:
           OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
         run: sh tools/tests/qualify_consumer.sh

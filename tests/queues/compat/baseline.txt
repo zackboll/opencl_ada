@@ -1,4 +1,5 @@
 clBuildProgram
+clCompileProgram
 clCreateBuffer
 clCreateCommandQueue
 clCreateContext
@@ -42,6 +43,7 @@ clGetProgramBuildInfo
 clGetProgramInfo
 clGetSamplerInfo
 clGetSupportedImageFormats
+clLinkProgram
 clReleaseCommandQueue
 clReleaseContext
 clReleaseEvent

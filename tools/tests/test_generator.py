@@ -650,6 +650,29 @@ class PinnedRegistryTests(unittest.TestCase):
             with self.subTest(declaration=declaration):
                 self.assertIn(declaration, ada)
 
+    def test_separate_compilation(self):
+        common = ["UInt", "access constant Device_ID", "access constant Interfaces.C.char", "UInt",
+                  "access constant Program"]
+        for name, result, expected in (
+                ("clCompileProgram", "Int", ["Program", *common, "access Source_Char_Pointer", None, "System.Address"]),
+                ("clLinkProgram", "Program", ["Context", *common, None, "System.Address", "access Int"])):
+            ret, args = commands.lower(self.api, self.api.commands[name])
+            self.assertEqual(ret.render(policy.TYPES), result)
+            self.assertEqual([a.render(policy.TYPES) if not isinstance(a, tuple) else None for a in args], expected)
+            self.assertEqual([a.render(policy.TYPES) for a in args[expected.index(None)]], ["Program", "System.Address"])
+            self.assertEqual([m.owner for m in self.api.memberships["command", name] if m.action == "require"],
+                             ["CL_VERSION_1_2"])
+
+    def test_header_name_exception_scope(self):
+        cmd = self.api.commands["clCompileProgram"]
+        param = cmd.parameters[6]
+        with self.assertRaisesRegex(Unsupported, "pointer-to-pointer"):
+            commands.lower(self.api, replace(cmd, name="clOther"))
+        for decl in (replace(param.type, const=False), replace(param.type, pointers=1), replace(param.type, base="void")):
+            with self.assertRaisesRegex(Unsupported, "requires const char"):
+                commands.lower(self.api, replace(cmd, parameters=(*cmd.parameters[:6], replace(param, type=decl),
+                                                                  *cmd.parameters[7:])))
+
     def test_program_build_callback_and_nullable_inputs(self):
         cmd = self.api.commands["clBuildProgram"]
         result, args = commands.lower(self.api, cmd)
