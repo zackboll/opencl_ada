@@ -449,9 +449,8 @@ is a limited owner: borrowing an identity retains nothing, and Ada values do not
 extend native lifetimes. A sub-device is a non-event object, so do not close or
 finalize its owner while any command waits on an unsignaled user event.
 Build programs for the devices `Programs.Associated_Devices` reports and run on
-sub-device queues. PoCL has been observed to report the root device there; see
-the
-[partitioning contract](docs/architecture.md#sub-device-identities-in-contexts-and-programs)
+sub-device queues. The tested PoCL versions report the root in the program's
+device list, not on the queues. See the [partitioning contract](docs/architecture.md#sub-device-identities-in-contexts-and-programs)
 and the [qualification record](docs/qualification/opencl-021.md).
 
 ## Development

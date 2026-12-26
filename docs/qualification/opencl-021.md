@@ -13,21 +13,25 @@
   any 2.x or 3.x import, the host-array APIs of OPENCL-QA-001, OPENCL-DOC-002
   and the GNATdoc enhancer.
 
-| Count | Before | After |
+| Count | PR #27 baseline | Integrated OPENCL-021 |
 | --- | ---: | ---: |
-| Generated Raw commands | 67 | 70 |
-| Cumulative OpenCL 1.2 commands (of 89) | 66 (74.2%) | 69 (77.5%) |
+| Generated Raw commands | 68 | 71 |
+| Cumulative OpenCL 1.2 commands (of 89) | 67 (75.3%) | 70 (78.7%) |
 | Registry types | 60 | 62 |
-| Registry constants | 252 | 270 |
-| Synthesized declarations | 13 | 13 |
-| Mandatory OpenCL imports | 56 | 59 |
-| Managed operations and paths | 219 | 236 |
-| Independent Alire consumers | 19 | 20 |
+| Registry constants | 257 | 275 |
+| Synthesized declarations | 14 | 14 |
+| Mandatory OpenCL imports | 57 | 60 |
+| Managed operations and paths | 224 | 241 |
+| Independent Alire consumers | 20 | 21 |
 
 ## Source identities
 
-Base: `origin/main` `88b69cdb8fe83e8ca78c87aec3564b151ef3093b` (PR #26 merge).
-The qualified candidate is named with the campaign results below.
+The original campaign used the PR #26 base `88b69cdb8fe83e8ca78c87aec3564b151ef3093b`.
+The delivery branch was rebased onto PR #27, `b315db9dea9e9ffbb6bee89af503f8dcf3c974a4`
+(OPENCL-022-R1). The original commits are local evidence, not ancestors of
+the rebased branch. The integrated source candidate is
+`ce7421d8d8031ab5f39e79f6faf22b89f1a83f7f`, tree
+`17ea4b44729c7acb99e4e3ed9244b57cd47466b5`.
 
 | Input | Identity |
 | --- | --- |
@@ -54,7 +58,7 @@ Lines refer to the platform layer unless marked R (runtime layer).
 | Root retain and release | 3142-3145, 3172-3175 | The count is unchanged. | Never retained, owned or released. |
 | Deletion | 3192-3196 | Count zero and attached objects released. Releasing an unobtained reference is undefined. | Own only acquired references. |
 | Contexts | 3219-3222, 3885-3889 | Sub-devices may form a context, which lists them. | Forwarded unchanged. PoCL deviates (below). |
-| Program devices | R9142-9143, R10426-10431 | A program from source has its context's devices. | The reported list is the only build admission list. |
+| Program devices | R9144-9145, R9533-9539, R9603-9604, R10426-10431 | A source program has its context's devices; build targets must be associated. | The reported list is the only build admission list. |
 | Parent executables | R10741-10753 | A binary built for a parent serves its sub-devices. | Building for a reported root serves sub-device queues. No admission follows from ancestry. |
 
 The specification does not say that a sub-device keeps its parent alive, so
@@ -110,8 +114,9 @@ any device query aborting the fixture:
 
 - a reported sub-device, and two reported siblings, are accepted and forwarded
   in the caller's order;
-- an unreported sibling, root or nested sub-device is rejected, alone or beside
-  a reported device, without reaching the compiler;
+- an unreported sibling, root or nested sub-device is rejected without reaching
+  the compiler, as is a mixed list containing a reported device and its
+  unlisted sibling;
 - when the list names the root for a sub-device context, the sub-device is
   rejected and the reported root is accepted.
 
@@ -235,8 +240,125 @@ closed, and partitions a sub-device again.
 
 ## Local qualification campaign
 
-No completed campaign is recorded in this revision, and the development runs
-above are not a substitute for one. A first campaign on the earlier candidate
-`7841c49bc9a4d1f770dc23f45ccdebc5c625175b` ended during the OpenCL 1.2 profile
-gate, without a completion marker or a recorded failure. Its cause is unknown,
-and its partial results are not claimed for this candidate.
+### Evidence history
+
+- **Incomplete.** `7841c49bc9a4d1f770dc23f45ccdebc5c625175b` (tree
+  `716e4eaef9be788f2730fde6b674a7a760c9726c`) stopped during the simulator
+  gate after 13 zero exits. No completion marker, no recorded failure, cause
+  unknown. The retained `campaign-1-incomplete.log` has SHA-256
+  `9a1180038b15f572e901bdd82ada02ac1676ea8d9522089680c3da2d982c2854`.
+  No qualification credit is taken from this partial run.
+- **Completed with one failure.** Clean clone of
+  `58d1e4605c56c3ee1ac168071bbf8ad6ef0fdf90` (tree
+  `ecca536fc9fe87fe082e4b9868b477db814609b4`), 2026-12-25 00:05–00:50
+  UTC−05:00, 8 CPUs, 24 GiB RAM, 4 GiB swap. `DONE` and the final
+  `CAMPAIGN-DONE` agree on the candidate and `failed-steps=1`. All 75 step
+  starts match exits in order: 74 zero, shard 4 exit 1. The retained
+  `campaign.log` has SHA-256
+  `4ec840ca89bde4e2b37e112d82ffd6fe23702a5f525504c1426629c8f0cac130`.
+
+Measured host: Linux 6.12.122+deb13-amd64, Ryzen 9 7945HX, GNAT 16.1.0,
+GPRbuild 26.0.0 (Alire package 26.0.1), alr 2.1.1, GNATdoc 26.0.0,
+GCC 14.2.0, Python 3.13.5 and container Python 3.10.22. PoCL 6.0-6 and
+pinned Oclgrind 21.10-3 used ocl-icd 2.3.3-1. The Ubuntu 24.04 container
+used PoCL 5.0-2.1build3 and ocl-icd 2.3.2-1build1.
+
+### Completed campaign results before integration
+
+- Passed: pinned inputs, 129 tests on each Python, generation check, 236-path
+  inventory and 15 inventory tests, CI assignment, prior Raw baselines,
+  12 loader scripts, library build, `alr test`, 59-import comparison,
+  no-platform path, whitespace and tracked-tree checks.
+- Passed: 20 repeats of each of 16 mocks plus asynchronous execution, 20 live
+  PoCL 6 partition runs requiring both schemes, ABI and native witness. On
+  PoCL 5 the ABI, 20 mock and 20 live runs, example and native witness passed.
+  The 20 independent consumers passed on PoCL 6 and the simulator, including
+  the explicit unsupported outcome for partitioning on the latter.
+- Passed: simulator profile, mutation shards 1–3, sampler and resolver controls,
+  both site builds including public API generation, byte comparison, negative
+  controls and browser checks. The simulator's five existing `FAIL:` observations
+  concern kernel attributes, overlapping copies, sub-buffer alignment, an unbuilt
+  program error and profiling. They are not conformance passes.
+- **Shard 4:** buffer operation, buffer and capability R1 passed. The program
+  suite stopped after 18 cases. The close-on-compilation-failure mutant changes
+  `Build` to take an `in out` owner. The new mock helper supplied a constant,
+  so the mutant did not compile. Only the helper's mode changed; the oracle
+  still requires the intended runtime rejection. Neither `Programs.Build` nor
+  context ownership changed relative to PR #27.
+
+### Integration checks on `ce7421d`
+
+The two native and mutation jobs each had a four-CPU, 10 GiB RAM, 1 GiB swap
+limit. The native job used a clean clone; the mutation runner used disposable
+copies with four workers and one compiler slot each. The Ubuntu integration
+container was limited to three CPUs and 5 GiB RAM.
+
+- `actionlint` 1.7.7, pins, generation with a different hash seed, the CI
+  inventory (20 suites, two architectures), 241-path compatibility audit and
+  Raw preservation through OPENCL-022-R1 passed. The selected coverage rows and
+  synthesized declarations from the pre-integration partitioning candidate are
+  also preserved. Both Python versions passed 132 generator/workflow tests and 15
+  compatibility tests. The 3.10 command hit an outer timeout during the latter
+  suite; that suite passed separately.
+- Library build, `alr test` on PoCL 6, legacy whole-library link and resolver
+  controls passed. `nm` matched all 60 baseline imports, none mandatory from
+  2.x or 3.x. The additional import relative to the 59-import campaign is
+  `clCreateProgramWithBinary` (1.0). The updated program loader check passed.
+- `program_mock` passed 83 scenarios, `program_binary_mock` 114 and the
+  partitioning mock 32 accounts. These three mocks, mixed arguments, user
+  events and image operations each passed 20 consecutive runs. Twenty live
+  partitioning runs required both equal and by-counts execution on PoCL 6.
+- PoCL 5 passed the program, binary and partitioning mock and live checks
+  plus both new examples. Both PoCL versions passed the two-device binary
+  test. The pinned simulator profile passed with the same five observations
+  as before; no partitioning support was inferred. All 21 independent
+  consumers passed their checks in both checkout and staged form on PoCL 6
+  and the simulator.
+- The underlying partitioning code, example, native witness and live test
+  match `58d1e46`. The earlier PoCL 5 repeat counts, native witness, unchanged
+  loader probes and no-platform result are retained, not new measurements.
+- The integrated site build passed with 32 HTML pages, 28 public API pages
+  and 21 examples. The 487 GNATdoc warnings match the earlier candidate
+  after removing source coordinates. The final documentation-only revision's
+  site comparison, browser checks and hosted CI status are reported separately.
+
+### Mutation evidence retained from `58d1e46`
+
+Fifteen completed suites account for **430 cases**. Their runners, tested
+operations and fixtures were unchanged. The new binary-program child is not
+used by these tests, and its additions to Raw preserved all previously selected
+declarations. All 100 distinct string literals from these runners that matched
+Raw exactly once still match exactly once. The queue ABI and mock suite is
+distinct from the changed legacy loader test, which was rerun.
+
+| Runner | Cases | Runner | Cases | Runner | Cases |
+| --- | ---: | --- | ---: | --- | ---: |
+| ABI | 19 | Discovery | 16 | Capability R1 | 18 |
+| Context | 19 | Queue | 20 | Buffer | 25 |
+| Buffer operation | 48 | Buffer mapping | 46 | Image | 36 |
+| Argument | 31 | Kernel | 30 | Execution | 34 |
+| Event | 24 | Asynchronous | 26 | Transfer | 38 |
+
+### Mutation results on `ce7421d`
+
+All eight recorded integration steps exited zero, including the six-suite
+mutation job. The resolver controls ran inside `alr test`. The program suite
+now reaches the intended runtime diagnostic for the close-on-failure mutant
+and rejects the ancestry-query mutant. The other suites cover the binary
+child and the mocks whose import wrappers changed.
+
+| Runner | Cases |
+| --- | ---: |
+| Program | 35 |
+| Partitioning | 63 |
+| Program binary | 67 |
+| Image operation | 53 |
+| User event | 48 |
+| Sampler | 50 |
+| Resolver | 9 |
+| **Integrated subtotal** | **325** |
+
+**755 distinct mutation/control cases across 22 runners** (430 retained +
+325 integrated). This is a combined evidence count, not a single all-green
+campaign. Neither superseded runs nor the 18 cases before the shard 4 failure
+are counted a second time. Hosted x86-64 and AArch64 results are separate.

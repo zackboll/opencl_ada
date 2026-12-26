@@ -238,8 +238,16 @@ created from sub-devices, while `CL_QUEUE_DEVICE` reports the sub-device. There,
 reported devices and execute on the sub-device queues:
 
 ```ada
-Build_Result := Programs.Build
-  (Program, Programs.Associated_Devices (Program).Value);  --  check Kind first
+declare
+   Targets : constant Discovery.Devices.Lists.Result := Programs.Associated_Devices (Program);
+begin
+   case Targets.Kind is
+      when Results.Success =>
+         Build_Result := Programs.Build (Program, Targets.Value);
+      when others =>
+         Build_Result := (Targets.Kind, Targets.Status);
+   end case;
+end;
 ```
 
 The specification lets an executable built for a parent device serve all its
