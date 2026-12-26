@@ -95,6 +95,13 @@
     "note": "The kernel owner retains its managed buffer bindings. Check Assignment and Cleanup independently: replacing a binding can succeed while releasing the old reference fails. Readiness is bookkeeping, not signature verification."
   },
   {
+    "id": "kernel_argument_info", "title": "Inspect kernel arguments", "milestone": 23,
+    "contract": "managed-kernel-argument-introspection",
+    "description": "Compare builds with and without -cl-kernel-arg-info, inspect five properties per argument, then bind, execute and verify all results. Image-capable devices also demonstrate read-only and write-only image arguments.",
+    "note": "Metadata availability is runtime-specific. An unavailable property does not prevent execution. Type names do not establish ABI compatibility and qualifiers are not ownership guarantees.",
+    "excerpt": ["      Arg : constant R.Strings.Result := A.Argument_Name (Kernel, Index);", "      Flags : constant A.Qualifiers.Result := A.Type_Qualifiers (Kernel, Index);"]
+  },
+  {
     "id": "vector_add", "title": "Run a kernel synchronously", "milestone": 11,
     "contract": "managed-synchronous-execution",
     "description": "Write inputs, bind arguments, run a byte-vector kernel, and verify all 256 outputs against an independent host calculation. Run performs preflight, enqueues once, and then finishes the queue on acceptance.",

@@ -54,6 +54,6 @@ OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr test</code></pre>
 
 <section aria-labelledby="development">
   <h2 id="development">Development roadmap</h2>
-  <p>The current development baseline covers the managed workflow through nonblocking transfers. Initial release qualification and Alire preparation are a separate milestone. Two-dimensional images with device-side copy, fill and buffer transfers, samplers, image and sampler kernel arguments, application-signaled user events, and device-specific program binary export and import are included. Broader optional-feature and platform coverage remains future work.</p>
+  <p>The current development baseline covers the managed workflow through nonblocking transfers. Initial release qualification and Alire preparation are a separate milestone. Two-dimensional images with device-side copy, fill and buffer transfers, samplers, image and sampler kernel arguments, application-signaled user events, device-specific program binary export and import, and optional kernel argument introspection are included. Broader optional-feature and platform coverage remains future work.</p>
   <p><a href="$roadmap">Read the implementation roadmap</a> · <a href="$repo">GitHub repository</a> · <a href="$issues">Report an issue</a></p>
 </section>

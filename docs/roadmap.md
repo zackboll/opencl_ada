@@ -112,3 +112,8 @@ Automatic program caches, cache invalidation, portable serialization, managed
 multi-device import, separate compilation and linking, intermediate-language
 programs, specialization constants, asynchronous builds and OpenCL 2.x/3.x
 optional features remain out of scope.
+
+OPENCL-023 adds [optional kernel argument introspection](qualification/opencl-023.md)
+without changing assignment or dispatch. Automatic signature validation,
+marshaling, arbitrary structures and vectors, kernel enumeration and cloning,
+and post-1.2 type flags remain outside this milestone.

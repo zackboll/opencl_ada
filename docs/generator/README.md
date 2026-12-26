@@ -302,3 +302,11 @@ every other pointer-to-pointer still fails closed.
 This brings the inventory to 68 commands, 60 registry types, 257 registry
 constants and 14 synthesized declarations. `unsigned char` moves from
 unsupported to deferred: it is a dependency of an emitted mapping.
+
+### OPENCL-023: kernel argument information
+
+Select `clGetKernelArgInfo`, its four registry typedefs and 18 constants.
+The selectors that would collide with a qualifier type use an `_Info` suffix.
+Existing scalar, bitfield, pointer and signed status lowering suffices. Do not
+select the later `CL_KERNEL_ARG_TYPE_PIPE`. Totals are 69 commands, 64 registry
+types, 275 constants and 14 synthesized declarations.

@@ -287,6 +287,29 @@ the original Buffer owner is safe after assignment. Check `Assignment` and
 `Arguments_Ready` is bookkeeping, not a signature or launch check. See the
 [argument contracts](docs/architecture.md#managed-kernel-arguments).
 
+### Inspect kernel arguments
+
+The [argument metadata example](examples/kernel_argument_info/src/opencl_kernel_argument_info.adb)
+compares two independent builds, first without options and then with
+`-cl-kernel-arg-info`. It checks names, type spellings, address spaces,
+access modes and type qualifiers, then binds and runs the same computation
+and verifies all 256 output bytes for each build.
+
+```sh
+cd examples/kernel_argument_info
+OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run
+```
+
+Use `OpenCL.Kernels.Argument_Info` on an existing kernel. Check `Reply.Kind`
+before reading `Reply.Value`; `Is_Unavailable (Reply.Kind, Reply.Status)`
+identifies `CL_KERNEL_ARG_INFO_NOT_AVAILABLE` specifically. Request metadata
+when building the program: a device version alone cannot predict availability,
+and some implementations provide it even without the option. The binding
+never rebuilds a program to get it. Unknown enum values and flag bits survive
+in `Native`. A type string does not establish Ada representation compatibility,
+and a qualifier says nothing about ownership. See the
+[observational contract](docs/architecture.md#managed-kernel-argument-introspection).
+
 ### Reuse a compiled program
 
 The [program binaries example](examples/program_binaries/src/opencl_program_binaries.adb)
