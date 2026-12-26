@@ -36,6 +36,7 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             "clEnqueueWriteBufferRect": "Enqueue_Write_Buffer_Rect",
             "clEnqueueCopyBufferRect": "Enqueue_Copy_Buffer_Rect",
             "clEnqueueMapBuffer": "Enqueue_Map_Buffer",
+            "clEnqueueMapImage": "Enqueue_Map_Image",
             "clEnqueueUnmapMemObject": "Enqueue_Unmap_Mem_Object",
             # OPENCL-017: image objects, including both deprecated 1.0 constructors.
             "clCreateImage": "Create_Image", "clCreateImage2D": "Create_Image_2D",
@@ -55,14 +56,14 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
 # Buffer and image commands that enqueue work: same queue and event-output naming.
 BUFFER_ENQUEUES = ("clEnqueueCopyBuffer", "clEnqueueFillBuffer", "clEnqueueReadBufferRect",
                    "clEnqueueWriteBufferRect", "clEnqueueCopyBufferRect",
-                   "clEnqueueMapBuffer", "clEnqueueUnmapMemObject",
+                   "clEnqueueMapBuffer", "clEnqueueMapImage", "clEnqueueUnmapMemObject",
                    "clEnqueueReadImage", "clEnqueueWriteImage",
                    "clEnqueueCopyImage", "clEnqueueCopyImageToBuffer",
                    "clEnqueueCopyBufferToImage", "clEnqueueFillImage")
 IMAGE_CONSTRUCTORS = ("clCreateImage", "clCreateImage2D", "clCreateImage3D")
 # Commands whose result is exactly an unqualified `void *` host address. The
 # lowering still checks the declarator; every other pointer result is rejected.
-POINTER_RESULTS = frozenset({"clEnqueueMapBuffer"})
+POINTER_RESULTS = frozenset({"clEnqueueMapBuffer", "clEnqueueMapImage"})
 TYPES = {"cl_int": "Int", "cl_uint": "UInt", "cl_device_type": "Device_Type",
          "cl_char": "Char", "cl_uchar": "UChar", "cl_short": "Short", "cl_ushort": "UShort",
          "cl_long": "Long", "cl_ulong": "ULong", "cl_bool": "Bool", "cl_bitfield": "Bitfield",
@@ -153,6 +154,7 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateSubBuffer", "buffer_create_info"): "Create_Info",
                # The default formal would collide with the Map_Flags subtype mark.
                ("clEnqueueMapBuffer", "map_flags"): "Flags",
+               ("clEnqueueMapImage", "map_flags"): "Flags",
                ("clEnqueueUnmapMemObject", "memobj"): "Memory",
                # Image formals that would hide the Image_Format and Image_Desc subtype marks.
                **{(name, "context"): "On_Context" for name in
@@ -373,6 +375,7 @@ CONSTANTS = {
     "CL_MEM_MAP_COUNT": ("Mem_Map_Count", "cl_mem_info"),
     "CL_MAP_FAILURE": ("Map_Failure", "cl_int"),
     "CL_COMMAND_MAP_BUFFER": ("Command_Map_Buffer", "cl_command_type"),
+    "CL_COMMAND_MAP_IMAGE": ("Command_Map_Image", "cl_command_type"),
     "CL_COMMAND_UNMAP_MEM_OBJECT": ("Command_Unmap_Mem_Object", "cl_command_type"),
     # OPENCL-017: core 1.0-1.2 image declarations only (no 2.x sRGB, depth or ABGR).
     "CL_R": ("Order_R", "cl_channel_order"),

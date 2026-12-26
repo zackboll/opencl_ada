@@ -52,6 +52,11 @@ qualify_example() (
                     'Buffer, queue and context explicitly closed'; do
             printf '%s\n' "$output" | grep -Fq "$line"
         done
+    elif [ "$2" = opencl_image_mapping ]; then
+        # Both pinned PoCL profiles and Oclgrind advertise all four.
+        for format in R_UNSIGNED_INT8 RGBA_UNSIGNED_INT8 RGBA_UNORM_INT8 RGBA_FLOAT32; do
+            printf '%s\n' "$output" | grep -Eq "^PASS: image mapping $format pitch [1-9][0-9]* row [1-9][0-9]*$"
+        done
     elif [ "$2" = opencl_image_objects ]; then
         printf '%s\n' "$output" | grep -Fq '  Device: '
         if printf '%s\n' "$output" | grep -Fxq 'Image transfer verified; every owner explicitly closed'; then
@@ -173,6 +178,7 @@ qualify_example "$root/examples/managed_events" opencl_managed_events
 qualify_example "$root/examples/async_execution" opencl_async_execution
 qualify_example "$root/examples/async_transfers" opencl_async_transfers
 qualify_example "$root/examples/user_events" opencl_user_events
+qualify_example "$root/examples/image_mapping" opencl_image_mapping
 qualify_example "$root/examples/image_objects" opencl_image_objects
 qualify_example "$root/examples/image_operations" opencl_image_operations
 qualify_example "$root/examples/image_kernels" opencl_image_kernels
@@ -184,7 +190,7 @@ cp -R "$root/src" "$stage/src"
 cd "$stage"
 alr -n build
 printf '%s\n' 'PASS: Ada-only library build without upstream inputs or generator'
-for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer buffer_operations:opencl_buffer_operations buffer_mapping:opencl_buffer_mapping programs:opencl_managed_program program_binaries:opencl_program_binaries kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers user_events:opencl_user_events image_objects:opencl_image_objects image_operations:opencl_image_operations image_kernels:opencl_image_kernels; do
+for pair in discovery:opencl_discovery typed_discovery:opencl_typed_discovery capabilities:opencl_capabilities contexts:opencl_managed_context queues:opencl_managed_queue buffers:opencl_managed_buffer buffer_operations:opencl_buffer_operations buffer_mapping:opencl_buffer_mapping programs:opencl_managed_program program_binaries:opencl_program_binaries kernels:opencl_managed_kernel arguments:opencl_managed_arguments vector_add:opencl_vector_add managed_events:opencl_managed_events async_execution:opencl_async_execution async_transfers:opencl_async_transfers user_events:opencl_user_events image_mapping:opencl_image_mapping image_objects:opencl_image_objects image_operations:opencl_image_operations image_kernels:opencl_image_kernels; do
     example=examples/${pair%:*}
     program=${pair#*:}
     mkdir -p "$example"

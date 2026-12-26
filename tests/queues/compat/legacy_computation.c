@@ -420,6 +420,8 @@ REJECT(cl_int, clEnqueueCopyBuffer, (cl_command_queue, cl_mem, cl_mem, size_t, s
        const cl_event *, cl_event *), CL_INVALID_OPERATION)
 REJECT(cl_int, clEnqueueFillBuffer, (cl_command_queue, cl_mem, const void *, size_t, size_t, size_t, cl_uint,
        const cl_event *, cl_event *), CL_INVALID_OPERATION)
+REJECT(void *, clEnqueueMapImage, (cl_command_queue, cl_mem, cl_bool, cl_map_flags, const size_t *, const size_t *,
+                                  size_t *, size_t *, cl_uint, const cl_event *, cl_event *, cl_int *), NULL)
 REJECT(void *, clEnqueueMapBuffer, (cl_command_queue, cl_mem, cl_bool, cl_map_flags, size_t, size_t, cl_uint,
        const cl_event *, cl_event *, cl_int *), NULL)
 REJECT(cl_int, clEnqueueMarkerWithWaitList, (cl_command_queue, cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)

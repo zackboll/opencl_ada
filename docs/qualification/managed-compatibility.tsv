@@ -184,3 +184,10 @@ Programs.Binaries|Binary_Sizes Binary_Size|1.0|clGetProgramInfo|CL_PROGRAM_NUM_D
 Programs.Binaries|Binary_Type|1.2|clGetProgramInfo clGetProgramBuildInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_TYPE|-|program-binary
 Programs.Binaries|Export_Binary|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_SIZES CL_PROGRAM_BINARIES|allocation-limits|program-binary
 Programs.Binaries|Create_From_Binary|1.1|clCreateProgramWithBinary clReleaseProgram clGetContextInfo|CL_CONTEXT_NUM_DEVICES CL_CONTEXT_DEVICES|allocation-limits|program-binary
+Images.Mapping|Map#1 Map#2|1.0|clEnqueueMapImage clRetainMemObject clRetainCommandQueue clReleaseMemObject clReleaseCommandQueue clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format|image-mapping
+Images.Mapping|Is_Mapped Width Height Element_Size Row_Pitch Access_Mode State Status|-|-|-|-|image-mapping
+Images.Mapping|Read Write|-|-|-|-|image-mapping
+Images.Mapping|Unmap|1.0|clEnqueueUnmapMemObject|-|-|image-mapping
+Images.Mapping|Synchronize|1.0|clFinish clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-|image-mapping
+Images.Mapping|Close|1.0|clReleaseEvent clReleaseMemObject clReleaseCommandQueue|-|-|image-mapping
+Images.Mapping|Finalize|1.0|clEnqueueUnmapMemObject clFinish clGetEventInfo clReleaseEvent clReleaseMemObject clReleaseCommandQueue|CL_EVENT_COMMAND_EXECUTION_STATUS|-|image-mapping

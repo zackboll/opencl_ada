@@ -177,3 +177,9 @@ Programs.Binaries|Binary_Sizes Binary_Size|1.0|clGetProgramInfo|CL_PROGRAM_NUM_D
 Programs.Binaries|Binary_Type|1.2|clGetProgramInfo clGetProgramBuildInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_TYPE|-
 Programs.Binaries|Export_Binary|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_SIZES CL_PROGRAM_BINARIES|allocation-limits
 Programs.Binaries|Create_From_Binary|1.1|clCreateProgramWithBinary clReleaseProgram clGetContextInfo|CL_CONTEXT_NUM_DEVICES CL_CONTEXT_DEVICES|allocation-limits
+Images.Mapping|Map#1 Map#2|1.0|clEnqueueMapImage clRetainMemObject clRetainCommandQueue clReleaseMemObject clReleaseCommandQueue clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format
+Images.Mapping|Is_Mapped Width Height Element_Size Row_Pitch Access_Mode State Status Read Write|-|-|-|-
+Images.Mapping|Unmap|1.0|clEnqueueUnmapMemObject|-|-
+Images.Mapping|Synchronize|1.0|clFinish clGetEventInfo|CL_EVENT_COMMAND_EXECUTION_STATUS|-
+Images.Mapping|Close|1.0|clReleaseEvent clReleaseMemObject clReleaseCommandQueue|-|-
+Images.Mapping|Finalize|1.0|clEnqueueUnmapMemObject clFinish clGetEventInfo clReleaseEvent clReleaseMemObject clReleaseCommandQueue|CL_EVENT_COMMAND_EXECUTION_STATUS|-

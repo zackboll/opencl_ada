@@ -17,6 +17,7 @@ clEnqueueCopyImageToBuffer
 clEnqueueFillBuffer
 clEnqueueFillImage
 clEnqueueMapBuffer
+clEnqueueMapImage
 clEnqueueMarkerWithWaitList
 clEnqueueNDRangeKernel
 clEnqueueReadBuffer

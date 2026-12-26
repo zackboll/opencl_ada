@@ -3,13 +3,13 @@
     {
       "commands": {
         "deferred": 7,
-        "generated": 56,
+        "generated": 57,
         "registered": 66,
-        "unsupported": 3
+        "unsupported": 2
       },
       "constants": {
-        "deferred": 72,
-        "generated": 197,
+        "deferred": 71,
+        "generated": 198,
         "registered": 314,
         "unsupported": 45
       },
@@ -3089,7 +3089,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_0"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Enqueue_Map_Image",
         "alias_of": null,
         "marked_type_dependencies": [
           "cl_bool",
@@ -3110,8 +3110,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "pointer result",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "clEnqueueMarker": {
         "abi_annotations": {
@@ -10005,7 +10005,7 @@
         "status": "generated"
       },
       "CL_COMMAND_MAP_IMAGE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Command_Map_Image",
         "expression": "0x11FC",
         "form": "value",
         "group": "cl_device_info",
@@ -10017,8 +10017,8 @@
             "owner": "CL_VERSION_1_0"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMMAND_MARKER": {
         "ada": "OpenCL.Raw.Command_Marker",
@@ -32961,13 +32961,13 @@
   "totals": {
     "commands": {
       "deferred": 139,
-      "generated": 68,
+      "generated": 69,
       "registered": 252,
-      "unsupported": 45
+      "unsupported": 44
     },
     "constants": {
-      "deferred": 1008,
-      "generated": 257,
+      "deferred": 1007,
+      "generated": 258,
       "registered": 1334,
       "unsupported": 69
     },
