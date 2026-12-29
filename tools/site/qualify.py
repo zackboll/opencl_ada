@@ -38,6 +38,8 @@ CONTRACTS = {
                         "Inconsistent_Response"),
     "OpenCL.Programs": ("failed release leaves the owner open for retry", "May block for an implementation-dependent duration"),
     "OpenCL.Programs.Binaries": ("BINARIES ARE NOT PORTABLE", "Bytes are opaque", "released exactly once"),
+    "OpenCL.Programs.Compilation": ("No Ada reference escapes", "No failed link diagnostics are promised",
+                                    "Resolve user-event dependencies before any release"),
     "OpenCL.Kernels": ("release failure", "cleanup", "synchronize"),
     "OpenCL.Execution": ("Finish can wait indefinitely", "any original native query error"),
     "OpenCL.Events": ("indefinitely", "producer", "release failure"),
