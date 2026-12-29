@@ -1,6 +1,8 @@
 --  SPDX-License-Identifier: Apache-2.0
 with Ada.Text_IO;
 with Ada.Unchecked_Conversion;
+with Compilation_Declarations;
+pragma Unreferenced (Compilation_Declarations);
 with Interfaces.C;
 with OpenCL.Raw;
 with System;
@@ -17,6 +19,8 @@ procedure Compilation_ABI is
      with Import, Convention => C, External_Name => "oracle_constants";
    procedure Layout (D, P, N, S : System.Address; DS, PS, NS : C.size_t)
      with Import, Convention => C, External_Name => "oracle_layout";
+   procedure Count (Bits, Alignment : C.size_t; Last : C.unsigned_long_long)
+     with Import, Convention => C, External_Name => "oracle_count";
    D : array (3 .. 4) of aliased CL.Device_ID := [Device (ID (1)), Device (ID (2))];
    P : array (7 .. 8) of aliased CL.Program := [Program (ID (3)), Program (ID (4))];
    A : aliased constant C.char_array := C.To_C ("one");
@@ -29,6 +33,7 @@ begin
               CL.Linker_Not_Available, CL.Compile_Program_Failure, CL.Link_Program_Failure);
    Layout (D'Address, P'Address, N'Address, Code'Address,
            D'Component_Size / 8, P'Component_Size / 8, N'Component_Size / 8);
+   Count (CL.UInt'Object_Size, CL.UInt'Alignment, C.unsigned_long_long (CL.UInt'Last));
    Code := CL.Compile_Program (Program (ID (5)), 16#FEDCBA98#, D (3)'Access, null,
                                16#81234567#, P (7)'Access, N (8)'Access, null, System.Null_Address);
    pragma Assert (Code = CL.Invalid_Compiler_Options, "signed compiler status");

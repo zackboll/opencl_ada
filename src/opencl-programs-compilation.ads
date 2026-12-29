@@ -62,13 +62,23 @@ package OpenCL.Programs.Compilation is
       Devices : Discovery.Devices.Device_List; Inputs : Program_List;
       Output : Output_Kind; Result : out Results.Outcome;
       Options : String := ""; Budget : Limits := Default_Limits);
-   --  Acquire one independent program on success only. No failed link
-   --  diagnostics are promised. For each selected device all inputs must
+   --  Acquire one independent program. Test Result, not Is_Open (Owner), for
+   --  success. A runtime that began a link may return a program together with
+   --  CL_LINK_PROGRAM_FAILURE. Result is then that failure and Owner holds the
+   --  returned reference for diagnosis only: Is_Failed_Link (Owner) is True.
+   --  Read Build_Status and Build_Log, then Close Owner before reusing it.
+   --  Other runtimes return no program, and then no link log is available.
+   --  Contradictory replies are Inconsistent_Response: no status, success
+   --  without a program, a program with any other error, or an input returned
+   --  as the result. Such a handle establishes no ownership, so it is neither
+   --  adopted nor released. For each selected device all inputs must
    --  supply an object or library, or none (no output for that device).
-   --  @param Owner Empty destination; unchanged on failure.
+   --  @param Owner Empty destination. Open afterwards on success or for a
+   --         failed link that returned a program; otherwise unchanged.
    --  @param On_Context Open context shared by all inputs.
    --  @param Devices Nonempty selection of distinct exact context members.
-   --  @param Inputs Nonempty ordered list of objects and/or libraries.
+   --  @param Inputs Nonempty ordered list of objects and/or libraries; a
+   --         failed link is rejected.
    --  @param Output Library prefixes -create-library; Executable does not.
    --  @param Result Local rejection, query failure or native link outcome.
    --  @param Options Additional NUL-free options; -create-library is reserved.

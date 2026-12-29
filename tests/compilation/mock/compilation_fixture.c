@@ -7,29 +7,33 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <unistd.h>
 
+/* Both paired callers can reject at once: exit() must not race with itself. */
 static void check(int ok, const char *reason)
 {
-    if (!ok) { fprintf(stderr, "REJECT: %s\n", reason); exit(42); }
+    if (!ok) { fprintf(stderr, "REJECT: %s\n", reason); _exit(42); }
 }
 static struct _cl_platform_id { int tag; } platform;
-static struct _cl_device_id { int tag; } devices[9];
-static struct _cl_context { unsigned live, held; cl_device_id dev[2]; } contexts[4];
+static struct _cl_device_id { int tag; } devices[14];
+static struct _cl_context { unsigned live, held; cl_device_id dev[2]; } contexts[7];
 static struct _cl_program {
     cl_context parent;
-    unsigned live, releases, failures;
+    unsigned live, releases, failures, failed, abandoned;
     cl_uint count;
     cl_program_binary_type kind[2];
-} pool[4][32];
+} pool[7][32];
 /* Caller-local native call ledger, separate from the ownership pool. */
 struct ledger {
-    unsigned created, compiled, linked, released;
+    unsigned created, compiled, linked, released, abandoned;
     int mode, refuse;
 };
-static struct ledger calls[4];
+static struct ledger calls[7];
 static _Thread_local unsigned lane, fail_at, allocations;
 static struct ledger *logbook(void) { return &calls[lane]; }
 void select_lane(unsigned n) { lane = n; }
+unsigned current_lane(void) { return lane; } /* used only by storage mutants */
+static int paired(void) { return lane == 1 || lane == 2; }
 cl_platform_id mock_platform(void) { return &platform; }
 cl_device_id mock_device(unsigned index) { return &devices[index]; }
 void scenario(int n) { logbook()->mode = n; }
@@ -47,13 +51,21 @@ void audit(unsigned n, unsigned compiled, unsigned linked, unsigned acquired)
 {
     struct ledger *l = &calls[n];
     check(l->compiled == compiled && l->linked == linked, "call ledger");
-    check(l->created == acquired && l->released == acquired, "ownership balance");
+    check(l->created == acquired && l->released + l->abandoned == acquired, "ownership balance");
     for (unsigned i = 0; i < acquired; ++i) {
         cl_program p = &pool[n][i];
-        check(!p->live && p->releases == 1 + p->failures, "release ledger");
+        if (p->abandoned) check(p->live == 1 && p->releases == 1 && p->failures == 1, "abandonment ledger");
+        else check(!p->live && p->releases == 1 + p->failures, "release ledger");
     }
-    check(!contexts[n].live && !contexts[n].held, "context balance");
+    check(!contexts[n].live && contexts[n].held == l->abandoned, "context balance");
 }
+/* Account for one refused finalization: one attempt, reference still held. */
+void abandon(cl_program p)
+{
+    check(p->live == 1 && !p->abandoned && p->releases == 1 && p->failures == 1, "finalization release count");
+    p->abandoned = 1; ++calls[p->parent - contexts].abandoned;
+}
+unsigned attached(void) { return contexts[lane].held; }
 cl_context __wrap_clCreateContext(const cl_context_properties *pr, cl_uint n, const cl_device_id *d,
     void (CL_CALLBACK *cb)(const char *,const void *,size_t,void *), void *data, cl_int *e)
 {
@@ -77,6 +89,13 @@ cl_program __wrap_clCreateProgramWithSource(cl_context c, cl_uint n, const char 
     check(n == 1 && s && *s && len && *len && e, "source arguments");
     *e = 0; return acquire(c, CL_PROGRAM_BINARY_TYPE_NONE);
 }
+cl_program __wrap_clCreateProgramWithBinary(cl_context c, cl_uint n, const cl_device_id *d, const size_t *len,
+    const unsigned char **b, cl_int *status, cl_int *e)
+{
+    check(logbook()->mode == 13, "unexpected clCreateProgramWithBinary");
+    check(n == 1 && d && len && *len && b && *b && status && e, "binary arguments");
+    *status = *e = 0; return acquire(c, CL_PROGRAM_BINARY_TYPE_COMPILED_OBJECT);
+}
 cl_int __wrap_clReleaseProgram(cl_program p)
 {
     check(p && p != &pool[lane][31], "unowned release");
@@ -88,7 +107,7 @@ cl_int __wrap_clReleaseProgram(cl_program p)
 #define FORBID(name) cl_int __wrap_##name(void) { check(0, "unexpected " #name); return -1; }
 FORBID(clRetainProgram)
 FORBID(clRetainContext)
-FORBID(clCreateProgramWithBinary)
+FORBID(clCreateKernel)
 FORBID(clBuildProgram)
 FORBID(clFlush)
 FORBID(clFinish)
@@ -124,6 +143,7 @@ cl_int __wrap_clGetProgramInfo(cl_program p, cl_program_info key, size_t cap, vo
     if (key == CL_PROGRAM_CONTEXT && logbook()->mode == 7) return -729;
     if (key == CL_PROGRAM_CONTEXT) REPORT(p->parent);
     if (key == CL_PROGRAM_NUM_DEVICES) REPORT(p->count);
+    if (key == CL_PROGRAM_REFERENCE_COUNT) REPORT(p->live);
     check(key == CL_PROGRAM_DEVICES, "program selector");
     return reply(cap,out,written,p->parent->dev,p->count*sizeof(cl_device_id));
 }
@@ -134,7 +154,13 @@ cl_int __wrap_clGetProgramBuildInfo(cl_program p, cl_device_id d, cl_program_bui
     unsigned index = d != p->parent->dev[0];
     check(index < p->count && d == p->parent->dev[index], "query of absent device");
     if (key == CL_PROGRAM_BINARY_TYPE) REPORT(p->kind[index]);
-    check(key == CL_PROGRAM_BUILD_LOG, "build selector"); REPORT("bad source");
+    if (key == CL_PROGRAM_BUILD_STATUS) {
+        cl_build_status state = p->failed ? CL_BUILD_ERROR : CL_BUILD_SUCCESS;
+        REPORT(state);
+    }
+    check(key == CL_PROGRAM_BUILD_LOG, "build selector");
+    if (p->failed) REPORT("undefined: transform");
+    REPORT("bad source");
 }
 void subset(cl_program p, unsigned n, unsigned second) { p->count = n; p->kind[1] = second; }
 
@@ -149,6 +175,7 @@ struct args {
 static struct args pending[2];
 static pthread_barrier_t gate;
 void start_pair(void) { check(!pthread_barrier_init(&gate,NULL,2), "barrier setup"); }
+#define SHARED(what) (compile ? "shared compile " what : "shared link " what)
 static int apart(const void *a, size_t n, const void *b, size_t m)
 {
     uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
@@ -159,14 +186,14 @@ static void meet(struct args a, int compile)
     pending[lane-1] = a;
     pthread_barrier_wait(&gate);
     struct args b = pending[2-lane];
-    check(apart(a.d,2*sizeof(*a.d),b.d,2*sizeof(*b.d)), "shared device storage");
+    check(apart(a.d,2*sizeof(*a.d),b.d,2*sizeof(*b.d)), SHARED("device storage"));
     if (!a.p && !b.p) return;
-    check(apart(a.p,2*sizeof(*a.p),b.p,2*sizeof(*b.p)), "shared program storage");
-    check(apart(a.options,5,b.options,5), "shared option storage");
+    check(apart(a.p,2*sizeof(*a.p),b.p,2*sizeof(*b.p)), SHARED("program storage"));
+    check(apart(a.options,5,b.options,5), SHARED("option storage"));
     if (compile) {
-        check(apart(a.names,2*sizeof(char *),b.names,2*sizeof(char *)), "shared name slots");
+        check(apart(a.names,2*sizeof(char *),b.names,2*sizeof(char *)), SHARED("name slots"));
         for (int i=0; i<2; ++i) for (int j=0; j<2; ++j)
-            check(apart(a.names[i],4,b.names[j],4), "shared name bytes");
+            check(apart(a.names[i],4,b.names[j],4), SHARED("name bytes"));
     }
 }
 static void selection(cl_uint n, const cl_device_id *d)
@@ -184,13 +211,15 @@ cl_int __wrap_clCompileProgram(cl_program target, cl_uint n, const cl_device_id 
 {
     struct ledger *l = logbook();
     ++l->compiled;
-    if (lane) meet((struct args){d,p,o,h},1);
+    if (paired()) meet((struct args){d,p,o,h},1);
     check(!cb && !data, "compile notification");
     check(n != 1 || d[0] != devices+8, "descendant admitted");
     check(n != 1, "unexpected single selection");
     selection(n,d);
-    check(target == &pool[lane][l->mode == 1] && target->live, "target identity");
-    if (l->mode == 1) {
+    /* Mode 12 compiles the newest program, as after reusing an owner. */
+    unsigned index = l->mode == 12 ? l->created - 1 : l->mode == 1;
+    check(target == &pool[lane][index] && target->live, "target identity");
+    if (l->mode == 1 || l->mode == 12) {
         check(!m && !p && !h && !o, "zero header representation");
     } else {
         check(p && p[0]->parent == target->parent, "foreign header admitted");
@@ -200,7 +229,7 @@ cl_int __wrap_clCompileProgram(cl_program target, cl_uint n, const cl_device_id 
         text(h[1], lane == 2 ? "d.h" : "b.h", "second header name");
         text(o, lane == 2 ? "-DBB" : "-DAA", "compiler options");
     }
-    if (lane) pthread_barrier_wait(&gate);
+    if (paired()) pthread_barrier_wait(&gate);
     if (l->mode < 0) return l->mode;
     target->kind[0] = CL_PROGRAM_BINARY_TYPE_COMPILED_OBJECT;
     return 0;
@@ -210,14 +239,15 @@ cl_program __wrap_clLinkProgram(cl_context c, cl_uint n, const cl_device_id *d, 
 {
     struct ledger *l = logbook();
     ++l->linked;
-    if (lane) meet((struct args){d,p,o,NULL},0);
+    if (paired()) meet((struct args){d,p,o,NULL},0);
     check(c != &contexts[3], "foreign input admitted");
+    for (cl_uint i = 0; i < m; ++i) check(!p[i]->failed, "failed link forwarded");
     check(c == &contexts[lane] && !cb && !data && e, "link context or callback");
     selection(n,d);
     check(m == (l->mode == 3 ? 3u : 2u) && p, "program count");
     check(p[0] == &pool[lane][1] && p[1] == &pool[lane][0], "link input order");
     check(p[0]->live && p[1]->live, "dead input");
-    if (lane) {
+    if (paired()) {
         text(o, lane == 2 ? "-LBB" : "-LAA", "linker options");
         pthread_barrier_wait(&gate);
     } else if (l->mode == 2) {
@@ -227,6 +257,12 @@ cl_program __wrap_clLinkProgram(cl_context c, cl_uint n, const cl_device_id *d, 
         if (l->mode == 3) check(p[2] == &pool[0][4] && p[2]->live, "library input");
     }
     if (l->mode == 4) return &pool[lane][31]; /* status untouched */
+    if (l->mode == 9) return NULL; /* status untouched, no handle */
+    if (l->mode == 8) { /* the link began and failed: a real new reference */
+        cl_program failed = acquire(c, CL_PROGRAM_BINARY_TYPE_NONE);
+        failed->failed = 1; *e = CL_LINK_PROGRAM_FAILURE; return failed;
+    }
+    if (l->mode == 10) { *e = CL_LINK_PROGRAM_FAILURE; return p[1]; }
     *e = l->mode < 0 ? l->mode : 0;
     if (l->mode == -911) return &pool[lane][31]; /* not an acquired object */
     if (l->mode == 5 || *e) return NULL;

@@ -1451,15 +1451,35 @@ an Ada input survives the call. An independent call uses independent storage.
   `Natural'Last` even if the caller requests more. Scratch is released on
   every exit. No heap acquisition follows successful native acquisition.
 * The pinned [runtime layer](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L9889-L9944)
-  distinguishes starting a link from completing it. With null notification,
-  inspect `errcode_ret` for completion. A null result with an error, including
-  `CL_LINK_PROGRAM_FAILURE`, gives no diagnostic owner. Only a new non-null
-  identity with written success is published. Unwritten status (reserved
-  `cl_int'First` sentinel), success with null, input aliases or a non-null
-  error response are inconsistent. Preserve any written status, but neither
-  adopt nor release an ambiguous identity. If a driver transferred a real
-  reference in such a reply it is abandoned; do not assume it can be released
-  safely. This differs from the binary-import cleanup policy.
+  says that a link which can begin returns a valid program, and that with null
+  notification `errcode_ret` then reports `CL_SUCCESS` or
+  `CL_LINK_PROGRAM_FAILURE`. Every other failure returns null. PoCL returns null
+  for a failed link too. `Link` therefore handles each reply explicitly:
+
+  | `errcode_ret` | Program | Result | Destination |
+  | --- | --- | --- | --- |
+  | `CL_SUCCESS` | new | `Success` | owns the program |
+  | `CL_LINK_PROGRAM_FAILURE` | null | `Runtime_Failure`, -17 | empty |
+  | `CL_LINK_PROGRAM_FAILURE` | new | `Runtime_Failure`, -17 | owns it, `Is_Failed_Link` |
+  | other error | null | `Runtime_Failure`, exact status | empty |
+  | `CL_SUCCESS` | null | `Inconsistent_Response`, status kept | empty |
+  | other error | non-null | `Inconsistent_Response`, status kept | empty |
+  | any written | an input | `Inconsistent_Response`, status kept | empty |
+  | not written | any | `Inconsistent_Response`, no status | empty |
+
+  A failed-link owner is for diagnosis: `Build_Status` and bounded `Build_Log`
+  work, `Close` releases it. Kernel creation and use as a link input, compile
+  target or header are rejected without a native call. A refused `Close` keeps
+  the reference and the state for a retry, and its status is reported by
+  `Close`, separately from the link result. Finalization makes one release
+  attempt; if that is refused, the reference is lost, as for any program owner.
+
+  The last four rows establish no ownership. An unwritten status is detected
+  with the reserved `cl_int'First` sentinel. Such a handle is deliberately
+  neither adopted nor released, because releasing a reference that was not
+  transferred could destroy an input or another owner's program. If a
+  nonconforming driver did transfer one, it is abandoned. This differs from the
+  binary-import cleanup policy.
 * The linked program keeps its own context attachment; it survives closing or
   finalizing the inputs. `Programs.Close` leaves a failed release retryable;
   finalization attempts release once and suppresses failures. Resolve pending

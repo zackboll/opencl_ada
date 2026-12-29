@@ -45,6 +45,7 @@ package body OpenCL.Programs is
    end Copy;
 
    function Is_Open (Owner : Program) return Boolean is (Owner.ID /= CL.Null_Program);
+   function Is_Failed_Link (Owner : Program) return Boolean is (Owner.Failed_Link);
    function Borrow (Owner : Program) return CL.Program is (Owner.ID);
 
    procedure Create_From_Source
@@ -107,6 +108,7 @@ package body OpenCL.Programs is
             end if;
             Owner.ID := CL.Null_Program;
             Owner.From_Source := False;
+            Owner.Failed_Link := False;
          end;
       end if;
       Result := (Kind => R.Success, Status => <>);

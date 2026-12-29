@@ -428,3 +428,10 @@ writable pointer for linking. `clLinkProgram` returns a `cl_program` by value.
 Both take the same nullable `CL_CALLBACK` program notification and `void *`
 as `clBuildProgram`. Wrapped forwarding tests and real loader export checks
 are separate; the complete legacy loader includes both commands.
+
+A `cl_uint` count declared too wide or signed can still arrive intact in a
+register, so forwarding tests alone do not qualify the declaration.
+[Compilation_Declarations](../tests/compilation/abi/compilation_declarations.ads)
+restates both Ada profiles as renamings, which are illegal unless every parameter
+type matches, and the oracle compares the size, alignment and range of `UInt`
+with the pinned `cl_uint`.

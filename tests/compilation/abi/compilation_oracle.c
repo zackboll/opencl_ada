@@ -34,10 +34,14 @@ void oracle_constants(cl_uint compiler, cl_uint linker, cl_int no_compiler, cl_i
           compile_failure == CL_COMPILE_PROGRAM_FAILURE && link_failure == CL_LINK_PROGRAM_FAILURE,
           "native failure constants");
 }
-static void arrays(cl_uint n, const cl_device_id *d, cl_uint m, const cl_program *p)
+/* Representation of OpenCL.Raw.UInt, as measured by Ada, against cl_uint. */
+void oracle_count(size_t bits, size_t alignment, unsigned long long last)
 {
-    /* Deliberately large counts, never dereference beyond our two sentinels. */
-    check(n == 0xfedcba98u && m == 0x81234567u, "native count widths");
+    check(bits == 8*sizeof(cl_uint) && alignment == _Alignof(cl_uint) && last == (cl_uint)-1,
+          "cl_uint representation");
+}
+static void arrays(const cl_device_id *d, const cl_program *p)
+{
     check(d == devices && p == programs, "native array pointers");
     check(d[0] == oracle_id(1) && d[1] == oracle_id(2), "native device order");
     check(p[0] == oracle_id(3) && p[1] == oracle_id(4), "native program order");
@@ -45,8 +49,11 @@ static void arrays(cl_uint n, const cl_device_id *d, cl_uint m, const cl_program
 cl_int CL_API_CALL __wrap_clCompileProgram(cl_program target, cl_uint n, const cl_device_id *d, const char *o,
     cl_uint m, const cl_program *p, const char **h, notify cb, void *data)
 {
+    /* Deliberately large counts, never dereference beyond our two sentinels. */
+    check(n == 0xfedcba98u, "compile num_devices value");
+    check(m == 0x81234567u, "compile num_input_headers value");
     check(target == oracle_id(5) && !cb && !data, "compile callback or target");
-    arrays(n,d,m,p);
+    arrays(d,p);
     check(h == names, "header name indirection");
     check(!strcmp(h[0], "one") && !strcmp(h[1], "two.h") && !o, "include name slots");
     return CL_INVALID_COMPILER_OPTIONS;
@@ -54,8 +61,10 @@ cl_int CL_API_CALL __wrap_clCompileProgram(cl_program target, cl_uint n, const c
 cl_program CL_API_CALL __wrap_clLinkProgram(cl_context c, cl_uint n, const cl_device_id *d, const char *o,
     cl_uint m, const cl_program *p, notify cb, void *data, cl_int *e)
 {
+    check(n == 0xfedcba98u, "link num_devices value");
+    check(m == 0x81234567u, "link num_input_programs value");
     check(c == oracle_id(6) && !cb && !data && !o, "link context or callback");
-    arrays(n,d,m,p);
+    arrays(d,p);
     check(e == status, "writable status address");
     *e = CL_INVALID_LINKER_OPTIONS;
     return oracle_id(7);

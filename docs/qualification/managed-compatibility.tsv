@@ -101,6 +101,7 @@ Images.Operations|Copy_From_Buffer|1.0|clEnqueueCopyBufferToImage clFinish clGet
 Programs|Create_From_Source|1.0|clCreateProgramWithSource|-|-|program
 Programs|Close Finalize|1.0|clReleaseProgram|-|-|program
 Programs|Is_Open Borrow|-|-|-|-|program
+Programs|Is_Failed_Link|-|-|-|-|compilation
 Programs|Associated_Context|1.0|clGetProgramInfo|CL_PROGRAM_CONTEXT|-|program
 Programs|Reference_Count|1.0|clGetProgramInfo|CL_PROGRAM_REFERENCE_COUNT|-|program
 Programs|Number_Of_Devices|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES|-|program

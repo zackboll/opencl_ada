@@ -33,7 +33,7 @@ project Compilation_Tests is
                "-Wl,--wrap=clCreateProgramWithBinary", "-Wl,--wrap=clRetainProgram",
                "-Wl,--wrap=clReleaseProgram", "-Wl,--wrap=clBuildProgram", "-Wl,--wrap=clGetProgramInfo",
                "-Wl,--wrap=clGetProgramBuildInfo", "-Wl,--wrap=clCompileProgram", "-Wl,--wrap=clLinkProgram",
-               "-Wl,--wrap=clFlush", "-Wl,--wrap=clFinish", "-Wl,--wrap=__gnat_malloc");
+               "-Wl,--wrap=clCreateKernel", "-Wl,--wrap=clFlush", "-Wl,--wrap=clFinish", "-Wl,--wrap=__gnat_malloc");
          when "live" =>
             null;
       end case;

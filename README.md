@@ -300,9 +300,11 @@ OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run
 
 Check `Discovery.Devices.Compiler_Available` and `Linker_Available` independently
 of the runtime version. `Programs.Compilation.Compile` leaves diagnostics on
-the source owner. `Link` explicitly requests `Executable` or `Library`; it
-never publishes a failed link. A library must be linked into an executable
-before use. See [ownership and limits](docs/architecture.md#managed-separate-compilation)
+the source owner. `Link` explicitly requests `Executable` or `Library`. Test its
+`Result`, not `Is_Open`: some runtimes return a program with a failed link. The
+destination then holds it for `Build_Log` only (`Programs.Is_Failed_Link`), until
+`Close`. A library must be linked into an executable before use. See
+[ownership and limits](docs/architecture.md#managed-separate-compilation)
 and [qualification](docs/qualification/opencl-024.md).
 
 ### Reuse a compiled program

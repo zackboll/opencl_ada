@@ -100,4 +100,5 @@ Programs.Binaries|Binary_Sizes Binary_Size Binary_Type|program-binary|program_bi
 Programs.Binaries|Export_Binary|program-binary|program_binary_live compares the exported bytes with an independent native retrieval.
 Programs.Binaries|Create_From_Binary|program-binary|program_binary_live imports, builds and executes exported binaries, rejects garbage and checks context references.
 Discovery.Devices|Linker_Available|compilation|compilation_live checks the linker separately before linking.
+Programs|Is_Failed_Link|compilation|compilation_live requires it to agree with Is_Open after a failed native link.
 Programs.Compilation|Compile Link|compilation|compilation_live compiles with embedded headers and checks binary types, failures and execution.

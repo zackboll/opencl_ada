@@ -95,7 +95,7 @@ done
 printf '%s\n' 'PASS: GNATdoc public HTML includes structured versions and capability inventories'
 page=$(grep -ilF '<h1>OpenCL.Programs</h1>' "$out"/*.html)
 test -n "$page"
-for entity in Create_From_Source Close Is_Open Borrow Associated_Context Reference_Count Number_Of_Devices \
+for entity in Create_From_Source Close Is_Open Is_Failed_Link Borrow Associated_Context Reference_Count Number_Of_Devices \
               Associated_Devices Build Build_Status Build_Options Build_Log Default_Max_Source_Bytes Build_Limits; do
     grep -Eiq ">$entity<" "$page"
 done

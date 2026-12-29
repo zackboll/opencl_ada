@@ -2,9 +2,11 @@
 with Ada.Text_IO;
 with Ada.Unchecked_Conversion;
 with Interfaces.C;
+with OpenCL.Buffers;
 with OpenCL.Contexts;
 with OpenCL.Discovery.Borrowing;
 with OpenCL.Discovery.Devices;
+with OpenCL.Kernels;
 with OpenCL.Programs.Binaries;
 with OpenCL.Programs.Compilation;
 with OpenCL.Raw;
@@ -20,7 +22,7 @@ procedure Compilation_Mock is
    package CL renames OpenCL.Raw;
    subtype U is Interfaces.C.unsigned;
    type Codes is array (Positive range <>) of CL.Int;
-   use type U, CL.Int, R.Outcome_Kind, PB.Binary_Class;
+   use type U, CL.Int, CL.Context, D.Count, R.Outcome_Kind, PB.Binary_Class, PB.Creation_State, P.Build_State;
    function Platform return CL.Platform_ID with Import, Convention => C, External_Name => "mock_platform";
    function View is new Ada.Unchecked_Conversion (CL.Platform_ID, D.Platform);
    function Native (Index : U) return CL.Device_ID with Import, Convention => C, External_Name => "mock_device";
@@ -33,6 +35,8 @@ procedure Compilation_Mock is
    procedure Fail (N : U) with Import, Convention => C, External_Name => "fail_allocation";
    function Allocations return U with Import, Convention => C, External_Name => "allocation_count";
    function Issued return U with Import, Convention => C, External_Name => "issued";
+   function Attached return U with Import, Convention => C, External_Name => "attached";
+   procedure Abandon (ID : CL.Program) with Import, Convention => C, External_Name => "abandon";
    procedure Subset (ID : CL.Program; Count, Second : U) with Import, Convention => C, External_Name => "subset";
 
    procedure Check (Condition : Boolean; Label : String) is
@@ -211,6 +215,201 @@ procedure Compilation_Mock is
       P.Close (Output, Reply);
    end Exercise;
 
+   --  A context with two compiled inputs, alone in its lane.
+   procedure Prepare (N : U; Context : in out C.Context; A, B : in out P.Program) is
+      Reply : R.Outcome;
+   begin
+      Lane (N);
+      C.Create (Context, View (Platform), [Device (2 * N), Device (2 * N + 1)], Reply);
+      Check (Reply.Kind = R.Success, "create context");
+      Scenario (12);
+      P.Create_From_Source (A, Context, "source", Reply);
+      Check (PC.Compile (A, [Device (2 * N + 1), Device (2 * N)]).Kind = R.Success, "compile first input");
+      P.Create_From_Source (B, Context, "source", Reply);
+      Check (PC.Compile (B, [Device (2 * N + 1), Device (2 * N)]).Kind = R.Success, "compile second input");
+   end Prepare;
+
+   procedure Failed_Links (N : U) is
+      Context : C.Context;
+      A, B : aliased P.Program;
+      Output : aliased P.Program;
+      First : constant D.Device := Device (2 * N);
+      Devices : constant D.Devices.Device_List := [Device (2 * N + 1), First];
+      Inputs : constant PC.Program_List := [(Source => B'Access), (Source => A'Access)];
+      Name : aliased constant String := "a.h";
+      Linked, Cleanup, Reply : R.Outcome;
+      Kernel : OpenCL.Kernels.Kernel;
+      Parent : CL.Context;
+      Before : U;
+      Abandoned : CL.Program;
+
+      procedure Link (Owner : in out P.Program; Mode : CL.Int) is
+      begin
+         Scenario (Mode);
+         PC.Link (Owner, Context, Devices, Inputs, PC.Executable, Linked);
+      end Link;
+      procedure Check_Inputs is
+      begin
+         Check (P.Is_Open (A) and then P.Is_Open (B) and then P.Reference_Count (A).Value = 1
+                and then P.Reference_Count (B).Value = 1, "input references unchanged");
+      end Check_Inputs;
+      procedure Check_Failed (Owner : P.Program) is
+         Status : constant P.Build_Statuses.Result := P.Build_Status (Owner, First);
+         Log : constant R.Strings.Result := P.Build_Log (Owner, First, (Max_Information_Bytes => 64, others => <>));
+      begin
+         Check (Linked.Kind = R.Runtime_Failure and then Linked.Status.Present
+                and then Linked.Status.Code = CL.Link_Program_Failure, "failed link classification");
+         Check (P.Is_Open (Owner), "failed link reference owned");
+         Check (P.Is_Failed_Link (Owner), "failed link identified");
+         Check (Status.Kind = R.Success and then Status.Value.State = P.Error, "failed link build status");
+         Check (Log.Kind = R.Success and then Log.Value = "undefined: transform", "failed link log");
+         Check (P.Build_Log (Owner, First, (Max_Information_Bytes => 4, others => <>)).Kind = R.Resource_Limit,
+                "failed link log bound");
+         Check (P.Reference_Count (Owner).Value = 1, "failed link reference count");
+         Check (P.Associated_Context (Owner).Value = Parent, "failed link context");
+      end Check_Failed;
+      procedure Rejected (Value : R.Outcome; Label : String) is
+      begin
+         Check (Value.Kind = R.Invalid_Argument and then not Value.Status.Present and then Issued = Before, Label);
+      end Rejected;
+   begin
+      Prepare (N, Context, A, B);
+      Parent := C.Borrow (Context);
+      Link (Output, CL.Link_Program_Failure);
+      Check (Linked.Kind = R.Runtime_Failure and then Linked.Status.Code = CL.Link_Program_Failure,
+             "null failed link status");
+      Check (not P.Is_Open (Output) and then not P.Is_Failed_Link (Output) and then Attached = 2,
+             "null failed link owns nothing");
+      Link (Output, 9);
+      Check (Linked.Kind = R.Inconsistent_Response and then not Linked.Status.Present and then not P.Is_Open (Output),
+             "unwritten status with null program");
+      for Mode of Codes'[6, 10] loop
+         Link (Output, Mode);
+         Check (Linked.Kind = R.Inconsistent_Response and then Linked.Status.Present
+                and then Linked.Status.Code = (if Mode = 6 then CL.Success else CL.Link_Program_Failure)
+                and then not P.Is_Open (Output) and then not P.Is_Failed_Link (Output), "returned input alias");
+         Check_Inputs;
+      end loop;
+      Check (Attached = 2, "no reference from contradictory replies");
+
+      Link (Output, 8);
+      Check_Failed (Output);
+      Check (Attached = 3, "failed link attachment");
+      Check_Inputs;
+      Before := Issued;
+      PC.Link (Output, Context, Devices, Inputs, PC.Executable, Reply); Rejected (Reply, "open failed destination");
+      declare
+         Target : P.Program;
+      begin
+         PC.Link (Target, Context, Devices, [(Source => Output'Access)], PC.Executable, Reply);
+         Rejected (Reply, "failed link input");
+      end;
+      Rejected (PC.Compile (Output, Devices), "failed link target");
+      Rejected (PC.Compile (A, Devices, [(Output'Access, Name'Access)]), "failed link header");
+      OpenCL.Kernels.Create (Kernel, Output, "main", Reply);
+      Rejected (Reply, "failed link kernel");
+      Check (not OpenCL.Kernels.Is_Open (Kernel), "failed link kernel published");
+      Refuse;
+      P.Close (Output, Cleanup);
+      Check (Cleanup.Kind = R.Runtime_Failure and then Cleanup.Status.Code = -815, "refused cleanup status");
+      Check_Failed (Output);
+      Check (Attached = 3, "refused cleanup keeps attachment");
+      P.Close (Output, Cleanup);
+      Check (Cleanup.Kind = R.Success and then not P.Is_Open (Output) and then Attached = 2, "cleanup retry");
+      Check (not P.Is_Failed_Link (Output), "failed link state cleared");
+      Check (Linked.Status.Code = CL.Link_Program_Failure, "original link status");
+      Check_Inputs;
+
+      Link (Output, 0);
+      Check (Linked.Kind = R.Success and then P.Is_Open (Output) and then not P.Is_Failed_Link (Output)
+             and then PB.Binary_Type (Output, First).Value.Class = PB.Executable, "destination reuse");
+      P.Close (Output, Cleanup);
+      declare
+         Local : P.Program;
+      begin
+         Link (Local, 8);
+         Check_Failed (Local);
+      end;
+      Check (Attached = 2, "failed link reference reclaimed");
+      Check_Inputs;
+      declare
+         Local : P.Program;
+      begin
+         Link (Local, 8);
+         C.Close (Context, Cleanup);
+         Check (Cleanup.Kind = R.Success, "close context");
+         Check_Failed (Local);
+         Check (Attached = 3, "attachment after context closure");
+         Abandoned := P.Borrow (Local);
+         Refuse;
+      end;
+      Abandon (Abandoned);
+      Check (Attached = 3, "abandoned reference accounted");
+   end Failed_Links;
+
+   procedure Provenance (N : U) is
+      Context : C.Context;
+      A, B : aliased P.Program;
+      Owner : P.Program;
+      Devices : constant D.Devices.Device_List := [Device (2 * N + 1), Device (2 * N)];
+      Reply : R.Outcome;
+      Import : PB.Creation_Result;
+      Before : U;
+
+      procedure Accepted (Label : String) is
+      begin
+         Scenario (12);
+         Check (PC.Compile (Owner, Devices).Kind = R.Success, Label);
+      end Accepted;
+      procedure Rejected (Label : String) is
+      begin
+         --  The fixture would accept this call, so only the binding rejects it.
+         Scenario (12);
+         Before := Issued;
+         Reply := PC.Compile (Owner, Devices);
+         Check (Reply.Kind = R.Invalid_Argument and then not Reply.Status.Present and then Issued = Before, Label);
+      end Rejected;
+      procedure Refused_Close is
+      begin
+         Refuse;
+         P.Close (Owner, Reply);
+         Check (Reply.Kind = R.Runtime_Failure and then P.Is_Open (Owner), "refused close keeps owner");
+      end Refused_Close;
+      procedure Close is
+      begin
+         P.Close (Owner, Reply);
+         Check (Reply.Kind = R.Success and then not P.Is_Open (Owner), "close reused owner");
+      end Close;
+      procedure Source is
+      begin
+         P.Create_From_Source (Owner, Context, "source", Reply);
+         Check (Reply.Kind = R.Success, "create reused owner");
+      end Source;
+   begin
+      Prepare (N, Context, A, B);
+      Source;
+      Accepted ("source target");
+      Refused_Close;
+      Accepted ("refused close keeps provenance");
+      Close;
+      Rejected ("closed source target");
+      Scenario (0);
+      PC.Link (Owner, Context, Devices, [(Source => B'Access), (Source => A'Access)], PC.Executable, Reply);
+      Check (Reply.Kind = R.Success, "link into reused owner");
+      Rejected ("linked program as source target");
+      Refused_Close;
+      Rejected ("linked program after refused close");
+      Close;
+      Scenario (13);
+      PB.Create_From_Binary (Owner, Context, Device (2 * N), OpenCL.Buffers.Byte_Array'[1, 2, 3], Import);
+      Check (Import.State = PB.Created, "import into reused owner");
+      Rejected ("imported program as source target");
+      Close;
+      Source;
+      Accepted ("recreated source target");
+      Close;
+   end Provenance;
+
    Completed : array (1 .. 2) of Boolean := [others => False] with Independent_Components;
 begin
    Check (not D.Devices.Compiler_Available (Device (0)).Value and then D.Devices.Linker_Available (Device (0)).Value,
@@ -218,6 +417,10 @@ begin
    Exercise (0);
    Audit (0, 7, 10, 6);
    Audit (3, 0, 0, 1);
+   Failed_Links (5);
+   Audit (5, 2, 8, 6);
+   Provenance (6);
+   Audit (6, 5, 1, 6);
    Pair;
    declare
       task type Caller (N : Positive);

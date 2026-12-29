@@ -166,3 +166,113 @@ are rerun on it and reported on the pull request, as are hosted CI results.
 - Binary types and device lists are read before the link. A concurrent change
   between those reads and the link is not detected; synchronize the owners.
 - A reference that a runtime returns with an error status is abandoned.
+
+## OPENCL-024-R1: failed-link ownership and count declarations
+
+Independent review of `edb9a3d9d5c41da5070c763ee4b50af0e64904a2`, tree
+`1f802d484c9d1f53d19413ec5a89e95f8a17227d`, found two defects. The sections above
+describe that reviewed state; this one supersedes their statements about non-null
+failed links, the count width control, shared storage and refused finalization.
+
+### Finding 1: a failed link can return a program
+
+The reviewed `Link` called every non-null program with an error contradictory
+and abandoned it. The pinned runtime layer (lines 9889-9944) says otherwise:
+
+- If the link can begin, `clLinkProgram` returns a valid non-zero program.
+- With null notification, `errcode_ret` is then `CL_SUCCESS`, or
+  `CL_LINK_PROGRAM_FAILURE` if linking failed.
+- Otherwise it returns null with an appropriate error.
+
+So -17 with a new program transfers a reference. Any other error with a program
+is outside the contract. Null with -17 is what PoCL returns and is accepted as an
+ordinary failure without diagnostics.
+
+**Reproduction.** One driver and one fixture, which acquires a real program for
+this reply, ran against both production versions. The driver uses only the API
+of the reviewed commit.
+
+| Named assertion | Reviewed `edb9a3d` | Corrected |
+| --- | --- | --- |
+| `failed link classification` | **rejected**: `Inconsistent_Response`, -17 | ok: `Runtime_Failure`, -17 |
+| `failed link reference owned` | **rejected** | ok |
+| `failed link reference reclaimed` | **rejected**: still attached after scope exit | ok |
+
+**Correction.** `Link` keeps its profile. On -17 with a new program, `Result` is
+the original failure and the destination owns the reference. One function is
+added, `Programs.Is_Failed_Link`. The alternatives were an internal release,
+which loses the link log and needs somewhere to keep a refused release, and a
+separate diagnostic owner type, which would duplicate `Program`. The cost is that
+`Is_Open` no longer implies that a link succeeded, which the API comments, README
+and [architecture](../architecture.md#managed-separate-compilation) now say. The
+architecture page lists every status and handle combination.
+
+- `Build_Status` and bounded `Build_Log` work on the owner. `Kernels.Create`
+  and use as a link input, compile target or header are rejected locally.
+- `Close` reports its own status. A refused one keeps the reference and the
+  failed state for a retry. Finalization attempts one release; a refusal there
+  abandons the reference, as for every program owner.
+- Contradictory handles are still neither adopted nor released. That is a
+  deliberate abandonment of a handle whose ownership is unknown, not a leak of
+  an acquired one.
+
+`Programs.Build` and the user-event restrictions are unchanged.
+
+### Finding 2: count declarations
+
+The old `native count widths` case changes a value in the test driver. It is
+kept as the fixture control `compile num_devices value`. The binding is now
+checked in three ways:
+
+- `Compilation_Declarations` restates both profiles as Ada renamings, which are
+  illegal unless every parameter type matches.
+- The C oracle compares the size, alignment and maximum of `UInt`, as Ada
+  measures them, with the pinned `cl_uint`.
+- Each count has its own high-bit value check and diagnostic in the oracle.
+
+Each of the four parameters is declared as `Unsigned_16`, `Unsigned_64` and
+`Integer_32`. A case counts only if the compiler reports exactly one error, at
+the expected line, naming the expected function. The same change to the
+restatement must then compile, so nothing else differed. `Unsigned_16` is also
+run against the oracle, with one explicit conversion in the driver, and must
+fail at that parameter's value check. Widened and signed counts are rejected
+only at compile time, because they can reach C unchanged in a register. The
+runner compares the oracle and pinned headers with the originals in every case.
+
+### Other additions
+
+- Failed-link scenarios: both -17 replies, input aliases with success and with
+  -17, unwritten status with and without a handle, build status, bounded log,
+  refused and retried `Close`, destination reuse, scope finalization, context
+  attachment after context closure, and unchanged input reference counts. The
+  fixture rejects any retain. One refused finalization must make exactly one
+  attempt and is entered in the ledger as one abandoned reference.
+- One shared-storage mutation for each compile and link array and string. The
+  shared buffer is never written, and the fixture compares addresses after both
+  callers arrive and before it reads contents.
+- Source provenance across reuse of one owner: source, refused close, linked
+  program, imported binary and source again.
+- The fixture ends a rejected run with `_exit`, because both concurrent callers
+  can reject at once.
+
+### Hosted CI failure on the reviewed commit
+
+Both native jobs of [run 52453946520](https://github.com/zackboll/opencl_ada/actions/runs/52453946520)
+failed at `Verify exact prior Raw declarations, license and pins`. OPENCL-024
+added baseline `b315db9` to the verifier but not to the workflow's shallow fetch
+list. Local clones have full history, so the local campaign could not show it.
+The commit is now fetched, and a test requires the two lists to be equal.
+
+### Inventory
+
+Only managed compatibility operations change, from 227 to 228. `OpenCL.Raw`, the
+generated coverage, mandatory imports (59), consumers (21) and pins are
+identical to the reviewed commit. `origin/main` was still `b315db9`, with #28,
+#29 and #30 open and not incorporated.
+
+### Remaining limitations
+
+- No tested runtime returned a program with a failed link. That path rests on
+  the specification and the deterministic fixture, not on live evidence.
+- The Oclgrind deviations, single-device live tests, and lack of OpenCL 1.2
+  hardware and GPU qualification described above remain.

@@ -166,7 +166,18 @@ procedure Compilation_Live is
          P.Close (Bad, Result); Check ("close unresolved simulator program", Result);
       else
          pragma Assert (Result.Kind = R.Runtime_Failure and then Result.Status.Code = CL.Link_Program_Failure
-                        and then not P.Is_Open (Bad), "unresolved external");
+                        and then P.Is_Open (Bad) = P.Is_Failed_Link (Bad), "unresolved external");
+         --  The specification allows either reply. Record which one was seen.
+         Put_Line ("  Failed link returned a program: " & P.Is_Open (Bad)'Image);
+         if P.Is_Open (Bad) then
+            declare
+               Log : constant R.Strings.Result := P.Build_Log (Bad, Device, (Max_Information_Bytes => 65_536, others => <>));
+            begin
+               Check ("link log", (Log.Kind, Log.Status));
+               Put_Line ("  Link log bytes" & Log.Length'Image);
+            end;
+            P.Close (Bad, Result); Check ("close failed link", Result);
+         end if;
       end if;
       P.Close (Header, Result); Check ("close header", Result);
       P.Close (Helper, Result); Check ("close helper", Result);

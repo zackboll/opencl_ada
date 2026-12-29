@@ -42,6 +42,15 @@ package OpenCL.Programs is
    --  @param Owner The program owner.
    --  @return The local owner state without a native call.
 
+   function Is_Failed_Link (Owner : Program) return Boolean;
+   --  Whether Owner holds a program that Compilation.Link returned together
+   --  with CL_LINK_PROGRAM_FAILURE. Such an owner is open only for diagnosis:
+   --  query Build_Status and Build_Log, then Close it. It is not an executable
+   --  or library; kernel creation and use as a link input are rejected. A
+   --  refused Close keeps this state; a successful Close clears it.
+   --  @param Owner The program owner.
+   --  @return The local owner state without a native call; False if empty.
+
    function Borrow (Owner : Program) return Raw.Program;
    --  Borrow the handle without retaining it (null if empty). Do not release
    --  this reference or use the identity after the owner ceases to keep it live.
@@ -163,6 +172,7 @@ private
    type Program is new Ada.Finalization.Limited_Controlled with record
       ID : Raw.Program := Raw.Null_Program;
       From_Source : Boolean := False;
+      Failed_Link : Boolean := False;
    end record;
 
    overriding procedure Finalize (Owner : in out Program);

@@ -250,7 +250,8 @@ jobs:
             30125a91dafe63105aae116c9adb25f5a50799fc \
             48bca2ca8aab5580f8fb92925e3f9fceb576e266 \
             dcb038c22b04d87efe9f21ccac50314c68d03cbc \
-            35eb562d7f3ae0131ecbcf6c26cc35e35fbedeab
+            35eb562d7f3ae0131ecbcf6c26cc35e35fbedeab \
+            b315db9dea9e9ffbb6bee89af503f8dcf3c974a4
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

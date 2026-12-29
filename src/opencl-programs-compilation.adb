@@ -218,7 +218,7 @@ package body OpenCL.Programs.Compilation is
       Result : R.Outcome;
    begin
       for Item of Inputs loop
-         if Item.Source = null or else not Is_Open (Item.Source.all) then
+         if Item.Source = null or else not Is_Open (Item.Source.all) or else Item.Source.Failed_Link then
             return Invalid;
          end if;
          Result := Same_Context (Item.Source.all, Parent, Budget);
@@ -305,13 +305,19 @@ package body OpenCL.Programs.Compilation is
          Handles.Data (1)'Access, null, System.Null_Address, Code'Access);
       if Code = Unwritten then
          Result := (R.Inconsistent_Response, Status => <>);
-      elsif (ID = CL.Null_Program) = (Code = CL.Success)
+      elsif (if ID = CL.Null_Program then Code = CL.Success
+             else Code not in CL.Success | CL.Link_Program_Failure)
         or else (for some Item of Inputs => ID = Item.Source.ID)
       then
          --  An ambiguous handle is neither published nor released.
          Result := (R.Inconsistent_Response, (True, Code));
       elsif Code /= CL.Success then
          Result := (R.Runtime_Failure, (True, Code));
+         if ID /= CL.Null_Program then
+            --  The link began and failed: this new reference is ours.
+            Owner.ID := ID;
+            Owner.Failed_Link := True;
+         end if;
       else
          Owner.ID := ID;
          Result := (R.Success, (True, Code));
