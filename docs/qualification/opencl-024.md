@@ -4,8 +4,8 @@
 
 Fetched `origin/main` at `b315db9dea9e9ffbb6bee89af503f8dcf3c974a4`,
 tree `cfcc58adad5c38f8176edf7a74c0124e4d67eca8` (OPENCL-022-R1).
-PRs #28 and #29 were open at isolation and at the pre-campaign refresh;
-neither feature branch was incorporated. Counts come from the baseline and
+PRs #28 and #29 were still open, and `main` unchanged, at isolation, before the
+campaign and before delivery (2026-12-29); neither branch was incorporated. Counts come from the baseline and
 candidate inventories, not from summing historical milestones.
 
 | Inventory | Baseline | Candidate |
@@ -83,5 +83,86 @@ before releasing resources, including by leaving scope.
 * Local Podman lacks the delegated cpuset controller. The Ubuntu runner uses
   task affinity plus CPU quota and a memory limit, rather than `--cpuset-cpus`.
 
-Full clean-tree qualification and hosted results are not established by these
-checks. Candidate identity and step logs are recorded separately at launch.
+## Local qualification results
+
+The campaign ran 2026-12-26 01:11:16 to 01:42:40 local time from two clean
+clones of `9447a3274b9882ef3ab1c4905b193797a98288ee`, tree
+`ee093acde196c28c92a3f8d16cc6c5f7491c79bf`, on Linux 6.12.122 x86-64 with GNAT
+16.1.0, GPRbuild 26.0.1 and alr 2.1.1. The service was limited to 4 CPUs and
+6 GiB, and each Ubuntu container, which has its own cgroup, to 4 CPUs and
+10 GiB.
+
+**The campaign failed: exit 1, with 4 of 30 steps failing.** Both site builds
+stopped with `uncategorized API packages: {'OpenCL.Programs.Compilation'}`; the
+site qualification and browser steps then had no complete site to check. The
+new package had not been added to the site's API groups. The reproducibility
+step exited 0 but compared two partial trees, so it is not counted as a pass.
+
+The other 25 steps passed:
+
+- Pinned inputs, generation check, Raw baselines, loader exports, `actionlint`.
+- 131 generator and workflow tests and 15 compatibility tests, also on Python
+  3.10.
+- Build and full test action on PoCL 6.0 (ocl-icd 2.3.3-1) and on Ubuntu 24.04
+  PoCL 5.0-2.1build3 (ocl-icd 2.3.2-1build1). Both audits found exactly 59
+  direct imports, all core 1.2 or earlier.
+- 20 consecutive runs of the new deterministic suite.
+- 21 consumers, each from the checkout and from the staged Ada-only
+  distribution, on both PoCL versions and in the Oclgrind gate.
+- The Oclgrind 21.10 gate, which prints five `FAIL:` observations about
+  simulator behavior from checks this task does not change, plus the deviations
+  above.
+- GNATdoc with 487 warnings, none from the new package; the no-platform check;
+  whitespace and clean-tree checks.
+- All four mutation shards and the sampler controls.
+
+| Runner | Cases | Runner | Cases |
+| --- | ---: | --- | ---: |
+| ABI | 19 | Asynchronous | 26 |
+| Discovery | 16 | Transfer | 38 |
+| Capability R1 | 18 | Resolver (test action) | 9 |
+| Context | 19 | Buffer operation | 48 |
+| Queue | 20 | Buffer mapping | 46 |
+| Buffer | 25 | Image | 36 |
+| Program | 34 | Image operation | 53 |
+| Kernel | 30 | Sampler | 50 |
+| Argument | 31 | User event | 48 |
+| Execution | 34 | Program binary | 67 |
+| Event | 24 | **Separate compilation** | **32** |
+| | | **Total** | **723** |
+
+The 32 new cases are 30 mutants and two unmodified controls.
+
+### Site correction
+
+`fe00cd2ac141e48c97df900c5949b7467f09a537`, tree
+`61765002219ff0e2330abc73c3b0ae709d1beb2b`, adds the package to its API group
+and adds three of its contract phrases to the site qualification. On a clean
+clone of it, two builds were identical (35 files), and the site qualification
+with negative controls (27 API pages, 21 examples) and the browser checks passed.
+
+### New and retained evidence
+
+Only the site gates were rerun after the correction. The 25 passing steps are
+**retained** from `9447a32`: the correction changes only `tools/site/build.py`
+and `tools/site/qualify.py`, which only the whitespace and clean-tree steps
+cover; both are repeated on the final commit. The commit that
+adds these results changes documentation only; the site and whitespace gates
+are rerun on it and reported on the pull request, as are hosted CI results.
+
+## Known limitations
+
+- AArch64 results come only from hosted CI. No OpenCL 1.2 hardware was tested.
+- Oclgrind does not qualify the specified compile failure status, unresolved
+  symbol failure or angle-bracket embedded includes.
+- Live tests select one device. Multi-device selection, partial coverage and
+  sub-device rejection are covered only by the deterministic fixture.
+- The native count width control changes the values passed by the test driver,
+  not the binding's count type. It shows that the oracle checks full-width
+  values, not that a narrowed declaration would be caught.
+- The shared storage control covers option storage only. The fixture also
+  compares device, program and include-name storage, without a mutant for each.
+- A refused release is tested through `Close`, not during finalization.
+- Binary types and device lists are read before the link. A concurrent change
+  between those reads and the link is not detected; synchronize the owners.
+- A reference that a runtime returns with an error status is abandoned.

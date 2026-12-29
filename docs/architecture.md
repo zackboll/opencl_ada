@@ -1465,3 +1465,5 @@ an Ada input survives the call. An independent call uses independent storage.
   finalization attempts release once and suppresses failures. Resolve pending
   user events before release, including implicit finalization of programs or
   other referenced resources. Linking does not satisfy those dependencies.
+
+See the [OPENCL-024 record](qualification/opencl-024.md).
