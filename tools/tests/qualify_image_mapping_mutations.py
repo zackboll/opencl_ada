@@ -5,6 +5,7 @@
 from pathlib import Path
 import resource
 import shutil
+import signal
 import subprocess
 import tempfile
 
@@ -57,15 +58,76 @@ CASES = [
 ]
 
 
-def execute(directory, mode, code, diagnostic):
-    build = budgeted(['alr', '-n', 'build', '--', '-XIMAGE_MAPPING_TEST_MODE=' + mode])
-    subprocess.run(build, cwd=directory, check=True, timeout=180)
-    # Direct exec, no shell or timeout wrapper. Launcher errors, timeout and
-    # negative signal dispositions cannot satisfy either explicit exit code.
-    run = subprocess.run([f'./bin/image_mapping_{mode}'], cwd=directory, timeout=30,
-                         capture_output=True, text=True, check=False)
+def touching(anchor, address, action, condition='True'):
+    """Add one volatile byte access after ANCHOR without changing any result."""
+    return anchor, f'''{anchor}
+            if {condition} then
+               declare
+                  Stray : Byte with Import, Volatile, Address => {address};
+                  Seen : Byte := 0 with Volatile;
+               begin
+                  {action}
+               end;
+            end if;'''
+
+
+READ_ROW = 'Into (Slice) := View;'
+PEEK = 'Seen := Stray;'
+# Protected-memory profile. SURVIVES marks an access that the sentinel mock must
+# accept, so only the guard pages can be what rejects the mutant.
+SURVIVES = True
+GUARD_CASES = [
+    ('padding read', *touching(READ_ROW, 'Row_Address (Region, Region.Width, Y + J)', PEEK),
+     'read in padding', SURVIVES),
+    ('padding read before next row',
+     *touching(READ_ROW, 'SE."-" (Row_Address (Region, 0, Y + J), 1)', PEEK, 'Y + J > 0'),
+     'read in padding', SURVIVES),
+    ('read past final row', *touching(READ_ROW, 'Row_Address (Region, Region.Width, Region.Height - 1)', PEEK),
+     'read outside region', SURVIVES),
+    ('read before first row', *touching(READ_ROW, 'SE."-" (Region.Address, 1)', PEEK),
+     'read outside region', SURVIVES),
+    ('read after unmap acceptance',
+     'Region.Address := System.Null_Address;\n         Region.Current := Unmap_Pending;',
+     touching('', 'Region.Address', PEEK, 'Region.Current = Mapped')[1] +
+     '\n         Region.Address := System.Null_Address;\n         Region.Current := Unmap_Pending;',
+     'read after unmap', SURVIVES),
+    ('guarded padding write', *touching('View := From (Slice);', 'Row_Address (Region, Region.Width, Y + J)',
+                                        'Stray := Seen;'),
+     'write in padding', not SURVIVES),
+]
+
+
+def verify(run, code, diagnostic):
     if (run.returncode, run.stdout, run.stderr) != (code, diagnostic + '\n', ''):
         raise RuntimeError(f'expected {code}: {diagnostic}, got {run}')
+
+
+def launch(directory, mode, *args):
+    # Direct exec, no shell or timeout wrapper. Launcher errors, timeout and
+    # negative signal dispositions cannot satisfy any explicit exit code.
+    return subprocess.run([f'./bin/image_mapping_{mode}', *args], cwd=directory, timeout=30,
+                          capture_output=True, text=True, check=False)
+
+
+def execute(directory, mode, code, diagnostic):
+    # Always relink: the modes share one library with second-granular timestamps.
+    (directory / f'bin/image_mapping_{mode}').unlink(missing_ok=True)
+    build = budgeted(['alr', '-n', 'build', '--', '-XIMAGE_MAPPING_TEST_MODE=' + mode])
+    subprocess.run(build, cwd=directory, check=True, timeout=180)
+    verify(launch(directory, mode), code, diagnostic)
+
+
+def reject_plain_crash(directory):
+    """A fault outside every registered mapping keeps its signal and is no evidence."""
+    crash = launch(directory, 'guard', 'trailing', 'foreign_fault')
+    if (crash.returncode, crash.stdout) != (-signal.SIGSEGV, ''):
+        raise RuntimeError(f'expected an unhandled SIGSEGV, got {crash}')
+    try:
+        verify(crash, 43, 'GUARD: read in padding')
+    except RuntimeError:
+        print('PASS: an unexplained SIGSEGV is not a guard rejection', flush=True)
+    else:
+        raise RuntimeError('a plain crash was accepted as a guard rejection')
 
 
 def qualify(tree):
@@ -74,19 +136,32 @@ def qualify(tree):
     for name in ('src', 'tests/image_mapping', 'upstream/khronos/headers'):
         shutil.copytree(ROOT / name, tree / name, ignore=shutil.ignore_patterns('alire', 'config', 'bin', 'obj'))
     directory = tree / 'tests/image_mapping'
-    for mode in ('abi', 'mock'):
-        execute(directory, mode, 0, 'PASS: image mapping ' + ('ABI' if mode == 'abi' else mode))
+    accepted = {'abi': 'ABI', 'mock': 'mock', 'guard': 'guard'}
+    for mode, name in accepted.items():
+        execute(directory, mode, 0, 'PASS: image mapping ' + name)
+    reject_plain_crash(directory)
     source = (tree / BODY).read_text()
-    for label, original, replacement, code, message in CASES:
+
+    def mutate(label, original, replacement):
         if source.count(original) != 1:
             raise ValueError(f'{label}: not a unique edit')
         (tree / BODY).write_text(source.replace(original, replacement))
         # GPRbuild timestamps have second granularity. Never reuse a previous mutant.
         (tree / 'obj/opencl-images-mapping.o').unlink()
         (tree / 'lib/libopencl_ada.a').unlink()
+
+    for label, original, replacement, code, message in CASES:
+        mutate(label, original, replacement)
         execute(directory, 'mock', code, 'ORACLE: ' + message)
         print(f'PASS: rejected {label}: {message}', flush=True)
-    print(f'PASS: {len(CASES)} image mapping mutations')
+    for label, original, replacement, message, survives in GUARD_CASES:
+        mutate(label, original, replacement)
+        if survives:
+            execute(directory, 'mock', 0, 'PASS: image mapping mock')
+        execute(directory, 'guard', 43, 'GUARD: ' + message)
+        print(f'PASS: rejected {label}: {message}' + (' (accepted by the sentinel mock)' if survives else ''),
+              flush=True)
+    print(f'PASS: {len(CASES) + len(GUARD_CASES)} image mapping mutations')
 
 
 if __name__ == '__main__':

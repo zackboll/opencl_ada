@@ -177,6 +177,7 @@ jobs:
         run: |
           for i in $(seq 20); do timeout 30 ./tests/images/bin/image_mock || exit; done
           for i in $(seq 20); do timeout -k 5 30 ./tests/image_mapping/bin/image_mapping_mock || exit; done
+          for i in $(seq 20); do timeout -k 5 30 ./tests/image_mapping/bin/image_mapping_guard || exit; done
       - name: Repeat deterministic image copy, fill and buffer transfer scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/image_operations/bin/image_ops_mock || exit; done
