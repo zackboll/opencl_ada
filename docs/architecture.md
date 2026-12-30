@@ -1408,7 +1408,8 @@ compare timestamps across devices or assume that an event always has data.
 `Linker_Available`; query both flags. The operations don't preflight these
 flags: a native rejection carries the actual status. Both calls are blocking,
 with null callback and user data. There is no implicit build, retain, queue
-flush, finish or retry. `Programs.Build` has not changed.
+flush, finish or retry. `Programs.Build` is unchanged, except that it rejects
+a failed link (see below).
 
 Use aliased, limited owners. `Header` and `Input` are limited records with
 access discriminants so ordinary local `'Access` works without unchecked
@@ -1467,9 +1468,15 @@ an Ada input survives the call. An independent call uses independent storage.
   | any written | an input | `Inconsistent_Response`, status kept | empty |
   | not written | any | `Inconsistent_Response`, no status | empty |
 
+  Three facts are separate: `Is_Open` means that the owner holds a native
+  reference, `Is_Failed_Link` that it holds one only for diagnosis, and the
+  `Link` result whether linking succeeded.
+
   A failed-link owner is for diagnosis: `Build_Status` and bounded `Build_Log`
-  work, `Close` releases it. Kernel creation and use as a link input, compile
-  target or header are rejected without a native call. A refused `Close` keeps
+  work, `Close` releases it. `Programs.Build`, kernel creation and use as a link
+  input, compile target or header are rejected without a native call. A native
+  build could replace the link's status and log, or succeed on an owner that is
+  still marked as failed. A refused `Close` keeps
   the reference and the state for a retry, and its status is reported by
   `Close`, separately from the link result. Finalization makes one release
   attempt; if that is refused, the reference is lost, as for any program owner.

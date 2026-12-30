@@ -22,7 +22,7 @@ procedure Compilation_Mock is
    package CL renames OpenCL.Raw;
    subtype U is Interfaces.C.unsigned;
    type Codes is array (Positive range <>) of CL.Int;
-   use type U, CL.Int, CL.Context, D.Count, R.Outcome_Kind, PB.Binary_Class, PB.Creation_State, P.Build_State;
+   use type U, CL.Int, CL.Context, CL.Program, D.Count, R.Outcome_Kind, PB.Binary_Class, PB.Creation_State, P.Build_State;
    function Platform return CL.Platform_ID with Import, Convention => C, External_Name => "mock_platform";
    function View is new Ada.Unchecked_Conversion (CL.Platform_ID, D.Platform);
    function Native (Index : U) return CL.Device_ID with Import, Convention => C, External_Name => "mock_device";
@@ -31,10 +31,12 @@ procedure Compilation_Mock is
    procedure Scenario (N : CL.Int) with Import, Convention => C, External_Name => "scenario";
    procedure Refuse with Import, Convention => C, External_Name => "refuse";
    procedure Pair with Import, Convention => C, External_Name => "start_pair";
-   procedure Audit (N, Compiled, Linked, Acquired : U) with Import, Convention => C, External_Name => "audit";
+   procedure Audit (N, Compiled, Linked, Built, Acquired : U) with Import, Convention => C, External_Name => "audit";
    procedure Fail (N : U) with Import, Convention => C, External_Name => "fail_allocation";
    function Allocations return U with Import, Convention => C, External_Name => "allocation_count";
    function Issued return U with Import, Convention => C, External_Name => "issued";
+   function Queries return U with Import, Convention => C, External_Name => "queries";
+   function Release_Attempts return U with Import, Convention => C, External_Name => "release_attempts";
    function Attached return U with Import, Convention => C, External_Name => "attached";
    procedure Abandon (ID : CL.Program) with Import, Convention => C, External_Name => "abandon";
    procedure Subset (ID : CL.Program; Count, Second : U) with Import, Convention => C, External_Name => "subset";
@@ -110,6 +112,7 @@ procedure Compilation_Mock is
       Rejected (PC.Compile (A, [Null_Device]), "null device");
       Rejected (PC.Compile (A, [First, First]), "duplicate devices");
       Rejected (PC.Compile (A, [Child]), "exact compile membership");
+      Rejected (P.Build (A, [Child]), "exact build membership");
       Rejected (PC.Compile (A, Devices, Options => Broken), "NUL options");
       Rejected (PC.Compile (A, Devices, [(null, One'Access)]), "null header");
       Rejected (PC.Compile (A, Devices, [(Empty'Access, One'Access)]), "closed header");
@@ -272,6 +275,23 @@ procedure Compilation_Mock is
       begin
          Check (Value.Kind = R.Invalid_Argument and then not Value.Status.Present and then Issued = Before, Label);
       end Rejected;
+      --  The fixture itself rejects a native build of a failed link.
+      procedure Reject_Build (Owner : P.Program; Options : String := "") is
+         ID : constant CL.Program := P.Borrow (Owner);
+         Calls : constant U := Issued;
+         Asked : constant U := Queries;
+         Released : constant U := Release_Attempts;
+         Held : constant U := Attached;
+         Value : constant R.Outcome := P.Build (Owner, Devices, Options);
+      begin
+         Check (Value.Kind = R.Invalid_Argument, "failed link build rejection");
+         Check (not Value.Status.Present, "failed link build has no native status");
+         Check (Issued = Calls, "failed link build dispatch");
+         Check (Queries = Asked, "failed link build metadata query");
+         Check (Release_Attempts = Released and then Attached = Held, "failed link build references");
+         Check (P.Borrow (Owner) = ID, "failed link build identity");
+         Check_Failed (Owner);
+      end Reject_Build;
    begin
       Prepare (N, Context, A, B);
       Parent := C.Borrow (Context);
@@ -295,6 +315,8 @@ procedure Compilation_Mock is
       Link (Output, 8);
       Check_Failed (Output);
       Check (Attached = 3, "failed link attachment");
+      Reject_Build (Output);
+      Reject_Build (Output, "-DCC");
       Check_Inputs;
       Before := Issued;
       PC.Link (Output, Context, Devices, Inputs, PC.Executable, Reply); Rejected (Reply, "open failed destination");
@@ -314,6 +336,7 @@ procedure Compilation_Mock is
       Check (Cleanup.Kind = R.Runtime_Failure and then Cleanup.Status.Code = -815, "refused cleanup status");
       Check_Failed (Output);
       Check (Attached = 3, "refused cleanup keeps attachment");
+      Reject_Build (Output);
       P.Close (Output, Cleanup);
       Check (Cleanup.Kind = R.Success and then not P.Is_Open (Output) and then Attached = 2, "cleanup retry");
       Check (not P.Is_Failed_Link (Output), "failed link state cleared");
@@ -323,6 +346,10 @@ procedure Compilation_Mock is
       Link (Output, 0);
       Check (Linked.Kind = R.Success and then P.Is_Open (Output) and then not P.Is_Failed_Link (Output)
              and then PB.Binary_Type (Output, First).Value.Class = PB.Executable, "destination reuse");
+      Scenario (14);
+      Reply := P.Build (Output, Devices);
+      Check (Reply.Kind = R.Success and then Reply.Status.Present and then Reply.Status.Code = CL.Success,
+             "build after destination reuse");
       P.Close (Output, Cleanup);
       declare
          Local : P.Program;
@@ -340,6 +367,7 @@ procedure Compilation_Mock is
          Check (Cleanup.Kind = R.Success, "close context");
          Check_Failed (Local);
          Check (Attached = 3, "attachment after context closure");
+         Reject_Build (Local);
          Abandoned := P.Borrow (Local);
          Refuse;
       end;
@@ -369,6 +397,22 @@ procedure Compilation_Mock is
          Reply := PC.Compile (Owner, Devices);
          Check (Reply.Kind = R.Invalid_Argument and then not Reply.Status.Present and then Issued = Before, Label);
       end Rejected;
+      --  Ordinary owners still reach the native build, whatever their origin.
+      procedure Builds (Label : String) is
+         ID : constant CL.Program := P.Borrow (Owner);
+         Asked : constant U := Queries;
+      begin
+         Before := Issued;
+         for Mode of Codes'[14, 15, CL.Build_Program_Failure] loop
+            Scenario (Mode);
+            Reply := P.Build (Owner, Devices, (if Mode = 14 then "" else "-DCC"));
+            Check (Reply.Kind = (if Mode > 0 then R.Success else R.Runtime_Failure) and then Reply.Status.Present
+                   and then Reply.Status.Code = CL.Int'Min (Mode, 0), Label & " status");
+         end loop;
+         Check (Issued = Before + 3 and then Queries > Asked, Label & " native calls");
+         Check (P.Borrow (Owner) = ID and then not P.Is_Failed_Link (Owner)
+                and then P.Reference_Count (Owner).Value = 1, Label & " owner");
+      end Builds;
       procedure Refused_Close is
       begin
          Refuse;
@@ -389,6 +433,7 @@ procedure Compilation_Mock is
       Prepare (N, Context, A, B);
       Source;
       Accepted ("source target");
+      Builds ("source build");
       Refused_Close;
       Accepted ("refused close keeps provenance");
       Close;
@@ -397,6 +442,7 @@ procedure Compilation_Mock is
       PC.Link (Owner, Context, Devices, [(Source => B'Access), (Source => A'Access)], PC.Executable, Reply);
       Check (Reply.Kind = R.Success, "link into reused owner");
       Rejected ("linked program as source target");
+      Builds ("linked build");
       Refused_Close;
       Rejected ("linked program after refused close");
       Close;
@@ -404,6 +450,7 @@ procedure Compilation_Mock is
       PB.Create_From_Binary (Owner, Context, Device (2 * N), OpenCL.Buffers.Byte_Array'[1, 2, 3], Import);
       Check (Import.State = PB.Created, "import into reused owner");
       Rejected ("imported program as source target");
+      Builds ("imported build");
       Close;
       Source;
       Accepted ("recreated source target");
@@ -415,12 +462,12 @@ begin
    Check (not D.Devices.Compiler_Available (Device (0)).Value and then D.Devices.Linker_Available (Device (0)).Value,
           "independent linker availability");
    Exercise (0);
-   Audit (0, 7, 10, 6);
-   Audit (3, 0, 0, 1);
+   Audit (0, 7, 10, 0, 6);
+   Audit (3, 0, 0, 0, 1);
    Failed_Links (5);
-   Audit (5, 2, 8, 6);
+   Audit (5, 2, 8, 1, 6);
    Provenance (6);
-   Audit (6, 5, 1, 6);
+   Audit (6, 5, 1, 9, 6);
    Pair;
    declare
       task type Caller (N : Positive);
@@ -435,7 +482,7 @@ begin
       null;
    end;
    Check (Completed = [True, True], "concurrent callers completed");
-   Audit (1, 2, 1, 5);
-   Audit (2, 2, 1, 4);
+   Audit (1, 2, 1, 0, 5);
+   Audit (2, 2, 1, 0, 4);
    Ada.Text_IO.Put_Line ("PASS: separate compilation forwarding, concurrency and ownership");
 end Compilation_Mock;

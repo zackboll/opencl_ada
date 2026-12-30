@@ -25,7 +25,8 @@ static struct _cl_program {
 } pool[7][32];
 /* Caller-local native call ledger, separate from the ownership pool. */
 struct ledger {
-    unsigned created, compiled, linked, released, abandoned;
+    unsigned created, compiled, linked, built, released, abandoned;
+    unsigned queries, attempts; /* all metadata queries and program releases */
     int mode, refuse;
 };
 static struct ledger calls[7];
@@ -38,7 +39,9 @@ cl_platform_id mock_platform(void) { return &platform; }
 cl_device_id mock_device(unsigned index) { return &devices[index]; }
 void scenario(int n) { logbook()->mode = n; }
 void refuse(void) { logbook()->refuse = 1; }
-unsigned issued(void) { return logbook()->compiled + logbook()->linked; }
+unsigned issued(void) { return logbook()->compiled + logbook()->linked + logbook()->built; }
+unsigned queries(void) { return logbook()->queries; }
+unsigned release_attempts(void) { return logbook()->attempts; }
 void fail_allocation(unsigned n) { fail_at = n; allocations = 0; }
 unsigned allocation_count(void) { return allocations; }
 void *__real___gnat_malloc(size_t);
@@ -47,10 +50,10 @@ void *__wrap___gnat_malloc(size_t n)
     ++allocations;
     return __real___gnat_malloc(fail_at && !--fail_at ? SIZE_MAX : n);
 }
-void audit(unsigned n, unsigned compiled, unsigned linked, unsigned acquired)
+void audit(unsigned n, unsigned compiled, unsigned linked, unsigned built, unsigned acquired)
 {
     struct ledger *l = &calls[n];
-    check(l->compiled == compiled && l->linked == linked, "call ledger");
+    check(l->compiled == compiled && l->linked == linked && l->built == built, "call ledger");
     check(l->created == acquired && l->released + l->abandoned == acquired, "ownership balance");
     for (unsigned i = 0; i < acquired; ++i) {
         cl_program p = &pool[n][i];
@@ -98,6 +101,7 @@ cl_program __wrap_clCreateProgramWithBinary(cl_context c, cl_uint n, const cl_de
 }
 cl_int __wrap_clReleaseProgram(cl_program p)
 {
+    ++logbook()->attempts;
     check(p && p != &pool[lane][31], "unowned release");
     check(p->live, "duplicate program release");
     ++p->releases;
@@ -108,7 +112,6 @@ cl_int __wrap_clReleaseProgram(cl_program p)
 FORBID(clRetainProgram)
 FORBID(clRetainContext)
 FORBID(clCreateKernel)
-FORBID(clBuildProgram)
 FORBID(clFlush)
 FORBID(clFinish)
 static cl_int reply(size_t cap, void *out, size_t *written, const void *src, size_t n)
@@ -122,6 +125,7 @@ static cl_int reply(size_t cap, void *out, size_t *written, const void *src, siz
 /* Device 8 really has a selected parent, but is not itself a member. */
 cl_int __wrap_clGetDeviceInfo(cl_device_id id, cl_device_info key, size_t cap, void *out, size_t *written)
 {
+    ++logbook()->queries;
     if (key == CL_DEVICE_COMPILER_AVAILABLE || key == CL_DEVICE_LINKER_AVAILABLE) {
         cl_bool flag = key == CL_DEVICE_LINKER_AVAILABLE;
         REPORT(flag);
@@ -133,12 +137,14 @@ cl_int __wrap_clGetDeviceInfo(cl_device_id id, cl_device_info key, size_t cap, v
 cl_int __wrap_clGetContextInfo(cl_context c, cl_context_info key, size_t cap, void *out, size_t *written)
 {
     cl_uint count = 2;
+    ++logbook()->queries;
     check(c && c->live, "dead context");
     if (key == CL_CONTEXT_NUM_DEVICES) REPORT(count);
     check(key == CL_CONTEXT_DEVICES, "context selector"); REPORT(c->dev);
 }
 cl_int __wrap_clGetProgramInfo(cl_program p, cl_program_info key, size_t cap, void *out, size_t *written)
 {
+    ++logbook()->queries;
     check(p && p->live, "premature program release");
     if (key == CL_PROGRAM_CONTEXT && logbook()->mode == 7) return -729;
     if (key == CL_PROGRAM_CONTEXT) REPORT(p->parent);
@@ -150,6 +156,7 @@ cl_int __wrap_clGetProgramInfo(cl_program p, cl_program_info key, size_t cap, vo
 cl_int __wrap_clGetProgramBuildInfo(cl_program p, cl_device_id d, cl_program_build_info key,
                                     size_t cap, void *out, size_t *written)
 {
+    ++logbook()->queries;
     check(p && p->live, "dead diagnostic owner");
     unsigned index = d != p->parent->dev[0];
     check(index < p->count && d == p->parent->dev[index], "query of absent device");
@@ -205,6 +212,22 @@ static void text(const char *actual, const char *expected, const char *why)
     size_t n = strlen(expected);
     check(actual && !memcmp(actual,expected,n),why);
     check(!actual[n], "string terminator");
+}
+/* Ordinary programs only, and only in the scenarios that expect a build. */
+cl_int __wrap_clBuildProgram(cl_program p, cl_uint n, const cl_device_id *d, const char *o,
+    void (CL_CALLBACK *cb)(cl_program,void *), void *data)
+{
+    struct ledger *l = logbook();
+    check(p && p->live, "dead build target");
+    check(!p->failed, "failed link built");
+    check(l->mode == 14 || l->mode == 15 || l->mode == -11, "unexpected clBuildProgram");
+    ++l->built;
+    check(p == &pool[lane][l->created-1], "build target identity");
+    check(!cb && !data, "build notification");
+    selection(n,d);
+    if (l->mode == 14) check(!o, "empty build options");
+    else text(o, "-DCC", "build options");
+    return l->mode < 0 ? l->mode : 0;
 }
 cl_int __wrap_clCompileProgram(cl_program target, cl_uint n, const cl_device_id *d, const char *o,
     cl_uint m, const cl_program *p, const char **h, void (CL_CALLBACK *cb)(cl_program,void *), void *data)

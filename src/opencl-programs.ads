@@ -46,8 +46,9 @@ package OpenCL.Programs is
    --  Whether Owner holds a program that Compilation.Link returned together
    --  with CL_LINK_PROGRAM_FAILURE. Such an owner is open only for diagnosis:
    --  query Build_Status and Build_Log, then Close it. It is not an executable
-   --  or library; kernel creation and use as a link input are rejected. A
-   --  refused Close keeps this state; a successful Close clears it.
+   --  or library. Build, Compilation.Compile, use as a header or link input,
+   --  and kernel creation are rejected without a native call. A refused Close
+   --  keeps this state; a successful Close clears it.
    --  @param Owner The program owner.
    --  @return The local owner state without a native call; False if empty.
 
@@ -118,7 +119,10 @@ package OpenCL.Programs is
    --  an implementation-dependent duration; no timeout, cancellation or retry.
    --  The exact native build return status, including success, is present
    --  when compilation was called. Failure leaves the owner and diagnostics available.
-   --  @param Owner An open program, independent of its original Ada context owner.
+   --  A failed link is Invalid_Argument without a native call, so its original
+   --  status and log are not replaced.
+   --  @param Owner An open program, independent of its original Ada context
+   --         owner, for which Is_Failed_Link is False.
    --  @param Devices Distinct non-null borrowed identities associated with Owner.
    --  @param Options Compiler options, not parsed or rewritten.
    --  @param Budget Bounds input allocations and the membership query.

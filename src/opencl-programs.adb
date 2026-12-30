@@ -206,7 +206,7 @@ package body OpenCL.Programs is
       Bytes : Characters.Owner;
       Code : CL.Int;
    begin
-      if not Is_Open (Owner) or else Length = 0 then
+      if not Is_Open (Owner) or else Is_Failed_Link (Owner) or else Length = 0 then
          return (Kind => R.Invalid_Argument, Status => <>);
       elsif Length > Natural'Min (Budget.Max_Devices, Natural'Last / Device_Width)
         or else not Fits_Count (Interfaces.Unsigned_64 (Length))

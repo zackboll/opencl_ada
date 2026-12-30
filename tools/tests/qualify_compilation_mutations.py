@@ -160,6 +160,7 @@ MOCK = [
     defect("contradictory adoption", "else Code not in CL.Success | CL.Link_Program_Failure)", "else False)"),
     defect("contradictory adoption", "or else (for some Item of Inputs => ID = Item.Source.ID)", ""),
     defect("failed link forwarded", " or else Item.Source.Failed_Link then", " then"),
+    defect("failed link built", " or else Is_Failed_Link (Owner)", "", OWNER),
     defect("unexpected clCreateKernel", " or else Programs.Is_Failed_Link (On_Program)", "", KERNELS),
     defect("failed link state cleared", "            Owner.Failed_Link := False;\n", "", OWNER),
     defect("failed link identified", RELEASE, RELEASE + "            Owner.Failed_Link := False;\n", OWNER),
