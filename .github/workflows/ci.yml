@@ -192,6 +192,9 @@ jobs:
       - name: Repeat deterministic program binary scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/program_binaries/bin/program_binary_mock || exit; done
+      - name: Repeat deterministic kernel argument metadata scenarios 20 times
+        run: |
+          for i in $(seq 20); do timeout -k 5 30 ./tests/kernel_argument_info/bin/kernel_argument_info_mock || exit; done
       - name: Repeat deterministic kernel scenarios 20 times
         run: |
           for i in $(seq 20); do timeout 30 ./tests/kernels/bin/kernel_mock || exit; done
@@ -252,7 +255,8 @@ jobs:
             48bca2ca8aab5580f8fb92925e3f9fceb576e266 \
             dcb038c22b04d87efe9f21ccac50314c68d03cbc \
             35eb562d7f3ae0131ecbcf6c26cc35e35fbedeab \
-            aef7c798d97a21d6e3b05a12ca63a79f3f3e1365
+            aef7c798d97a21d6e3b05a12ca63a79f3f3e1365 \
+            c91a226c477e251764fc5c3db6ad4082d36e4439
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

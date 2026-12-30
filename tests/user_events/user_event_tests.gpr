@@ -63,7 +63,7 @@ project User_Event_Tests is
                "-Wl,--wrap=clGetEventInfo",
                "-Wl,--wrap=clGetEventProfilingInfo",
                "-Wl,--wrap=clGetImageInfo",
-               "-Wl,--wrap=clGetKernelInfo",
+               "-Wl,--wrap=clGetKernelArgInfo", "-Wl,--wrap=clGetKernelInfo",
                "-Wl,--wrap=clGetKernelWorkGroupInfo",
                "-Wl,--wrap=clGetMemObjectInfo",
                "-Wl,--wrap=clGetPlatformIDs",

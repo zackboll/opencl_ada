@@ -103,3 +103,4 @@ Images.Mapping|Map#1 Read Write Row_Pitch|image-mapping|opencl_image_mapping ver
 Images.Mapping|Map#2 Is_Mapped Width Height Element_Size Access_Mode State Status|image-mapping|Flag masks and local inspection checked by the deterministic fixture only.
 Images.Mapping|Unmap Synchronize Close|image-mapping|Live explicit completion and cleanup including after closing both original owners.
 Images.Mapping|Finalize|image-mapping|Live scope exit followed by full blocking readback; failure and abandonment are fixture-only.
+Kernels.Argument_Info|Is_Unavailable Argument_Name Argument_Type_Name Address_Qualifier Access_Qualifier Type_Qualifiers|kernel-argument-info|opencl_kernel_argument_info checks each selector and distinguishes unavailable metadata from other failures.

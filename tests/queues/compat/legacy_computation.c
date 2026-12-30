@@ -270,6 +270,13 @@ cl_int CL_API_CALL clEnqueueReadBuffer(cl_command_queue q, cl_mem m, cl_bool blo
     return CL_SUCCESS;
 }
 
+cl_int CL_API_CALL clGetKernelArgInfo(cl_kernel k, cl_uint index, cl_kernel_arg_info key,
+                                     size_t size, void *out, size_t *written)
+{
+    (void)k; (void)index; (void)key; (void)size; (void)out; (void)written;
+    return CL_KERNEL_ARG_INFO_NOT_AVAILABLE;
+}
+
 cl_int CL_API_CALL clGetKernelInfo(cl_kernel k, cl_kernel_info key, size_t size, void *out, size_t *written)
 {
     check(k == &kernel && k->refs == 1, "kernel info identity");

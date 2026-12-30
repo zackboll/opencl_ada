@@ -19,7 +19,7 @@ class InventoryFixtures(unittest.TestCase):
 
     def test_positive(self):
         inventory = validate(self.managed, self.evidence)
-        self.assertEqual(len(inventory), 240)
+        self.assertEqual(len(inventory), 246)
         self.assertIn("clEnqueueMapImage", inventory["Images.Mapping.Map#1"]["commands"])
         self.assertIn("CL_IMAGE_ELEMENT_SIZE", inventory["Images.Mapping.Map#2"]["selectors"])
         self.assertIn("clGetEventInfo", inventory["Images.Mapping.Synchronize"]["commands"])

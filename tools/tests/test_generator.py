@@ -637,6 +637,18 @@ class PinnedRegistryTests(unittest.TestCase):
                 commands.lower(self.api, replace(cmd, parameters=(*cmd.parameters[:4], replace(param, type=decl),
                                                                   *cmd.parameters[5:])))
 
+    def test_kernel_argument_info(self):
+        result, args = commands.lower(self.api, self.api.commands["clGetKernelArgInfo"])
+        self.assertEqual(result.render(policy.TYPES), "Int")
+        self.assertEqual([a.render(policy.TYPES) for a in args],
+                         ["Kernel", "UInt", "Kernel_Arg_Info", "Size_T", "System.Address", "access Size_T"])
+        ada, _, _ = emit.raw(self.api, self.pins)
+        for kind in ("Info", "Address_Qualifier", "Access_Qualifier", "Type_Qualifier"):
+            width = 64 if kind == "Type_Qualifier" else 32
+            self.assertIn(f"type Kernel_Arg_{kind} is new Interfaces.Unsigned_{width};", ada)
+        self.assertIn("Kernel_Arg_Info_Not_Available : constant Int := -19;", ada)
+        self.assertNotIn("Kernel_Arg_Type_Pipe", ada)
+
     def test_program_binary_constants(self):
         ada, _, _ = emit.raw(self.api, self.pins)
         for declaration in (
@@ -688,7 +700,7 @@ class PinnedRegistryTests(unittest.TestCase):
                 self.assertEqual(actual.render(policy.TYPES), result)
                 self.assertEqual([arg.render(policy.TYPES) for arg in args], formals)
                 self.assertIn(name, policy.COMMANDS)
-        for name in ("clCreateKernelsInProgram", "clCloneKernel", "clGetKernelArgInfo"):
+        for name in ("clCreateKernelsInProgram", "clCloneKernel"):
             self.assertNotIn(name, policy.COMMANDS)
 
     def test_set_kernel_arg_const_void(self):
