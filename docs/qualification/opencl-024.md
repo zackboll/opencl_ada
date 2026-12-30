@@ -270,6 +270,50 @@ generated coverage, mandatory imports (59), consumers (21) and pins are
 identical to the reviewed commit. `origin/main` was still `b315db9`, with #28,
 #29 and #30 open and not incorporated.
 
+### Local qualification results
+
+The corrected candidate is `120deabc6f0f18712546b6ab339bc5b447a4bf1d`, tree
+`129168d102d83143f6295513cee2464b97c9e8f3`, which is also the tree of a trial
+merge into `main`. **All 32 steps passed** on 2026-12-29, 00:47:11 to 01:16:30
+local time, from two clean clones on Linux x86-64. The service was limited to 4
+CPUs and 6 GiB, and the Ubuntu container to 4 CPUs and 10 GiB. Every step was
+executed on this candidate; none is retained from the reviewed commit.
+
+- Pinned inputs, generation check and all 18 Raw baselines, also with the
+  workflow's own step in a depth-1 clone; loader exports; `actionlint`.
+- 132 generator and workflow tests and 15 compatibility tests, also on Python
+  3.10. The inventory has 228 operations, and 20 suites are assigned to shards.
+- Full test action on PoCL 6.0 and on Ubuntu 24.04 PoCL 5.0-2.1build3. Both
+  audits found exactly 59 direct imports, all core 1.2 or earlier.
+- 20 consecutive runs of the compilation mock natively, and 20 on Ubuntu of the
+  compilation, program, program binary and kernel mocks.
+- 21 consumers, from the checkout and from the staged distribution, on both PoCL
+  versions and in the Oclgrind gate.
+- The Oclgrind 21.10 gate, with the same five `FAIL:` observations as before.
+- GNATdoc with the same 487 warnings as before; two identical site builds (35
+  files), site qualification with negative controls, and browser checks.
+- The no-platform check, and whitespace over the commit range and merge tree.
+
+| Live result | PoCL 6.0 | PoCL 5.0 | Oclgrind 21.10 |
+| --- | --- | --- | --- |
+| Direct and library links, 256 bytes each, after input closure | pass | pass | pass |
+| Binary types | as specified | as specified | as specified |
+| Invalid source | -15, 396-byte log | -15, 330-byte log | **-11**, 286-byte log |
+| Unresolved external | -17, null program | -17, null program | **accepted** |
+
+The compilation runner completed 71 cases: 65 production mutations, 3 fixture
+controls and 3 unmodified controls. Of the production mutations, 3 are
+other ABI defects, 12 are wrong count declarations, 4 are narrowed counts at run
+time and 46 are behavior defects. The other 20 runners, including program (34)
+and program binary (67), repeated their previous case counts, for 762 in all.
+
+The reproduction was repeated with the committed fixture against `edb9a3d` and
+the candidate, with the results in the table above.
+
+The commit that adds these results changes only this file. The site, GNATdoc,
+inventory and whitespace gates are rerun on it and reported on the pull request,
+with hosted CI. The other results are retained from the candidate.
+
 ### Remaining limitations
 
 - No tested runtime returned a program with a failed link. That path rests on
