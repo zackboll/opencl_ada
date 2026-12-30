@@ -270,6 +270,13 @@ cl_int CL_API_CALL clEnqueueReadBuffer(cl_command_queue q, cl_mem m, cl_bool blo
     return CL_SUCCESS;
 }
 
+cl_int CL_API_CALL clGetKernelArgInfo(cl_kernel k, cl_uint index, cl_kernel_arg_info key,
+                                     size_t size, void *out, size_t *written)
+{
+    (void)k; (void)index; (void)key; (void)size; (void)out; (void)written;
+    return CL_KERNEL_ARG_INFO_NOT_AVAILABLE;
+}
+
 cl_int CL_API_CALL clGetKernelInfo(cl_kernel k, cl_kernel_info key, size_t size, void *out, size_t *written)
 {
     check(k == &kernel && k->refs == 1, "kernel info identity");
@@ -420,6 +427,8 @@ REJECT(cl_int, clEnqueueCopyBuffer, (cl_command_queue, cl_mem, cl_mem, size_t, s
        const cl_event *, cl_event *), CL_INVALID_OPERATION)
 REJECT(cl_int, clEnqueueFillBuffer, (cl_command_queue, cl_mem, const void *, size_t, size_t, size_t, cl_uint,
        const cl_event *, cl_event *), CL_INVALID_OPERATION)
+REJECT(void *, clEnqueueMapImage, (cl_command_queue, cl_mem, cl_bool, cl_map_flags, const size_t *, const size_t *,
+                                  size_t *, size_t *, cl_uint, const cl_event *, cl_event *, cl_int *), NULL)
 REJECT(void *, clEnqueueMapBuffer, (cl_command_queue, cl_mem, cl_bool, cl_map_flags, size_t, size_t, cl_uint,
        const cl_event *, cl_event *, cl_int *), NULL)
 REJECT(cl_int, clEnqueueMarkerWithWaitList, (cl_command_queue, cl_uint, const cl_event *, cl_event *), CL_INVALID_OPERATION)

@@ -8,9 +8,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | Core | Registered commands | Generated | Deferred | Unsupported | Types generated/registered | Constants generated/registered |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | 66 | 56 | 7 | 3 | 50/55 | 197/314 |
+| 1.0 | 66 | 57 | 7 | 2 | 50/55 | 198/314 |
 | 1.1 | 8 | 6 | 2 | 0 | 1/1 | 17/32 |
-| 1.2 | 15 | 8 | 5 | 2 | 4/9 | 41/91 |
+| 1.2 | 15 | 9 | 4 | 2 | 8/9 | 59/91 |
 | 2.0 | 13 | 1 | 9 | 3 | 1/7 | 0/53 |
 | 2.1 | 7 | 0 | 6 | 1 | 0/1 | 0/12 |
 | 2.2 | 2 | 0 | 2 | 0 | 0/0 | 0/4 |
@@ -19,9 +19,9 @@ The inventory does not establish runtime coverage or device feature support.
 
 | All definitions | Registered | Generated | Deferred | Unsupported |
 | --- | ---: | ---: | ---: | ---: |
-| Commands | 252 | 71 | 136 | 45 |
-| Types | 249 | 62 | 118 | 69 |
-| Constants | 1334 | 275 | 990 | 69 |
+| Commands | 252 | 73 | 135 | 44 |
+| Types | 249 | 66 | 114 | 69 |
+| Constants | 1334 | 294 | 971 | 69 |
 
 Extensions inventoried: 156.
 Registry type counts include external include and C base-type definitions.
@@ -55,6 +55,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clEnqueueFillBuffer` → `OpenCL.Raw.Enqueue_Fill_Buffer` (CL_VERSION_1_2)
 - `clEnqueueFillImage` → `OpenCL.Raw.Enqueue_Fill_Image` (CL_VERSION_1_2)
 - `clEnqueueMapBuffer` → `OpenCL.Raw.Enqueue_Map_Buffer` (CL_VERSION_1_0)
+- `clEnqueueMapImage` → `OpenCL.Raw.Enqueue_Map_Image` (CL_VERSION_1_0)
 - `clEnqueueMarkerWithWaitList` → `OpenCL.Raw.Enqueue_Marker_With_Wait_List` (CL_VERSION_1_2)
 - `clEnqueueNDRangeKernel` → `OpenCL.Raw.Enqueue_ND_Range_Kernel` (CL_VERSION_1_0)
 - `clEnqueueReadBuffer` → `OpenCL.Raw.Enqueue_Read_Buffer` (CL_VERSION_1_0)
@@ -73,6 +74,7 @@ Synthesized helpers (not registry constants): `OpenCL.Raw.Null_Command_Queue`, `
 - `clGetEventInfo` → `OpenCL.Raw.Get_Event_Info` (CL_VERSION_1_0)
 - `clGetEventProfilingInfo` → `OpenCL.Raw.Get_Event_Profiling_Info` (CL_VERSION_1_0)
 - `clGetImageInfo` → `OpenCL.Raw.Get_Image_Info` (CL_VERSION_1_0)
+- `clGetKernelArgInfo` → `OpenCL.Raw.Get_Kernel_Arg_Info` (CL_VERSION_1_2)
 - `clGetKernelInfo` → `OpenCL.Raw.Get_Kernel_Info` (CL_VERSION_1_0)
 - `clGetKernelWorkGroupInfo` → `OpenCL.Raw.Get_Kernel_Work_Group_Info` (CL_VERSION_1_0)
 - `clGetMemObjectInfo` → `OpenCL.Raw.Get_Mem_Object_Info` (CL_VERSION_1_0)

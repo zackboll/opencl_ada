@@ -379,3 +379,37 @@ child and the mocks whose import wrappers changed.
 325 integrated). This is a combined evidence count, not a single all-green
 campaign. Neither superseded runs nor the 18 cases before the shard 4 failure
 are counted a second time. Hosted x86-64 and AArch64 results are separate.
+
+## R1: mutation verdicts and integration with OPENCL-025 and OPENCL-023
+
+R1 replaces the verdict logic described under [Mutation controls](#mutation-controls)
+and merges main `973008863fb4383e339a84f8127ff6f978142026` (PR #30 and PR #28)
+into the reviewed head `1d5fda9c8132746e5528f30e47fc2d0f9c9635ac`. The tables
+and results above describe the earlier candidates and are kept as recorded.
+Changes relative to that main:
+
+| Inventory | Main | Integrated |
+| --- | ---: | ---: |
+| Cumulative OpenCL 1.0–1.2 commands | 69/89 | 72/89 |
+| Cumulative OpenCL 1.0–1.2 types | 57/65 | 59/65 |
+| Cumulative OpenCL 1.0–1.2 constants | 256/422 | 274/422 |
+| All generated commands | 70/252 | 73/252 |
+| All generated types | 64/249 | 66/249 |
+| All generated constants | 276/1334 | 294/1334 |
+| Managed operations and paths | 246 | 263 |
+| Direct managed loader imports | 59 | 62 |
+| Independent consumers | 22 | 23 |
+| Mutation suites | 21 | 22 |
+
+All features appended to the same inventories, so conflicts were resolved by
+keeping every set of entries. The Raw specification and coverage reports were
+regenerated from the pinned inputs, not merged by hand. The Raw baseline check
+now also protects the merged OPENCL-023 declarations. The partitioning fixture
+additionally forbids `clEnqueueMapImage` and `clGetKernelArgInfo`. No library
+source changed other than the regenerated Raw specification.
+
+The 63 mutation targets and both unmodified controls are unchanged. Two
+diagnostics that were matched as prefixes are now written out in full.
+
+Earlier runs do not qualify the integrated candidate. Its identities, local
+results and hosted evidence are in [PR #29](https://github.com/zackboll/opencl_ada/pull/29).

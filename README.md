@@ -7,7 +7,7 @@ development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
 and nonblocking host transfers, synchronous device-side buffer copy and fill,
 bounded host access to blocking buffer mappings, two-dimensional images
-with capability and format discovery, blocking region transfers and
+with capability and format discovery, blocking region transfers, pitched host mapping and
 synchronous device-side image copy, fill and buffer/image transfers,
 samplers with typed image and sampler kernel arguments,
 source programs with synchronous compilation and bounded
@@ -234,6 +234,19 @@ and the [qualification record](docs/qualification/opencl-017.md).
 (cd examples/image_objects && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
+The [image mapping example](examples/image_mapping/src/opencl_image_mapping.adb)
+checks CPU image support, maps a 6×4 rectangle and updates a 3×2 patch.
+`OpenCL.Images.Mapping` copies tightly packed byte arrays row by row using
+the returned byte stride, without exposing the pointer or converting pixels.
+The owner retains the image and queue independently. Check `Map_Result.State`:
+`Mapped_Inaccessible` still requires `Unmap`, `Synchronize` and `Close`.
+Map, synchronization and finalization can block indefinitely. See the
+[ownership and recovery contract](docs/architecture.md#managed-image-mapping).
+
+```sh
+(cd examples/image_mapping && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+```
+
 The [image operations example](examples/image_operations/src/opencl_image_operations.adb)
 fills two images with typed colors, copies a patch from a buffer into one,
 copies between the images, copies the result back into a buffer and checks
@@ -288,6 +301,29 @@ the original Buffer owner is safe after assignment. Check `Assignment` and
 `Cleanup` separately: a successful replacement can leave a release to retry.
 `Arguments_Ready` is bookkeeping, not a signature or launch check. See the
 [argument contracts](docs/architecture.md#managed-kernel-arguments).
+
+### Inspect kernel arguments
+
+The [argument metadata example](examples/kernel_argument_info/src/opencl_kernel_argument_info.adb)
+compares two independent builds, first without options and then with
+`-cl-kernel-arg-info`. It checks names, type spellings, address spaces,
+access modes and type qualifiers, then binds and runs the same computation
+and verifies all 256 output bytes for each build.
+
+```sh
+cd examples/kernel_argument_info
+OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run
+```
+
+Use `OpenCL.Kernels.Argument_Info` on an existing kernel. Check `Reply.Kind`
+before reading `Reply.Value`; `Is_Unavailable (Reply.Kind, Reply.Status)`
+identifies `CL_KERNEL_ARG_INFO_NOT_AVAILABLE` specifically. Request metadata
+when building the program: a device version alone cannot predict availability,
+and some implementations provide it even without the option. The binding
+never rebuilds a program to get it. Unknown enum values and flag bits survive
+in `Native`. A type string does not establish Ada representation compatibility,
+and a qualifier says nothing about ownership. See the
+[observational contract](docs/architecture.md#managed-kernel-argument-introspection).
 
 ### Reuse a compiled program
 
@@ -483,6 +519,7 @@ not a claim of complete support for any OpenCL version. See the
 [OpenCL 1.2 baseline qualification](docs/qualification/opencl-compat-001.md),
 [structured capabilities qualification](docs/qualification/opencl-compat-002.md),
 [image qualification record](docs/qualification/opencl-017.md),
+[image mapping qualification record](docs/qualification/opencl-025.md),
 [image operation qualification record](docs/qualification/opencl-018.md),
 [sampler qualification record](docs/qualification/opencl-019.md),
 [user event qualification record](docs/qualification/opencl-020.md),

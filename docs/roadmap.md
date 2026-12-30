@@ -29,7 +29,8 @@ regression test for later generated declarations.
 | OPENCL-019 | Sampler bindings, managed samplers and image/sampler kernel arguments | [Qualification](qualification/opencl-019.md) of four sampler commands, a managed sampler owner, typed image and sampler arguments in one ownership transaction, in-flight sampler retention and live image kernels; 64/89 cumulative OpenCL 1.2 commands |
 | OPENCL-020 | Managed user events and explicit dependency signaling | [Qualification](qualification/opencl-020.md) of two user event commands, one-time signaling and gated-release restrictions; 66/89 cumulative OpenCL 1.2 commands |
 | OPENCL-022 | Managed program binaries | [Qualification](qualification/opencl-022.md) of bounded binary export and single-device import; merged before OPENCL-021, 67/89 cumulative OpenCL 1.2 commands |
-| OPENCL-021 | Device partitioning and managed sub-device ownership | [Qualification](qualification/opencl-021.md) of three partitioning commands, typed capability queries, a limited sub-device owner and live sub-device computation; 70/89 cumulative OpenCL 1.2 commands |
+| OPENCL-025 | Blocking managed 2D image mapping | [Qualification](qualification/opencl-025.md) of pitched host access, retained owners, unmap completion and inaccessible maps |
+| OPENCL-021 | Device partitioning and managed sub-device ownership | [Qualification](qualification/opencl-021.md) of three partitioning commands, typed capability queries, a limited sub-device owner and live sub-device computation; 72/89 cumulative OpenCL 1.2 commands |
 | Later | Initial release qualification and Alire crate preparation | Audit the complete managed workflow, public API, supported platforms and packaged examples |
 | Later | Extended programs and arguments, further image operations, samplers | Qualify each feature separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |
@@ -82,24 +83,24 @@ or host-memory tracking. OPENCL-014 adds copied staging, not caller pinning,
 mapping or zero-copy. OPENCL-015 follows independent review and merge; no
 release or publication is part of transfer qualification.
 
-OPENCL-016 adds blocking managed mapping only. Nonblocking managed mapping,
-image and SVM mapping, unrestricted persistent host pointers, managed
+OPENCL-016 adds blocking managed buffer mapping only. Nonblocking managed mapping,
+SVM mapping, unrestricted persistent host pointers, managed
 sub-buffers, workers, cancellation and production timeouts remain out of
 scope. No zero-copy, pinning or performance claim is made.
 
 OPENCL-017 adds managed ordinary 2D images with blocking tightly packed
 transfers. Managed 1D, 3D and array images, image-buffer associations, image
-copy and fill, image/buffer copies, image mapping, managed pitched and
+copy and fill, image/buffer copies, managed pitched and
 nonblocking image transfers, samplers, managed image kernel arguments, and
 OpenCL 2.x/3.x optional image additions remain deferred.
 
 OPENCL-018 adds synchronous image copy, typed fill and buffer/image copies for
-the same four managed formats. Image mapping, asynchronous image operations,
+the same four managed formats. Asynchronous image operations,
 image format conversion, managed 1D, 3D and array images, samplers, image
 kernel arguments and zero-copy or graphics interoperability remain deferred.
 
 OPENCL-019 adds samplers and typed image and sampler kernel arguments.
-`clCreateSamplerWithProperties`, managed 1D, 3D and array images, image
+`clCreateSamplerWithProperties`, managed 1D, 3D and array images, nonblocking image
 mapping, asynchronous image host transfers, format conversion, kernel argument
 introspection, SVM, device-side enqueue and graphics interoperability remain
 deferred.
@@ -121,3 +122,8 @@ Automatic program caches, cache invalidation, portable serialization, managed
 multi-device import, separate compilation and linking, intermediate-language
 programs, specialization constants, asynchronous builds and OpenCL 2.x/3.x
 optional features remain out of scope.
+
+OPENCL-023 adds [optional kernel argument introspection](qualification/opencl-023.md)
+without changing assignment or dispatch. Automatic signature validation,
+marshaling, arbitrary structures and vectors, kernel enumeration and cloning,
+and post-1.2 type flags remain outside this milestone.

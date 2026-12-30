@@ -497,6 +497,7 @@ cl_int CL_API_CALL __wrap_clFinish(cl_command_queue q)
 #define FORBID(name) long __wrap_##name(void); \
     long __wrap_##name(void) { check(0, "unexpected native call: " #name); return 0; }
 FORBID(clBuildProgram) FORBID(clCreateContext) FORBID(clCreateKernel) FORBID(clCreateProgramWithSource)
+FORBID(clGetKernelArgInfo)
 FORBID(clCreateProgramWithBinary)
 FORBID(clEnqueueBarrierWithWaitList) FORBID(clEnqueueCopyBuffer) FORBID(clEnqueueFillBuffer)
 FORBID(clEnqueueMapBuffer) FORBID(clEnqueueMarkerWithWaitList) FORBID(clEnqueueNDRangeKernel)

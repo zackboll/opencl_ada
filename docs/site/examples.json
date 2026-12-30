@@ -58,6 +58,13 @@
     "excerpt": ["      I.Create_2D (Image, Context, Format, Width, Height, I.Read_Write, Result);", "      I.Close (Image, Result);"]
   },
   {
+    "id": "image_mapping", "title": "Map a pitched image rectangle", "milestone": 25,
+    "contract": "managed-image-mapping",
+    "description": "Read a mapped rectangle, update a smaller patch and verify every image byte. Repeat with scope cleanup and check access after closing both original owners.",
+    "note": "Image support and formats are optional. A successful map with an unsafe stride still needs unmapping. Map, synchronization and finalization may block indefinitely.",
+    "excerpt": ["      M.Map (Region, Queue, Image, 2, 1, 6, 4, M.Read_Write, Mapped);", "      --  Repeat from the original bytes, this time relying on scope cleanup."]
+  },
+  {
     "id": "image_operations", "title": "Fill and copy images on the device", "milestone": 18,
     "contract": "managed-image-operations",
     "description": "Fill two 8x6 RGBA images with typed colors, copy a patch from a buffer into one, copy a rectangle between the images, fill a corner, copy the result into a buffer and check every byte of the buffer and both images.",
@@ -93,6 +100,13 @@
     "contract": "managed-kernel-arguments",
     "description": "Set a typed int, a buffer, and positive dynamic local storage at zero-based indices. The example inspects bindings without launching a kernel.",
     "note": "The kernel owner retains its managed buffer bindings. Check Assignment and Cleanup independently: replacing a binding can succeed while releasing the old reference fails. Readiness is bookkeeping, not signature verification."
+  },
+  {
+    "id": "kernel_argument_info", "title": "Inspect kernel arguments", "milestone": 23,
+    "contract": "managed-kernel-argument-introspection",
+    "description": "Compare builds with and without -cl-kernel-arg-info, inspect five properties per argument, then bind, execute and verify all results. Image-capable devices also demonstrate read-only and write-only image arguments.",
+    "note": "Metadata availability is runtime-specific. An unavailable property does not prevent execution. Type names do not establish ABI compatibility and qualifiers are not ownership guarantees.",
+    "excerpt": ["      Arg : constant R.Strings.Result := A.Argument_Name (Kernel, Index);", "      Flags : constant A.Qualifiers.Result := A.Type_Qualifiers (Kernel, Index);"]
   },
   {
     "id": "vector_add", "title": "Run a kernel synchronously", "milestone": 11,

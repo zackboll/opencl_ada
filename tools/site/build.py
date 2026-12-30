@@ -185,9 +185,9 @@ def render_api(raw, directory, source, info):
         ("Devices and sub-devices", lambda name: name.startswith("OpenCL.Devices")),
         ("Owners and synchronous execution", lambda name: name in {
             "OpenCL.Contexts", "OpenCL.Command_Queues", "OpenCL.Buffers", "OpenCL.Buffers.Mapping", "OpenCL.Images",
-            "OpenCL.Images.Operations",
+            "OpenCL.Images.Mapping", "OpenCL.Images.Operations",
             "OpenCL.Samplers", "OpenCL.Programs", "OpenCL.Programs.Binaries",
-            "OpenCL.Kernels", "OpenCL.Execution"}),
+            "OpenCL.Kernels", "OpenCL.Kernels.Argument_Info", "OpenCL.Execution"}),
         ("Events, asynchronous execution and transfers", lambda name: name.startswith("OpenCL.Events")),
     )
     lists = []

@@ -79,6 +79,14 @@ package OpenCL.Raw is
 
    type Kernel_Info is new Interfaces.Unsigned_32;
    --  Selector for the type and layout of kernel information.
+   type Kernel_Arg_Info is new Interfaces.Unsigned_32;
+   --  Selector for one kernel argument's metadata.
+   type Kernel_Arg_Address_Qualifier is new Interfaces.Unsigned_32;
+   --  Native argument address space.
+   type Kernel_Arg_Access_Qualifier is new Interfaces.Unsigned_32;
+   --  Native argument access qualifier.
+   type Kernel_Arg_Type_Qualifier is new Interfaces.Unsigned_64;
+   --  Full native bitfield of argument type qualifiers.
    type Kernel_Work_Group_Info is new Interfaces.Unsigned_32;
    --  Selector for per-device kernel work-group information.
    type Float is new Interfaces.C.C_float;
@@ -300,6 +308,24 @@ package OpenCL.Raw is
    Kernel_Reference_Count : constant Kernel_Info := 16#1192#;
    Kernel_Context : constant Kernel_Info := 16#1193#;
    Kernel_Program : constant Kernel_Info := 16#1194#;
+   Kernel_Arg_Info_Not_Available : constant Int := -19;
+   Kernel_Arg_Address_Qualifier_Info : constant Kernel_Arg_Info := 16#1196#;
+   Kernel_Arg_Access_Qualifier_Info : constant Kernel_Arg_Info := 16#1197#;
+   Kernel_Arg_Type_Name : constant Kernel_Arg_Info := 16#1198#;
+   Kernel_Arg_Type_Qualifier_Info : constant Kernel_Arg_Info := 16#1199#;
+   Kernel_Arg_Name : constant Kernel_Arg_Info := 16#119A#;
+   Kernel_Arg_Address_Global : constant Kernel_Arg_Address_Qualifier := 16#119B#;
+   Kernel_Arg_Address_Local : constant Kernel_Arg_Address_Qualifier := 16#119C#;
+   Kernel_Arg_Address_Constant : constant Kernel_Arg_Address_Qualifier := 16#119D#;
+   Kernel_Arg_Address_Private : constant Kernel_Arg_Address_Qualifier := 16#119E#;
+   Kernel_Arg_Access_Read_Only : constant Kernel_Arg_Access_Qualifier := 16#11A0#;
+   Kernel_Arg_Access_Write_Only : constant Kernel_Arg_Access_Qualifier := 16#11A1#;
+   Kernel_Arg_Access_Read_Write : constant Kernel_Arg_Access_Qualifier := 16#11A2#;
+   Kernel_Arg_Access_None : constant Kernel_Arg_Access_Qualifier := 16#11A3#;
+   Kernel_Arg_Type_None : constant Kernel_Arg_Type_Qualifier := 0;
+   Kernel_Arg_Type_Const : constant Kernel_Arg_Type_Qualifier := 16#1#;
+   Kernel_Arg_Type_Restrict : constant Kernel_Arg_Type_Qualifier := 16#2#;
+   Kernel_Arg_Type_Volatile : constant Kernel_Arg_Type_Qualifier := 16#4#;
    Kernel_Attributes : constant Kernel_Info := 16#1195#;
    Kernel_Work_Group_Size : constant Kernel_Work_Group_Info := 16#11B0#;
    Kernel_Compile_Work_Group_Size : constant Kernel_Work_Group_Info := 16#11B1#;
@@ -383,6 +409,7 @@ package OpenCL.Raw is
    Mem_Map_Count : constant Mem_Info := 16#1104#;
    Map_Failure : constant Int := -12;
    Command_Map_Buffer : constant Command_Type := 16#11FB#;
+   Command_Map_Image : constant Command_Type := 16#11FC#;
    Command_Unmap_Mem_Object : constant Command_Type := 16#11FD#;
    Order_R : constant Channel_Order := 16#10B0#;
    Order_A : constant Channel_Order := 16#10B1#;
@@ -886,6 +913,21 @@ package OpenCL.Raw is
    --  and lifetime. The caller interprets the bytes according to Param_Name.
    --  Param_Value_Size_Ret can be null when the byte count is not needed.
 
+   function Get_Kernel_Arg_Info
+     (Item                 : Kernel;
+      Arg_Index            : UInt;
+      Param_Name           : Kernel_Arg_Info;
+      Param_Value_Size     : Size_T;
+      Param_Value          : System.Address;
+      Param_Value_Size_Ret : access Size_T) return Int
+     with Import, Convention => C, External_Name => "clGetKernelArgInfo";
+   --  Zero-based argument index. Metadata may be unavailable even on OpenCL 1.2.
+   --  For a size query, pass zero and System.Null_Address and request the
+   --  byte count via Param_Value_Size_Ret. For a value query, supply writable
+   --  storage of at least Param_Value_Size bytes with the required alignment
+   --  and lifetime. The caller interprets the bytes according to Param_Name.
+   --  Param_Value_Size_Ret can be null when the byte count is not needed.
+
    function Get_Kernel_Work_Group_Info
      (Item                 : Kernel;
       On_Device            : Device_ID;
@@ -1208,6 +1250,38 @@ package OpenCL.Raw is
    --  @param Flags Map_Read, Map_Write, both, or Map_Write_Invalidate_Region alone.
    --  @param Offset Byte offset of the mapped region.
    --  @param Size Positive number of bytes to map.
+   --  @param Num_Events_In_Wait_List Length of the native wait list.
+   --  @param Event_Wait_List Null or access to the first contiguous event handle.
+   --  @param Event_Ret Optional writable event handle storage.
+   --  @param Errcode_Ret Optional writable status storage.
+   --  @return The mapped host address, or System.Null_Address on failure.
+
+   function Enqueue_Map_Image
+     (Item                    : Command_Queue;
+      Image                   : Mem;
+      Blocking_Map            : Bool;
+      Flags                   : Map_Flags;
+      Origin                  : access constant Size_T;
+      Region                  : access constant Size_T;
+      Image_Row_Pitch         : access Size_T;
+      Image_Slice_Pitch       : access Size_T;
+      Num_Events_In_Wait_List : UInt;
+      Event_Wait_List         : access constant Event;
+      Event_Ret               : access Event;
+      Errcode_Ret             : access Int) return System.Address
+     with Import, Convention => C, External_Name => "clEnqueueMapImage";
+   --  Enqueue an image map (core 1.0) and return the mapped host address. A
+   --  blocking map returns after the region is accessible; a nonblocking map's
+   --  address must not be used until the map command completes. Access stops
+   --  once a matching unmap is enqueued. The result is null on failure.
+   --  @param Item A live host command queue.
+   --  @param Image A live image in the queue's context.
+   --  @param Blocking_Map CL_TRUE or CL_FALSE.
+   --  @param Flags Map_Read, Map_Write, both, or Map_Write_Invalidate_Region alone.
+   --  @param Origin First of three native coordinates.
+   --  @param Region First of three native extents in pixels.
+   --  @param Image_Row_Pitch Required writable byte stride output.
+   --  @param Image_Slice_Pitch Writable slice stride; optional for ordinary 2D images.
    --  @param Num_Events_In_Wait_List Length of the native wait list.
    --  @param Event_Wait_List Null or access to the first contiguous event handle.
    --  @param Event_Ret Optional writable event handle storage.

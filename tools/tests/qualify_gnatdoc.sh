@@ -175,6 +175,29 @@ for phrase in 'BINARIES ARE NOT PORTABLE' 'opaque' 'released exactly once'; do
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed program binaries and their portability limit'
+
+page=$(grep -ilF '<h1>OpenCL.Images.Mapping</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Mapped_Region Map Is_Mapped State Access_Mode Status Width Height Element_Size Row_Pitch \
+              Read Write Unmap Synchronize Close; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'Mapped_Inaccessible' 'Max_Span_Bytes' 'FINALIZATION MAY BLOCK INDEFINITELY'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes pitched managed image mapping'
+
+page=$(grep -ilF '<h1>OpenCL.Kernels.Argument_Info</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Argument_Name Argument_Type_Name Address_Qualifier Access_Qualifier Type_Qualifiers \
+              Is_Unavailable Address_Info Access_Info Type_Info; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'Observational only' 'cl-kernel-arg-info' 'CL_KERNEL_ARG_INFO_NOT_AVAILABLE'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes optional kernel argument metadata'
+
 page=$(grep -ilF '<h1>OpenCL.Devices.Partitioning</h1>' "$out"/*.html)
 test -n "$page"
 for entity in Sub_Devices Compute_Unit_Counts Limits Partition_Stage Partition_Result Partition_Equally \

@@ -41,7 +41,7 @@ project Image_Operation_Tests is
         "-Wl,--wrap=clEnqueueReadBuffer", "-Wl,--wrap=clEnqueueReadImage", "-Wl,--wrap=clEnqueueUnmapMemObject",
         "-Wl,--wrap=clEnqueueWriteBuffer", "-Wl,--wrap=clEnqueueWriteImage", "-Wl,--wrap=clFlush",
         "-Wl,--wrap=clGetContextInfo", "-Wl,--wrap=clGetDeviceInfo", "-Wl,--wrap=clGetEventInfo",
-        "-Wl,--wrap=clGetEventProfilingInfo", "-Wl,--wrap=clGetKernelInfo",
+        "-Wl,--wrap=clGetEventProfilingInfo", "-Wl,--wrap=clGetKernelArgInfo", "-Wl,--wrap=clGetKernelInfo",
         "-Wl,--wrap=clGetKernelWorkGroupInfo", "-Wl,--wrap=clGetPlatformInfo",
         "-Wl,--wrap=clGetProgramBuildInfo", "-Wl,--wrap=clGetProgramInfo",
         "-Wl,--wrap=clGetSupportedImageFormats", "-Wl,--wrap=clReleaseEvent", "-Wl,--wrap=clReleaseKernel",
