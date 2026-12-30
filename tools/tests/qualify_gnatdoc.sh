@@ -181,3 +181,14 @@ for entity in Header Header_List Input Program_List Output_Kind Limits Compile L
     grep -Eiq ">$entity<" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed separate compilation and linking'
+
+page=$(grep -ilF '<h1>OpenCL.Images.Mapping</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Mapped_Region Map Is_Mapped State Access_Mode Status Width Height Element_Size Row_Pitch \
+              Read Write Unmap Synchronize Close; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'Mapped_Inaccessible' 'Max_Span_Bytes' 'FINALIZATION MAY BLOCK INDEFINITELY'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes pitched managed image mapping'

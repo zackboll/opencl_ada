@@ -1,0 +1,11 @@
+name = "opencl_image_mapping"
+description = "Standalone OpenCL image mapping with pitched byte access example"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_image_mapping"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

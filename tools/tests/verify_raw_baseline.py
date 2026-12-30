@@ -25,7 +25,9 @@ BASELINES = {"OPENCL-004": "35f4535ccaca9357a2f4dc6c1a4258c3443661d3",
              "OPENCL-018-R1": "48bca2ca8aab5580f8fb92925e3f9fceb576e266",
              "OPENCL-019-R1": "dcb038c22b04d87efe9f21ccac50314c68d03cbc",
              "OPENCL-020-R1": "35eb562d7f3ae0131ecbcf6c26cc35e35fbedeab",
-             "OPENCL-022-R1": "b315db9dea9e9ffbb6bee89af503f8dcf3c974a4"}
+             "OPENCL-022-R1": "aef7c798d97a21d6e3b05a12ca63a79f3f3e1365",
+             "OPENCL-022-R1 merge": "b315db9dea9e9ffbb6bee89af503f8dcf3c974a4",
+             "OPENCL-025-R1": "7893fdb9b5b8a670fb9b6f06236586e8a709839a"}
 
 
 def git(*args):

@@ -55,7 +55,7 @@ Managed code links directly only to core OpenCL 1.2 or earlier exports. The
 1.2 floor comes from `clEnqueueMarkerWithWaitList`,
 `clEnqueueBarrierWithWaitList`, `clEnqueueFillBuffer`, `clCreateImage` and
 `clEnqueueFillImage`; the other three image copy commands are core 1.0;
-the mapping imports `clEnqueueMapBuffer` and `clEnqueueUnmapMemObject` and the
+the mapping imports `clEnqueueMapBuffer`, `clEnqueueMapImage` and `clEnqueueUnmapMemObject` and the
 other four managed image object imports are core 1.0. The deprecated
 `clCreateImage2D` and `clCreateImage3D` are Raw-only and never linked by the
 managed library. The generated Raw declarations remain intact:
@@ -216,6 +216,20 @@ size, alignment and component offsets of `cl_uint4` and `cl_float4`, checked by
 the oracle. New constants: `Image_Format_Mismatch` and the four image command
 types. See the [OPENCL-018 record](qualification/opencl-018.md).
 
+### Image mapping
+
+`clEnqueueMapImage` and `CL_COMMAND_MAP_IMAGE` (0x11FC) are core 1.0.
+The [C11 probe](../tests/image_mapping/abi/probe.c) checks `CL_API_CALL`
+and all twelve parameters against the pinned header. The Ada caller tests
+opaque queue/image identities, blocking flag, 64-bit flags, two const
+three-`size_t` vectors, writable native row and slice pitches, wait count
+and list, optional event and signed error outputs, and pointer identity.
+High-bit patterns test transport, not valid device geometry. The pinned
+[specification](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc)
+requires a row pitch output in bytes; for an ordinary 2D image the slice
+pitch output may be null and otherwise returns zero. Managed code passes
+null and imposes no pixel alignment constraint on the returned row stride.
+
 ### Buffer mapping
 
 | Minimum OpenCL | Raw imports and constants |
@@ -223,11 +237,10 @@ types. See the [OPENCL-018 record](qualification/opencl-018.md).
 | 1.0 | `Enqueue_Map_Buffer`, `Enqueue_Unmap_Mem_Object`, `Map_Flags`, `Map_Read`, `Map_Write`, `Mem_Map_Count`, `Map_Failure`, `Command_Map_Buffer`, `Command_Unmap_Mem_Object` |
 | 1.2 | `Map_Write_Invalidate_Region` |
 
-`Enqueue_Map_Buffer` is the only generated import with a pointer result. The
+`Enqueue_Map_Buffer` and `Enqueue_Map_Image` alone have pointer results. The
 generator admits exactly an unqualified `void *` result for commands listed
 in `policy.POINTER_RESULTS` and renders it as `System.Address`; `const void *`,
-typed and double-pointer results stay unsupported, and `clEnqueueMapImage`
-remains unsupported. `Map_Flags` is a distinct full-width 64-bit bitfield.
+typed and double-pointer results stay unsupported. `Map_Flags` is a distinct full-width 64-bit bitfield.
 `Errcode_Ret` and `Event_Ret` are writable thin pointers, and offset and size
 are native `Size_T`. Pass the address returned by the map unchanged as
 `Mapped_Ptr`.
