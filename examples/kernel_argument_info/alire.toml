@@ -1,0 +1,11 @@
+name = "opencl_kernel_argument_info"
+description = "Standalone OpenCL kernel argument introspection and execution example"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_kernel_argument_info"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

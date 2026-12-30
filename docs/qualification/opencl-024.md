@@ -484,3 +484,25 @@ not substituted for current evidence. The final record commit changes only
 this file: the native, simulator, consumer and mutation results are retained
 from the candidate above. Final-head documentation, browser, integrity and
 merge-tree checks are reported on PR #31.
+
+## Integration after OPENCL-023
+
+PR #28 merged after the R2 delivery. The integration combines reviewed PR #31
+HEAD `57096a11e5b999fe5d1ced02c8b40cbafe0f0c62` with main
+`973008863fb4383e339a84f8127ff6f978142026`. Both features' generator selections,
+managed contracts, ABI fixtures, consumer registrations, mutation suites,
+native CI steps and documentation entries are preserved. The Raw spec and
+coverage reports were regenerated from the combined policy, not line-merged.
+The integrated inventory contains 72 Raw commands (71 of 89 cumulative core
+1.2 commands), 64 registry types, 282 registry constants, 14 synthesized
+declarations, 61 mandatory imports, 250 managed operations and 23 consumers.
+
+Integration checks executed in a separate environment: pinned-input and
+generated-output verification, 141 Python generator/workflow tests, 15
+compatibility inventory tests, managed and CI inventory validation, and
+comparison of both parents' exact Raw lines and selected coverage entries.
+The two extended synthesis use-site lists are the existing OPENCL-024
+additions. Native Ada/PoCL compilation, mutation campaigns, consumer runs and
+Pages qualification were not rerun in that environment; the R2 native
+results above apply to its earlier tree. Full hosted qualification of the
+new integration remains mandatory before merge.

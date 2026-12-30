@@ -25,6 +25,7 @@ MANIFEST = ROOT / ".github/qualification-shards.json"
 # in PR #23 (686b32130e734c7071d4a96dd302cb97c07e04aa).
 REQUIRED_SUITES = frozenset({
     "compilation",  # Added by OPENCL-024.
+    "kernel_argument_info",  # Added by OPENCL-023.
     "program_binary",  # Added by OPENCL-022.
     "abi", "argument", "async", "buffer", "buffer_mapping", "buffer_operation",
     "capability_r1", "context", "discovery", "event", "execution", "image",

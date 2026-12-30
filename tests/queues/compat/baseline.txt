@@ -35,6 +35,7 @@ clGetDeviceInfo
 clGetEventInfo
 clGetEventProfilingInfo
 clGetImageInfo
+clGetKernelArgInfo
 clGetKernelInfo
 clGetKernelWorkGroupInfo
 clGetMemObjectInfo

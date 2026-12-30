@@ -394,6 +394,14 @@ long __wrap_clCompileProgram(void);
 long __wrap_clCompileProgram(void) { check(0, "unexpected clCompileProgram"); return 0; }
 long __wrap_clLinkProgram(void);
 long __wrap_clLinkProgram(void) { check(0, "unexpected clLinkProgram"); return 0; }
+cl_int CL_API_CALL __wrap_clGetKernelArgInfo(cl_kernel k, cl_uint i, cl_kernel_arg_info key,
+                                           size_t n, void *v, size_t *written)
+{
+    (void)k; (void)i; (void)key; (void)n; (void)v; (void)written;
+    check(0, "unexpected clGetKernelArgInfo");
+    return CL_INVALID_OPERATION;
+}
+
 long __wrap_clCreateProgramWithBinary(void);
 long __wrap_clCreateProgramWithBinary(void) { check(0, "unexpected clCreateProgramWithBinary"); return 0; }
 
