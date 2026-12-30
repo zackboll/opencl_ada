@@ -925,6 +925,12 @@ class PinnedRegistryTests(unittest.TestCase):
     def test_map_command_signatures_and_membership(self):
         event = ["UInt", "access constant Event", "access Event"]
         for name, formals, result, lowered in (
+            ("clEnqueueMapImage",
+             ["command_queue", "image", "blocking_map", "map_flags", "origin", "region",
+              "image_row_pitch", "image_slice_pitch", "num_events_in_wait_list", "event_wait_list",
+              "event", "errcode_ret"], "System.Address",
+             ["Command_Queue", "Mem", "Bool", "Map_Flags", "access constant Size_T",
+              "access constant Size_T", "access Size_T", "access Size_T", *event, "access Int"]),
             ("clEnqueueMapBuffer",
              ["command_queue", "buffer", "blocking_map", "map_flags", "offset", "size",
               "num_events_in_wait_list", "event_wait_list", "event", "errcode_ret"],
@@ -971,10 +977,10 @@ class PinnedRegistryTests(unittest.TestCase):
                                    ({"pointers": 2}, "pointer-to-pointer")):
             with self.subTest(kwargs=kwargs), self.assertRaisesRegex(Unsupported, diagnostic):
                 commands.lower(self.api, replace(cmd, result=replace(cmd.result, **kwargs)))
-        # Image mapping keeps its void * result unsupported.
+        self.assertEqual(policy.POINTER_RESULTS, {"clEnqueueMapBuffer", "clEnqueueMapImage"})
         with self.assertRaisesRegex(Unsupported, "pointer result"):
-            commands.dependencies(self.api, self.api.commands["clEnqueueMapImage"])
-        with patch.object(policy, "POINTER_RESULTS", frozenset({"clEnqueueMapBuffer", "clEnqueueMapImage"})), \
+            commands.dependencies(self.api, replace(cmd, name="clOtherPointer"))
+        with patch.object(policy, "POINTER_RESULTS", policy.POINTER_RESULTS | {"clOtherPointer"}), \
                 self.assertRaisesRegex(RegistryError, "address result selected for an unselected command"):
             emit.raw(self.api, self.pins)
 
@@ -1112,6 +1118,7 @@ class PinnedRegistryTests(unittest.TestCase):
             ("CL_MEM_OBJECT_IMAGE1D_BUFFER", "Mem_Object_Image1D_Buffer : constant Mem_Object_Type := 16#10F6#;",
              "CL_VERSION_1_2"),
             ("CL_IMAGE_FORMAT", "Image_Format_Info : constant Image_Info := 16#1110#;", "CL_VERSION_1_0"),
+            ("CL_COMMAND_MAP_IMAGE", "Command_Map_Image : constant Command_Type := 16#11FC#;", "CL_VERSION_1_0"),
             ("CL_IMAGE_ELEMENT_SIZE", "Image_Element_Size : constant Image_Info := 16#1111#;", "CL_VERSION_1_0"),
             ("CL_DEVICE_IMAGE_SUPPORT", "Device_Image_Support : constant Device_Info := 16#1016#;", "CL_VERSION_1_0"),
             ("CL_DEVICE_IMAGE2D_MAX_WIDTH", "Device_Image2D_Max_Width : constant Device_Info := 16#1011#;",
@@ -1124,10 +1131,10 @@ class PinnedRegistryTests(unittest.TestCase):
                 self.assertIn(line, ada)
                 self.assertEqual([m.owner for m in self.api.memberships["enum", name]
                                   if m.kind == "feature" and m.action == "require"], [owner])
-        # No OpenCL 2.x image constant or the image-map command is selected.
+        # No OpenCL 2.x image constant is selected.
         for name in ("CL_sRGBA", "CL_DEPTH", "CL_ABGR", "CL_UNORM_INT_101010_2"):
             self.assertNotIn(name, emitted["enum"])
-        self.assertNotIn("clEnqueueMapImage", emitted["command"])
+        self.assertEqual(emitted["command"]["clEnqueueMapImage"], "Enqueue_Map_Image")
 
     # OPENCL-018: image copy, fill and buffer/image transfers.
 

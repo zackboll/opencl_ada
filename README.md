@@ -7,7 +7,7 @@ development version (`0.1.0-dev`) provides typed platform/device discovery
 and managed OpenCL contexts, host command queues, buffers, bounded blocking
 and nonblocking host transfers, synchronous device-side buffer copy and fill,
 bounded host access to blocking buffer mappings, two-dimensional images
-with capability and format discovery, blocking region transfers and
+with capability and format discovery, blocking region transfers, pitched host mapping and
 synchronous device-side image copy, fill and buffer/image transfers,
 samplers with typed image and sampler kernel arguments,
 source programs with synchronous compilation and bounded
@@ -230,6 +230,19 @@ and the [qualification record](docs/qualification/opencl-017.md).
 
 ```sh
 (cd examples/image_objects && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
+```
+
+The [image mapping example](examples/image_mapping/src/opencl_image_mapping.adb)
+checks CPU image support, maps a 6×4 rectangle and updates a 3×2 patch.
+`OpenCL.Images.Mapping` copies tightly packed byte arrays row by row using
+the returned byte stride, without exposing the pointer or converting pixels.
+The owner retains the image and queue independently. Check `Map_Result.State`:
+`Mapped_Inaccessible` still requires `Unmap`, `Synchronize` and `Close`.
+Map, synchronization and finalization can block indefinitely. See the
+[ownership and recovery contract](docs/architecture.md#managed-image-mapping).
+
+```sh
+(cd examples/image_mapping && OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run)
 ```
 
 The [image operations example](examples/image_operations/src/opencl_image_operations.adb)
@@ -460,6 +473,7 @@ not a claim of complete support for any OpenCL version. See the
 [OpenCL 1.2 baseline qualification](docs/qualification/opencl-compat-001.md),
 [structured capabilities qualification](docs/qualification/opencl-compat-002.md),
 [image qualification record](docs/qualification/opencl-017.md),
+[image mapping qualification record](docs/qualification/opencl-025.md),
 [image operation qualification record](docs/qualification/opencl-018.md),
 [sampler qualification record](docs/qualification/opencl-019.md),
 [user event qualification record](docs/qualification/opencl-020.md),

@@ -99,3 +99,7 @@ Events.User_Events|Is_Open|user-event-detail|The live harness only observes it o
 Programs.Binaries|Binary_Sizes Binary_Size Binary_Type|program-binary|program_binary_live queries the sizes and type of built and imported programs and compares the size with a native query.
 Programs.Binaries|Export_Binary|program-binary|program_binary_live compares the exported bytes with an independent native retrieval.
 Programs.Binaries|Create_From_Binary|program-binary|program_binary_live imports, builds and executes exported binaries, rejects garbage and checks context references.
+Images.Mapping|Map#1 Read Write Row_Pitch|image-mapping|opencl_image_mapping verifies a partial mapping, relative patch and full image bytes for advertised formats.
+Images.Mapping|Map#2 Is_Mapped Width Height Element_Size Access_Mode State Status|image-mapping|Flag masks and local inspection checked by the deterministic fixture only.
+Images.Mapping|Unmap Synchronize Close|image-mapping|Live explicit completion and cleanup including after closing both original owners.
+Images.Mapping|Finalize|image-mapping|Live scope exit followed by full blocking readback; failure and abandonment are fixture-only.

@@ -33,6 +33,8 @@ CONTRACTS = {
                                "MAY BLOCK INDEFINITELY", "deliberately abandoned", "not claimed to"),
     "OpenCL.Images": ("optional device capability", "not implied by", "not proof", "best-effort",
                       "may have modified"),
+    "OpenCL.Images.Mapping": ("Mapped_Inaccessible", "never resubmitted", "MAY BLOCK INDEFINITELY",
+                              "deliberately abandoned", "out-of-order", "Max_Span_Bytes"),
     "OpenCL.Images.Operations": ("Completion_Unknown", "can block indefinitely", "No host staging", "out-of-order"),
     "OpenCL.Samplers": ("deprecated in 2.0", "CL_INVALID_OPERATION", "rejected locally", "best-effort",
                         "Inconsistent_Response"),

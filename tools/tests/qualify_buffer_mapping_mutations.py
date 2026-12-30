@@ -61,7 +61,7 @@ ABI_CASES = (
 )
 
 POINTER_AS_INT = ("incorrect pointer representation", [
-    (RAW, ((MAP_TAIL + "System.Address", MAP_TAIL + "Interfaces.Unsigned_32"),)),
+    (RAW, ((SIZES + MAP_TAIL + "System.Address", SIZES + MAP_TAIL + "Interfaces.Unsigned_32"),)),
     # Keep the managed caller buildable; the oracle must reject the narrowed pointer.
     (BODY, (("            Address : constant System.Address := CL.Enqueue_Map_Buffer\n"
              "              (Region.Queue, Region.Memory, CL.True_Value, Mask, Start, Count, 0, null, null, Code'Access);",

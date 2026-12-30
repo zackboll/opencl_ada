@@ -175,3 +175,14 @@ for phrase in 'BINARIES ARE NOT PORTABLE' 'opaque' 'released exactly once'; do
     grep -Fqi "$phrase" "$page"
 done
 printf '%s\n' 'PASS: GNATdoc public HTML includes managed program binaries and their portability limit'
+
+page=$(grep -ilF '<h1>OpenCL.Images.Mapping</h1>' "$out"/*.html)
+test -n "$page"
+for entity in Mapped_Region Map Is_Mapped State Access_Mode Status Width Height Element_Size Row_Pitch \
+              Read Write Unmap Synchronize Close; do
+    grep -Eiq ">$entity<" "$page"
+done
+for phrase in 'Mapped_Inaccessible' 'Max_Span_Bytes' 'FINALIZATION MAY BLOCK INDEFINITELY'; do
+    grep -Fqi "$phrase" "$page"
+done
+printf '%s\n' 'PASS: GNATdoc public HTML includes pitched managed image mapping'

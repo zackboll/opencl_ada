@@ -1,0 +1,11 @@
+name = "opencl_image_mapping_tests"
+description = "Pinned-header image mapping ABI and deterministic owner"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+project-files = ["image_mapping_tests.gpr"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

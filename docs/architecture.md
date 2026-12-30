@@ -34,6 +34,7 @@ preserved and there is no implicit fallback.
 | [`OpenCL.Buffers`](../src/opencl-buffers.ads) | Limited buffer owner, five metadata queries, bounded host `Write` and `Read`, synchronous device `Copy` and `Fill` |
 | [`OpenCL.Buffers.Mapping`](../src/opencl-buffers-mapping.ads) | Limited `Mapped_Region` owner: blocking `Map` (mode and flag-mask forms), `Is_Mapped`, `Length`, `Access_Mode`, `State`, `Status`, bounded `Read` and `Write`, `Unmap`, `Synchronize`, `Close` |
 | [`OpenCL.Images`](../src/opencl-images.ads) | Limited 2D `Image` owner: `Create_2D`, `Close`, `Is_Open`, `Borrow`, six metadata queries; `Supports_Images`, `Max_2D_Size`, `Supported_Formats`; reviewed `Managed_Format` policy; blocking tightly packed `Write` and `Read` |
+| [`OpenCL.Images.Mapping`](../src/opencl-images-mapping.ads) | Limited mapped 2D rectangle, bounded pitched access, explicit unmap completion and cleanup |
 | [`OpenCL.Images.Operations`](../src/opencl-images-operations.ads) | Synchronous device `Copy`, typed `Fill`, `Copy_To_Buffer` and `Copy_From_Buffer` for managed images |
 | [`OpenCL.Events.User_Events`](../src/opencl-events-user_events.ads) | Limited `User_Event` owner: `Create`, `Is_Open`, `Borrow`, `State`, `Execution_Status`, `Complete`, `Fail`, `Close` |
 | [`OpenCL.Programs`](../src/opencl-programs.ads) | Limited source program owner, four program metadata queries, synchronous `Build`, and three per-device build queries |
@@ -605,8 +606,53 @@ as for blocking buffer reads, a failed read may already have modified `Host`.
 Raw keeps explicit row and slice pitches, both deprecated 1.0 constructors,
 all image types and formats. Device-side copy, fill and buffer/image transfers
 are in [managed image operations](#managed-image-operations). Managed 1D, 3D
-and array images, pitched or nonblocking transfers, image mapping and samplers
-are not provided. See the [qualification record](qualification/opencl-017.md).
+and array images and nonblocking host image transfers are not provided.
+See the [qualification record](qualification/opencl-017.md).
+
+## Managed image mapping
+
+[`OpenCL.Images.Mapping`](../src/opencl-images-mapping.ads) maps only ordinary
+managed 2D images. `Map` accepts a mode or a full native flag mask. As for
+buffer mappings, read-only permits only reads, write-only and 1.2 write-invalidate
+permit only writes, and read/write permits both. Initialize the whole invalidated
+rectangle before unmapping: old data is not guaranteed. No color conversion,
+zero-copy guarantee or direct pointer access is involved.
+
+The owner checks the actual image format and pixel size against the four
+managed layouts, dimensions and matching native contexts before retaining
+the image and queue. It requests `(X,Y,0)` and `(Width,Height,1)` with `CL_TRUE`.
+Closing or finalizing the original owners then has no effect on these references.
+`Max_Map_Bytes` limits logical pixel bytes. The independent `Max_Span_Bytes`
+limits `(Height - 1) * Row_Pitch + Width * Element_Size`, including intervening
+padding but not a trailing gap. A division check bounds that sum and the final
+address must not wrap. Each access checks the relative rectangle by subtraction
+before copying any byte. Containment bounds every row endpoint. Host length
+must exactly match the packed rectangle and fit `Max_Access_Bytes`; array
+lower bounds need not be zero. `Information` bounds validation queries.
+
+* `Mapped` allows host access. `Mapped_Inaccessible` is a **known** successful
+  map with a missing, short, unrepresentable or over-budget pitch/span. No
+  host access is possible; **both states require unmap** with the original address.
+* An unmap rejected without an event leaves the state intact for explicit
+  retry. Acceptance immediately ends access. `Unmap_Pending` holds the
+  references until `Synchronize` establishes `clFinish` and `CL_COMPLETE`
+  on the owned event. Retry a failed Finish or event query, never the enqueue.
+* `Close` refuses either mapped state and pending work. After `Unmapped` it
+  releases the event, image and queue. Failed releases, including rollback,
+  leave `Cleanup_Debt`; retry `Close`. A contradictory map response, missing
+  completion event or failed/nonterminal completion after Finish means `Failed`:
+  `Close` reports `Memory_Abandoned` instead of releasing a possibly mapped
+  image. A map count is not completion evidence.
+* `Map`, `Synchronize` and finalization may block indefinitely. Finalization
+  attempts unmap and synchronization as needed and contains exceptions. If
+  rejection or failed synchronization leaves a live obligation, it abandons
+  all remaining references. Prefer explicit cleanup for observable results.
+
+Serialize owner access and order outstanding commands, overlapping mappings,
+aliased images and out-of-order queue dependencies yourself. No conflict
+tracking, timeout or cancellation is provided. Do not enqueue conflicting
+access during the map; a read map excludes writers, a write map excludes
+both readers and writers. See [qualification](qualification/opencl-025.md).
 
 ## Managed image operations
 

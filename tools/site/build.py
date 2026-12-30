@@ -184,7 +184,7 @@ def render_api(raw, directory, source, info):
         ("Typed results and discovery", lambda name: name.startswith(("OpenCL.Results", "OpenCL.Discovery"))),
         ("Owners and synchronous execution", lambda name: name in {
             "OpenCL.Contexts", "OpenCL.Command_Queues", "OpenCL.Buffers", "OpenCL.Buffers.Mapping", "OpenCL.Images",
-            "OpenCL.Images.Operations",
+            "OpenCL.Images.Mapping", "OpenCL.Images.Operations",
             "OpenCL.Samplers", "OpenCL.Programs", "OpenCL.Programs.Binaries",
             "OpenCL.Kernels", "OpenCL.Execution"}),
         ("Events, asynchronous execution and transfers", lambda name: name.startswith("OpenCL.Events")),
