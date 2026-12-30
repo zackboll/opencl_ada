@@ -7,18 +7,21 @@ judged by the independent pinned-header C oracle (partitioning_oracle.c), the
 linker or, for a narrowed word, the compiler; behavior defects by the strict
 native model (partitioning_fixture.c) and its exact ledgers. Each mode starts
 with an unmodified control, which must pass. A build failure counts only for
-the deliberate linker and compiler cases; a timeout or any other diagnostic
-does not count as detection.
+the deliberate linker and compiler cases, and only with exactly their errors.
+Oracles run directly under a deadline: a timeout, signal, failed launch, other
+exit code or any additional or different diagnostic is never a detection.
 """
 
 from collections import Counter
 import re
 import resource
 import shutil
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from qualify_abi_mutations import ROOT, run
+from mutation_commands import budgeted
+from qualify_abi_mutations import ROOT
 from qualify_context_mutations import mutate
 
 RAW = "src/opencl-raw.ads"
@@ -58,8 +61,8 @@ BORROW_ALL = "Result (Next) := Views.View (Owner.Items.IDs (I));"
 FINAL = "      Close (Owner, Ignored);\n      --  One pass only"
 
 
-def case(category, label, diagnostic, *changes, link=False, path=BODY):
-    return category, label, diagnostic if link else re.escape(diagnostic), ((path, changes),), link
+def case(category, label, diagnostic, *changes, build=None, path=BODY):
+    return category, label, diagnostic, ((path, changes),), build
 
 
 def query(category, label, diagnostic, *changes):
@@ -73,8 +76,8 @@ def abi(category, label, diagnostic, old, new):
 WORD = "type Device_Partition_Property is new Intptr_T;"
 MASK = "type Device_Affinity_Domain is new Interfaces.Unsigned_64;"
 ABI_CASES = (
-    *(case("incorrect native symbol", f"{symbol} renamed", f"undefined reference.*{symbol}Wrong",
-           (f'External_Name => "{symbol}"', f'External_Name => "{symbol}Wrong"'), link=True, path=RAW)
+    *(case("incorrect native symbol", f"{symbol} renamed", f"{symbol}Wrong",
+           (f'External_Name => "{symbol}"', f'External_Name => "{symbol}Wrong"'), build="link", path=RAW)
       for symbol in ("clCreateSubDevices", "clRetainDevice", "clReleaseDevice")),
     abi("wrong signedness", "unsigned partition word", "signed partition word",
         WORD, "type Device_Partition_Property is new Interfaces.Unsigned_64;"),
@@ -82,8 +85,10 @@ ABI_CASES = (
         MASK, "type Device_Affinity_Domain is new Interfaces.Integer_64;"),
     abi("incorrect ABI representation", "32-bit affinity mask", "unsigned 64-bit affinity mask",
         MASK, "type Device_Affinity_Domain is new Interfaces.Unsigned_32;"),
-    case("incorrect ABI representation", "32-bit partition word", "not in range|Constraint_Check",
-         (WORD, "type Device_Partition_Property is new Interfaces.Integer_32;"), link=True, path=RAW),
+    case("incorrect ABI representation", "32-bit partition word",
+         ('value not in range of type "Device_Partition_Property" defined at opencl-raw.ads:LINE',
+          "static expression fails Constraint_Check"),
+         (WORD, "type Device_Partition_Property is new Interfaces.Integer_32;"), build="compile", path=RAW),
     abi("incorrect constant", "equal scheme", "pinned partitioning constant 6",
         "Device_Partition_Equally : constant Device_Partition_Property := 16#1086#;",
         "Device_Partition_Equally : constant Device_Partition_Property := 16#1087#;"),
@@ -180,7 +185,7 @@ MOCK_CASES = (
     case(DEBT, "cleanup stops at the first failure", "native ledger: every reference attempted",
          (REPORT, REPORT.replace("         end if;\n      end loop;",
                                  "         end if;\n         exit when Result.Kind /= R.Success;\n      end loop;"))),
-    case(DEBT, "release failure hidden", "first failed release: SUCCESS",
+    case(DEBT, "release failure hidden", "first failed release: SUCCESS (no status)",
          (REPORT, REPORT.replace("Result := (Kind => R.Runtime_Failure, Status => (True, Code));", "null;"))),
     case(DEBT, "finalization releases nothing", "native ledger: finalization releases the reused owner",
          (FINAL, FINAL.replace("Close (Owner, Ignored);", "null;"))),
@@ -215,27 +220,116 @@ MOCK_CASES = (
           "         Result := (Kind => R.Runtime_Failure, Status => (True, CL.Invalid_Value));\n         return;\n")),
     query(STATUS, "parent query status dropped", "parent failure is not a root: RUNTIME_FAILURE (no status)",
           ("return Lineages.Failed (Reply.Kind, Reply.Status);", "return Lineages.Failed (Reply.Kind);")),
-    query(STATUS, "failed parent query reported as a root", "parent failure is not a root: SUCCESS",
+    query(STATUS, "failed parent query reported as a root", "parent failure is not a root: SUCCESS (no status)",
           ("return Lineages.Failed (Reply.Kind, Reply.Status);",
            "return (Kind => R.Success, Status => <>, Value => (Is_Root => True));")),
 )
 
 BUILD_CASES = (
     case("ownership copying", "assignment of a sub-device owner",
-         "(left hand of assignment must not be limited|assignment.*limited type)",
+         ("left hand of assignment must not be limited type",),
          ("         Owner : S.Sub_Devices;\n         Result : S.Partition_Result;\n"
           "         Before : Interfaces.C.unsigned_long;\n      begin\n",
           "         Owner, Copy : S.Sub_Devices;\n         Result : S.Partition_Result;\n"
           "         Before : Interfaces.C.unsigned_long;\n      begin\n         Copy := Owner;\n"),
-         link=True, path=DRIVER),
+         build="compile", path=DRIVER),
 )
+
+# Diagnostics of the C fixture itself. Every other mock diagnostic is a label
+# that the Ada driver prints and then raises.
+FIXTURE_CHECKS = {
+    "missing property-list terminator", "property list shorter than its terminators", "root device released",
+    "root device retained", "release of a released or unowned device reference",
+    "allocation after native acquisition", "equal partition size", "unadvertised affinity domain or scheme",
+}
+# After these mutants print their label, raising the exception or finalizing the
+# defective owner reaches the fixture, which exits before GNAT can report it.
+UNOWNED = "release of a released or unowned device reference"
+UNTRUSTED = "release of an untrusted identity"
+ALLOCATION = "allocation after native acquisition"
+UNWINDING = {
+    "queried count owned instead of returned": "release of an unknown identity",
+    "impossible equal count accepted": ALLOCATION,
+    "duplicate identities owned": UNTRUSTED,
+    "parent owned as a sub-device": UNTRUSTED,
+    "unexpected extra identity ignored": UNTRUSTED,
+    "identities with an error owned": UNTRUSTED,
+    "released right after creation": UNOWNED,
+    "retain skipped": UNOWNED,
+    "successful release not committed": UNOWNED,
+    "aggregate overflow unchecked": ALLOCATION,
+    "advertised schemes ignored": ALLOCATION,
+    "resource bound ignored": ALLOCATION,
+}
+CONTROLS = {"abi": "PASS: partitioning ABI: ", "mock": "PASS: deterministic device partitioning: "}
+
+
+def reject(command, result, expected):
+    raise RuntimeError(f"{command}: unexpected exit {result.returncode}; expected {expected!r}\n"
+                       f"{result.stdout}{result.stderr}")
+
+
+def run_oracle(command, root, mode, label, diagnostic, timeout=60):
+    """Accept exit 1 with exactly one oracle's complete report, or a passing control.
+
+    Neither C oracle nor the Ada drivers signal a rejection by dying. Direct
+    execution keeps a signal distinct (negative) and makes a timeout raise.
+    """
+    result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=timeout)
+    lines = [line for line in result.stderr.splitlines() if line]
+    if diagnostic is None:
+        output = result.stdout.splitlines()
+        if result.returncode != 0 or lines or not output or not output[-1].startswith(CONTROLS[mode]):
+            reject(command, result, CONTROLS[mode])
+        return
+    if mode == "abi":
+        expected = [f"raised ADA.ASSERTIONS.ASSERTION_ERROR : {diagnostic}"]
+    elif diagnostic in FIXTURE_CHECKS:
+        expected = [f"partitioning mock: {diagnostic}"]
+    else:
+        if diagnostic.startswith("native ledger: "):
+            # The fixture first prints both ledgers, whose text is not a verdict.
+            if [line[:11] for line in lines[:2]] != ["ledger:   [", "expected: ["]:
+                reject(command, result, diagnostic)
+            lines = lines[2:]
+        expected = [diagnostic, f"partitioning mock: {UNWINDING[label]}" if label in UNWINDING else
+                    f"raised PROGRAM_ERROR : {diagnostic}"]
+    if result.returncode != 1 or lines != expected or result.stdout:
+        reject(command, result, expected)
+
+
+def run_build(command, root, main, diagnostic=None, build=None, timeout=180):
+    """Require success, or only the intended errors from the intended phase."""
+    result = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=timeout)
+    if build is None:
+        if result.returncode != 0:
+            reject(command, result, "a successful build")
+        return
+    # Every compiler or linker error must be intended, not just one of them.
+    errors = [line for line in result.stderr.splitlines()
+              if re.search(r"\berror: |\bld: |undefined reference", line)]
+    if build == "link":
+        phase = f"gprbuild: link of {main}.adb failed"
+        context = re.compile(rf".*\bld: {main}\.o: in function .*:")
+        undefined = re.compile(rf".*{main}\.adb:\(\S+\): undefined reference to [`']{re.escape(diagnostic)}'")
+        found = [line for line in errors if not context.fullmatch(line)]
+        intended = (len(found) > 1 and found[-1] == "collect2: error: ld returned 1 exit status"
+                    and all(undefined.fullmatch(line) for line in found[:-1]))
+    else:
+        phase = f"compilation of {main}.adb failed"
+        found = [re.fullmatch(rf"{main}\.adb:\d+:\d+: error: (.*)", line) for line in errors]
+        intended = all(found) and tuple(
+            re.sub(r"(\.ads:)\d+$", r"\1LINE", match[1]) for match in found) == diagnostic
+    phases = re.findall(r"^\s*((?:gprbuild: link|compilation) of .* failed)$", result.stdout, re.M)
+    if result.returncode != 1 or phases != [phase] or not intended:
+        reject(command, result, diagnostic)
 
 
 def qualify(mode, cases, totals):
     main = f"partitioning_{mode}"
     with TemporaryDirectory(prefix=f"opencl-partitioning-{mode}-") as temp:
-        for index, (category, label, diagnostic, edits, link) in enumerate(
-                (("control", "unmodified", None, (), False), *cases)):
+        for index, (category, label, diagnostic, edits, build) in enumerate(
+                (("control", "unmodified", None, (), None), *cases)):
             root = Path(temp) / str(index)
             root.mkdir()
             for name in ("alire.toml", "opencl_ada.gpr"):
@@ -253,13 +347,12 @@ def qualify(mode, cases, totals):
             shutil.copytree(ROOT / "tests/partitioning" / mode, test / mode)
             for path, changes in edits:
                 mutate(root, path, changes)
-            run(["alr", "-n", "build", "--", f"-XPARTITIONING_TEST_MODE={mode}"], test,
-                diagnostic if link else None)
-            if not link:
-                run(["timeout", "60", f"./bin/{main}"], test, diagnostic)
+            run_build(budgeted(["alr", "-n", "build", "--", f"-XPARTITIONING_TEST_MODE={mode}"]), test, main,
+                      diagnostic, build)
+            if build is None:
+                run_oracle([f"./bin/{main}"], test, mode, label, diagnostic)
             print(f"PASS: partitioning {mode}: {label}: " +
-                  ("build rejection" if link else "intended runtime rejection" if diagnostic else "unmodified passed"),
-                  flush=True)
+                  (f"intended {build or 'runtime'} rejection" if diagnostic else "unmodified passed"), flush=True)
             totals[category] += 1
             shutil.rmtree(root)
 

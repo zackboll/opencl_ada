@@ -169,9 +169,26 @@ reply, 17 from the contradictory replies and 1 from the refused finalization.
 ## Mutation controls
 
 [`qualify_partitioning_mutations.py`](../../tools/tests/qualify_partitioning_mutations.py):
-63 cases on disposable copies, assigned to shard 3 on both architectures. A
-runtime case counts only when the run fails with its named diagnostic; a build
-failure counts only for the linker, narrowed-word and copy cases.
+63 cases on disposable copies, assigned to shard 3 on both architectures.
+
+Since R1 each oracle runs directly under a 60-second Python deadline. A
+runtime rejection requires exit 1, empty standard output and exactly one
+complete report:
+
+- ABI: `ASSERTION_ERROR` with the named assertion.
+- C fixture: its `partitioning mock:` message alone.
+- Ada mock driver: the printed label, then `PROGRAM_ERROR` with that label.
+  Ledger comparisons first print both ledgers. For 12 named mutants the
+  defective owner instead reaches one specific fixture check after the label.
+
+The three linker cases require only undefined references to the renamed
+symbol; the two compiler cases require exactly their errors in the test's main
+unit. Behavioral mutants must build. Timeouts, signals, launch failures, other
+exit codes and additional errors never count.
+[`test_partitioning_mutations.py`](../../tools/tests/test_partitioning_mutations.py)
+checks these rejections and every registered convention. Earlier runs used a
+helper that accepted any nonzero exit after a matching diagnostic, so the
+partitioning counts recorded below for `ce7421d` do not qualify R1.
 
 | Category | Cases |
 | --- | ---: |
