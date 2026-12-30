@@ -216,7 +216,8 @@ architecture page lists every status and handle combination.
   deliberate abandonment of a handle whose ownership is unknown, not a leak of
   an acquired one.
 
-`Programs.Build` and the user-event restrictions are unchanged.
+`Programs.Build` and the user-event restrictions are unchanged in R1. R2 below
+makes `Programs.Build` reject a failed link.
 
 ### Finding 2: count declarations
 
@@ -320,3 +321,87 @@ with hosted CI. The other results are retained from the candidate.
   the specification and the deterministic fixture, not on live evidence.
 - The Oclgrind deviations, single-device live tests, and lack of OpenCL 1.2
   hardware and GPU qualification described above remain.
+
+## OPENCL-024-R2: failed-link builds and integration of OPENCL-025
+
+Independent review of `b0281db8aa7720014c041c363439b337cc6a39bb`, tree
+`00c4f386d282094a33847dfcc8484cb4ca922ca2`, accepted both R1 corrections and
+found one more defect. This section supersedes the R1 statements about
+`Programs.Build` and the inventory.
+
+### Finding: `Programs.Build` accepted a failed link
+
+The reviewed `Build` checked only that the owner was open. A native build of a
+failed link could replace its status and log, or succeed while the owner stayed
+marked as failed.
+
+**Correction.** `Build` returns `Invalid_Argument` without a native status when
+`Is_Failed_Link (Owner)` is true. The test is in the first condition, before the
+associated-device query and any allocation. Nothing else in `Build` changed:
+exact device membership, limits, options, native statuses and the profile are
+the same, and no ancestry admission was added.
+
+**Reproduction.** The same driver and fixture ran against both versions. The
+fixture acquires a real program for the failed link and refuses to build it.
+
+| Production source | Result |
+| --- | --- |
+| Reviewed `b0281db` | exit 42, `REJECT: failed link built`, raised in `clBuildProgram` |
+| Reviewed, without the failed-link build calls | pass |
+| Corrected | pass |
+
+The second row shows that the new fixture and the ordinary builds below agree
+with the reviewed behavior, so only the failed-link build differs.
+
+**Evidence.** The fixture now counts every metadata query, release attempt and
+build as well as compiles and links. A rejected build must leave all of these
+counts, the native identity and the context attachment unchanged. The original
+status, bounded log and reference count of one are then read again. This is
+checked with and without options, after a refused `Close`, and after the context
+owner is closed. The existing checks then cover the retried `Close`, exactly one
+successful release, and reuse of the owner, which now includes a native build.
+
+As a positive control, source, linked and imported programs are each built with
+no options, with options, and with a native failure of -11. Each build must reach
+the native call once and return its exact status. A sub-device is still rejected.
+
+**Mutation.** One production mutation removes only the new condition. It builds,
+runs and must be rejected with `failed link built`. The 71 R1 cases are
+unchanged, for 72 in all.
+
+### Integration
+
+`origin/main` was `7893fdb9b5b8a670fb9b6f06236586e8a709839a`, tree
+`22e6acd1b79d87beacd603130a9b80844eca3e87`, which merges #30 (OPENCL-025). It was
+merged without rewriting history. #28 and #29 were still open and are not
+incorporated.
+
+- Both sides of each inventory, evidence, witness, contract, GNATdoc and
+  documentation conflict are kept. No historical status was changed.
+- `src/opencl-raw.ads` and the coverage reports were regenerated from the merged
+  policy, not merged by hand.
+- Main recorded the OPENCL-022-R1 baseline as `aef7c79`, this branch as its merge
+  `b315db9`. The trees are identical and both are kept. `7893fdb` is added as the
+  OPENCL-025 baseline. The workflow fetches all 20, and the R1 test still
+  requires the two lists to be equal.
+- `compilation` and `image_mapping` are both in mutation shard 3.
+
+Totals are computed from each tree:
+
+| Inventory | Reviewed `b0281db` | Main `7893fdb` | Integrated |
+| --- | ---: | ---: | ---: |
+| Raw commands (of 252) | 70 | 69 | 71 |
+| Commands through 1.2 (of 89) | 69 | 68 | 70 |
+| Constants (of 1334) | 263 | 258 | 264 |
+| Constants through 1.2 (of 422) | 243 | 238 | 244 |
+| Registry types (of 249) | 60 | 60 | 60 |
+| Synthesized declarations | 14 | 14 | 14 |
+| Mandatory imports | 59 | 58 | 60 |
+| Managed operations | 228 | 240 | 244 |
+| Generator and workflow tests | 132 | 129 | 132 |
+| Raw baselines | 18 | 18 | 20 |
+| Sharded mutation suites | 20 | 20 | 21 |
+| Independent consumers | 21 | 21 | 22 |
+
+Every increase over the reviewed commit comes from main, except the second name
+for the OPENCL-022-R1 baseline. The correction itself adds only the mutation.
