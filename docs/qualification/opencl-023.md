@@ -104,3 +104,33 @@ and their inputs unchanged. Their Stage B passes remain applicable; the
 previous argument-info mutation and live consumer verdicts do not qualify
 R1. See [PR #28](https://github.com/zackboll/opencl_ada/pull/28) for exact
 R1 candidate identities, reruns and architecture-specific hosted evidence.
+
+## R2: integration with OPENCL-025
+
+R2 merges main `7893fdb9b5b8a670fb9b6f06236586e8a709839a` (OPENCL-025, PR #30)
+into the reviewed R1 head `b95bc719c0f644570cbfaa6365e3c91b8321d6e3`. The
+tables and observations above describe the earlier candidates and are kept
+as recorded. Changes relative to that main:
+
+| Inventory | Main | Integrated |
+| --- | ---: | ---: |
+| Cumulative OpenCL 1.0–1.2 commands | 68/89 | 69/89 |
+| Cumulative OpenCL 1.0–1.2 types | 53/65 | 57/65 |
+| Cumulative OpenCL 1.0–1.2 constants | 238/422 | 256/422 |
+| All generated commands | 69/252 | 70/252 |
+| All generated types | 60/249 | 64/249 |
+| All generated constants | 258/1334 | 276/1334 |
+| Managed operations and paths | 240 | 246 |
+| Direct managed loader imports | 58 | 59 |
+| Independent consumers | 21 | 22 |
+
+Both features appended to the same inventories, so conflicts were resolved by
+keeping both sets of entries. Shard 3 runs both new mutation suites. The Raw
+specification and coverage reports were regenerated from the pinned inputs,
+not merged by hand. The Raw baseline check now also protects the merged
+OPENCL-025 declarations. `OpenCL.Kernels.Argument_Info`, `OpenCL.Images.Mapping`,
+their tests, mutation runners and the live witness verifier are byte-identical
+to their reviewed versions.
+
+Earlier runs do not qualify the integrated candidate. Its identities, local
+results and hosted evidence are in [PR #28](https://github.com/zackboll/opencl_ada/pull/28).

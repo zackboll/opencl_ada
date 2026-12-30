@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Check the system loader exports all eleven image commands, separately from fixtures.
+"""Check the system loader exports the image commands, separately from fixtures.
 
 clCreateImage (core 1.2) is the only image constructor the managed package
 links. The OPENCL-018 image copy and fill commands and the clFinish they are
@@ -17,6 +17,6 @@ if __name__ == "__main__":
                    "clGetImageInfo", "clEnqueueReadImage", "clEnqueueWriteImage", "clGetDeviceInfo",
                    "clReleaseMemObject", "clGetMemObjectInfo", "clGetCommandQueueInfo",
                    "clEnqueueCopyImage", "clEnqueueCopyImageToBuffer", "clEnqueueCopyBufferToImage",
-                   "clEnqueueFillImage", "clFinish"):
+                   "clEnqueueFillImage", "clEnqueueMapImage", "clFinish"):
         getattr(loader, symbol)
         print(f"PASS: {soname} exports {symbol}")

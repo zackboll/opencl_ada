@@ -303,10 +303,20 @@ This brings the inventory to 68 commands, 60 registry types, 257 registry
 constants and 14 synthesized declarations. `unsigned char` moves from
 unsupported to deferred: it is a dependency of an emitted mapping.
 
+### OPENCL-025: image mapping
+
+`policy.POINTER_RESULTS` admits exactly `clEnqueueMapBuffer` and
+`clEnqueueMapImage`, and only for an unqualified single `void *` result.
+The latter adds one core 1.0 command and `CL_COMMAND_MAP_IMAGE` without
+new types or helpers. Const origin and extent pointers and writable pitch
+outputs use the existing native `size_t` lowering. The [ABI checks](../abi.md#image-mapping)
+are independent of the generated declaration inventory; neither establishes
+device image support. Regenerate with `python3 tools/generate_bindings.py`.
+
 ### OPENCL-023: kernel argument information
 
 Select `clGetKernelArgInfo`, its four registry typedefs and 18 constants.
 The selectors that would collide with a qualifier type use an `_Info` suffix.
 Existing scalar, bitfield, pointer and signed status lowering suffices. Do not
-select the later `CL_KERNEL_ARG_TYPE_PIPE`. Totals are 69 commands, 64 registry
-types, 275 constants and 14 synthesized declarations.
+select the later `CL_KERNEL_ARG_TYPE_PIPE`. With OPENCL-025, totals are
+70 commands, 64 registry types, 276 constants and 14 synthesized declarations.
