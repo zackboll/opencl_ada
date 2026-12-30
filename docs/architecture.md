@@ -1492,3 +1492,96 @@ host clock. Zero is a valid value. Availability typically requires successful
 completion and a profiling-enabled queue; a user event has no profiling data.
 Native errors including `CL_PROFILING_INFO_NOT_AVAILABLE` are preserved. Do not
 compare timestamps across devices or assume that an event always has data.
+## Managed separate compilation
+
+`OpenCL.Programs.Compilation` uses core 1.2 `clCompileProgram` and
+`clLinkProgram`. Neither version strings nor `Compiler_Available` establish
+`Linker_Available`; query both flags. The operations don't preflight these
+flags: a native rejection carries the actual status. Both calls are blocking,
+with null callback and user data. There is no implicit build, retain, queue
+flush, finish or retry. `Programs.Build` is unchanged, except that it rejects
+a failed link (see below).
+
+Use aliased, limited owners. `Header` and `Input` are limited records with
+access discriminants so ordinary local `'Access` works without unchecked
+access. The caller must keep the owners, device identities and names live
+and synchronize all conflicting access, including builds, metadata queries,
+closure and finalization. A list is not an ownership transfer. No reference to
+an Ada input survives the call. An independent call uses independent storage.
+
+* `Compile` accepts only programs created from source, including every header.
+  Source provenance is set on successful creation and cleared on successful
+  close. Headers share the target's native context. They need no binary and
+  need not have been compiled. The explicit, ordered device selection must be
+  nonempty, distinct, non-null and exactly associated with the target. An
+  ancestor is not a substitute. Options are passed byte-for-byte. Empty
+  options and both arrays for zero headers are null. Nonempty names are
+  paired with their sources in input order; path components are allowed.
+  As managed policy names must be nonempty and bytewise unique (the native
+  search would use the first match); no path normalization is performed.
+  Use trusted names and source; implementations may materialize headers or
+  search host directories. All C strings reject embedded NULs. Query
+  `Build_Log` on the still-open target after a compiler failure.
+* `Link` requires an empty destination, open context, distinct exact context
+  devices and a nonempty ordered list of open programs in that context.
+  For each device, check input association before querying `Binary_Type`.
+  Unassociated or `No_Binary` means absent. All inputs must provide compiled
+  objects or libraries for that device, or **all** must be absent; the latter
+  device stays in the list but gets no executable. A partial set is rejected
+  locally instead of reaching `CL_INVALID_OPERATION`. Executables and unknown
+  types are not accepted as link inputs. `Library` supplies `-create-library`
+  followed, if necessary, by one space and the caller's options. `Executable`
+  supplies just the options. The substring `-create-library` is reserved in
+  additional options as a conservative managed policy. The driver checks the
+  remaining option grammar. An executable needs no further build.
+* `Limits.Build` reuses the build limits, including the effective option length
+  before termination. `Max_Total_Bytes` covers native argument arrays and
+  character buffers including all terminators. Metadata queries have separate
+  limits; allocator bookkeeping, the runtime compiler and the caller's Ada
+  values are not counted. Divide remaining capacity by stride before charging
+  each allocation. Counts fit `cl_uint` and the total is capped at
+  `Natural'Last` even if the caller requests more. Scratch is released on
+  every exit. No heap acquisition follows successful native acquisition.
+* The pinned [runtime layer](https://github.com/KhronosGroup/OpenCL-Docs/blob/219be24fc8947c68ee45b4d25b55a92b8f799f29/api/opencl_runtime_layer.asciidoc#L9889-L9944)
+  says that a link which can begin returns a valid program, and that with null
+  notification `errcode_ret` then reports `CL_SUCCESS` or
+  `CL_LINK_PROGRAM_FAILURE`. Every other failure returns null. PoCL returns null
+  for a failed link too. `Link` therefore handles each reply explicitly:
+
+  | `errcode_ret` | Program | Result | Destination |
+  | --- | --- | --- | --- |
+  | `CL_SUCCESS` | new | `Success` | owns the program |
+  | `CL_LINK_PROGRAM_FAILURE` | null | `Runtime_Failure`, -17 | empty |
+  | `CL_LINK_PROGRAM_FAILURE` | new | `Runtime_Failure`, -17 | owns it, `Is_Failed_Link` |
+  | other error | null | `Runtime_Failure`, exact status | empty |
+  | `CL_SUCCESS` | null | `Inconsistent_Response`, status kept | empty |
+  | other error | non-null | `Inconsistent_Response`, status kept | empty |
+  | any written | an input | `Inconsistent_Response`, status kept | empty |
+  | not written | any | `Inconsistent_Response`, no status | empty |
+
+  Three facts are separate: `Is_Open` means that the owner holds a native
+  reference, `Is_Failed_Link` that it holds one only for diagnosis, and the
+  `Link` result whether linking succeeded.
+
+  A failed-link owner is for diagnosis: `Build_Status` and bounded `Build_Log`
+  work, `Close` releases it. `Programs.Build`, kernel creation and use as a link
+  input, compile target or header are rejected without a native call. A native
+  build could replace the link's status and log, or succeed on an owner that is
+  still marked as failed. A refused `Close` keeps
+  the reference and the state for a retry, and its status is reported by
+  `Close`, separately from the link result. Finalization makes one release
+  attempt; if that is refused, the reference is lost, as for any program owner.
+
+  The last four rows establish no ownership. An unwritten status is detected
+  with the reserved `cl_int'First` sentinel. Such a handle is deliberately
+  neither adopted nor released, because releasing a reference that was not
+  transferred could destroy an input or another owner's program. If a
+  nonconforming driver did transfer one, it is abandoned. This differs from the
+  binary-import cleanup policy.
+* The linked program keeps its own context attachment; it survives closing or
+  finalizing the inputs. `Programs.Close` leaves a failed release retryable;
+  finalization attempts release once and suppresses failures. Resolve pending
+  user events before release, including implicit finalization of programs or
+  other referenced resources. Linking does not satisfy those dependencies.
+
+See the [OPENCL-024 record](qualification/opencl-024.md).

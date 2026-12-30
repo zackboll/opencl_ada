@@ -10,8 +10,8 @@ bounded host access to blocking buffer mappings, two-dimensional images
 with capability and format discovery, blocking region transfers, pitched host mapping and
 synchronous device-side image copy, fill and buffer/image transfers,
 samplers with typed image and sampler kernel arguments,
-source programs with synchronous compilation and bounded
-diagnostics, and named kernels with typed metadata, argument bindings and
+source programs with bounded diagnostics, separate OpenCL C compilation
+and linking, and named kernels with typed metadata, argument bindings and
 bounded synchronous or asynchronous NDRange execution. Managed events support
 explicit kernel, marker and barrier dependencies, per-command completion and
 profiling, and managed user events let the application decide when dependent
@@ -299,6 +299,28 @@ the original Buffer owner is safe after assignment. Check `Assignment` and
 `Cleanup` separately: a successful replacement can leave a release to retry.
 `Arguments_Ready` is bookkeeping, not a signature or launch check. See the
 [argument contracts](docs/architecture.md#managed-kernel-arguments).
+
+### Compile and link OpenCL C separately
+
+The [separate compilation example](examples/separate_compilation/src/opencl_separate_compilation.adb)
+uses one in-memory header and two translation units. It closes the inputs
+before creating a kernel and compares every output byte with a CPU calculation.
+
+```sh
+cd examples/separate_compilation
+OCL_ICD_VENDORS=/etc/OpenCL/vendors/pocl.icd alr run
+```
+
+Check `Discovery.Devices.Compiler_Available` and `Linker_Available` independently
+of the runtime version. `Programs.Compilation.Compile` leaves diagnostics on
+the source owner. `Link` explicitly requests `Executable` or `Library`. Test its
+`Result`, not `Is_Open`: some runtimes return a program with a failed link. The
+destination then holds it for `Build_Status` and `Build_Log` only
+(`Programs.Is_Failed_Link`), until `Close`. It cannot be built, compiled, linked,
+used as a header or used to create a kernel. A library must be linked into an
+executable before use. See
+[ownership and limits](docs/architecture.md#managed-separate-compilation)
+and [qualification](docs/qualification/opencl-024.md).
 
 ### Inspect kernel arguments
 

@@ -385,6 +385,32 @@ PROGRAM_DOCS = {
         "@return The program handle, or null on failure."],
     "clRetainProgram": ["Acquire one native program reference on success."],
     "clReleaseProgram": ["Release one native program reference."],
+    "clCompileProgram": [
+        "Pair each source header with one NUL-terminated include name.",
+        "With zero headers pass null for both arrays. Null notification waits.",
+        "@param Item Target source program.",
+        "@param Num_Devices Number of devices, zero for null Device_List.",
+        "@param Device_List First borrowed device identity, or null.",
+        "@param Options NUL-terminated compiler options, or null.",
+        "@param Num_Input_Headers Number of elements in each header array.",
+        "@param Input_Headers First source program handle, or null.",
+        "@param Header_Include_Names First pointer slot, or null.",
+        "@param Pfn_Notify Optional notification callback.",
+        "@param User_Data Callback data; null without notification.",
+        "@return Signed compilation status."],
+    "clLinkProgram": [
+        "Link compiled objects or libraries. Null notification waits.",
+        "Check both the returned program and Errcode_Ret before claiming ownership.",
+        "@param On_Context Common input context.",
+        "@param Num_Devices Number of devices, zero for null Device_List.",
+        "@param Device_List First borrowed context device identity, or null.",
+        "@param Options NUL-terminated linker options, or null.",
+        "@param Num_Input_Programs Positive number of programs to link.",
+        "@param Input_Programs First handle in the ordered input array.",
+        "@param Pfn_Notify Optional notification callback.",
+        "@param User_Data Callback data; null without notification.",
+        "@param Errcode_Ret Optional writable native status.",
+        "@return The native program identity or null."],
     "clBuildProgram": ["Device_List and Options are nullable under the native contract.",
                        "A null Pfn_Notify selects synchronous compilation."],
     "clGetProgramInfo": INFO_COMMENT,
@@ -668,10 +694,11 @@ def raw(registry, pins):
         lines.append(f"   {ada} : constant {names[c_type]} := {value};")
         lines.append(f"   --  Khronos {name} as a property-list key.")
 
-    if policy.SOURCE_PARAMETER[0] in policy.COMMANDS:
-        if not any(p.name == policy.SOURCE_PARAMETER[1]
-                   for p in registry.commands[policy.SOURCE_PARAMETER[0]].parameters):
-            raise RegistryError("missing selected source pointer parameter")
+    selected = [(cmd, arg) for cmd, arg in policy.SOURCE_PARAMETERS if cmd in policy.COMMANDS]
+    if selected:
+        for cmd, arg in selected:
+            if not any(p.name == arg for p in registry.commands[cmd].parameters):
+                raise RegistryError(f"missing selected source pointer parameter: {cmd}.{arg}")
         source_pointer = ns.claim("source pointer element", override=policy.SOURCE_POINTER)
         lines += ["", f"   type {source_pointer} is access constant Interfaces.C.char",
                   "     with Convention => C;",

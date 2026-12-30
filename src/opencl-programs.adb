@@ -45,6 +45,7 @@ package body OpenCL.Programs is
    end Copy;
 
    function Is_Open (Owner : Program) return Boolean is (Owner.ID /= CL.Null_Program);
+   function Is_Failed_Link (Owner : Program) return Boolean is (Owner.Failed_Link);
    function Borrow (Owner : Program) return CL.Program is (Owner.ID);
 
    procedure Create_From_Source
@@ -83,6 +84,7 @@ package body OpenCL.Programs is
                Result := (Kind => R.Inconsistent_Response, Status => (True, Code));
             elsif Code = CL.Success then
                Owner.ID := ID;
+               Owner.From_Source := True;
                Result := (Kind => R.Success, Status => <>);
             else
                Result := (Kind => R.Runtime_Failure, Status => (True, Code));
@@ -105,6 +107,8 @@ package body OpenCL.Programs is
                return;
             end if;
             Owner.ID := CL.Null_Program;
+            Owner.From_Source := False;
+            Owner.Failed_Link := False;
          end;
       end if;
       Result := (Kind => R.Success, Status => <>);
@@ -202,7 +206,7 @@ package body OpenCL.Programs is
       Bytes : Characters.Owner;
       Code : CL.Int;
    begin
-      if not Is_Open (Owner) or else Length = 0 then
+      if not Is_Open (Owner) or else Is_Failed_Link (Owner) or else Length = 0 then
          return (Kind => R.Invalid_Argument, Status => <>);
       elsif Length > Natural'Min (Budget.Max_Devices, Natural'Last / Device_Width)
         or else not Fits_Count (Interfaces.Unsigned_64 (Length))

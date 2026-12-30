@@ -20,6 +20,7 @@ COMMANDS = {"clGetPlatformIDs": "Get_Platform_IDs", "clGetDeviceIDs": "Get_Devic
             # OPENCL-022: programs from device-specific binaries (core 1.0).
             "clCreateProgramWithBinary": "Create_Program_With_Binary",
             "clReleaseProgram": "Release_Program", "clBuildProgram": "Build_Program",
+            "clCompileProgram": "Compile_Program", "clLinkProgram": "Link_Program",
             "clGetProgramInfo": "Get_Program_Info", "clGetProgramBuildInfo": "Get_Program_Build_Info",
             "clCreateKernel": "Create_Kernel", "clRetainKernel": "Retain_Kernel",
             "clReleaseKernel": "Release_Kernel", "clGetKernelInfo": "Get_Kernel_Info",
@@ -143,6 +144,7 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                ("clCreateBuffer", "context"): "On_Context",
                ("clCreateProgramWithSource", "context"): "On_Context",
                ("clCreateProgramWithBinary", "context"): "On_Context",
+               ("clLinkProgram", "context"): "On_Context",
                ("clGetProgramBuildInfo", "device"): "On_Device",
                ("clCreateKernel", "program"): "On_Program",
                ("clGetKernelWorkGroupInfo", "device"): "On_Device",
@@ -151,7 +153,7 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                    ("clRetainKernel", "clReleaseKernel", "clGetKernelInfo", "clGetKernelWorkGroupInfo",
                     "clGetKernelArgInfo", "clSetKernelArg")},
                **{(name, "program"): "Item" for name in
-                  ("clRetainProgram", "clReleaseProgram", "clBuildProgram", "clGetProgramInfo",
+                  ("clRetainProgram", "clReleaseProgram", "clBuildProgram", "clCompileProgram", "clGetProgramInfo",
                    "clGetProgramBuildInfo")},
                **{(name, "memobj"): "Item" for name in
                   ("clRetainMemObject", "clReleaseMemObject", "clGetMemObjectInfo")},
@@ -187,13 +189,14 @@ PARAM_NAMES = {("clGetDeviceIDs", "device_type"): "Kind",
                     "clEnqueueMarkerWithWaitList", "clEnqueueBarrierWithWaitList")}}
 CALLBACKS = {("clCreateContext", "pfn_notify"): "Context_Notify",
              ("clCreateContextFromType", "pfn_notify"): "Context_Notify",
-             ("clBuildProgram", "pfn_notify"): "Program_Notify"}
+             **{(cmd, "pfn_notify"): "Program_Notify" for cmd in
+                ("clBuildProgram", "clCompileProgram", "clLinkProgram")}}
 CALLBACK_PARAM_NAMES = {("Program_Notify", "program"): "Item"}
 
-# The one qualified pointer-to-pointer parameter. The lowering independently
+# Qualified const char ** parameters. The lowering independently
 # checks the normalized C declaration before applying this name.
 SOURCE_POINTER = "Source_Char_Pointer"
-SOURCE_PARAMETER = ("clCreateProgramWithSource", "strings")
+SOURCE_PARAMETERS = (("clCreateProgramWithSource", "strings"), ("clCompileProgram", "header_include_names"))
 
 # The array of per-device binary pointers: the only other qualified
 # pointer-to-pointer parameter, and the only lowered use of unsigned char.
@@ -283,6 +286,12 @@ CONSTANTS = {
     "CL_BUILD_ERROR": ("Build_Error", "cl_build_status"),
     "CL_BUILD_IN_PROGRESS": ("Build_In_Progress", "cl_build_status"),
     "CL_COMPILER_NOT_AVAILABLE": ("Compiler_Not_Available", "cl_int"),
+    "CL_DEVICE_LINKER_AVAILABLE": ("Device_Linker_Available", "cl_device_info"),
+    "CL_COMPILE_PROGRAM_FAILURE": ("Compile_Program_Failure", "cl_int"),
+    "CL_LINK_PROGRAM_FAILURE": ("Link_Program_Failure", "cl_int"),
+    "CL_LINKER_NOT_AVAILABLE": ("Linker_Not_Available", "cl_int"),
+    "CL_INVALID_COMPILER_OPTIONS": ("Invalid_Compiler_Options", "cl_int"),
+    "CL_INVALID_LINKER_OPTIONS": ("Invalid_Linker_Options", "cl_int"),
     "CL_BUILD_PROGRAM_FAILURE": ("Build_Program_Failure", "cl_int"),
     "CL_INVALID_BINARY": ("Invalid_Binary", "cl_int"),
     "CL_INVALID_BUILD_OPTIONS": ("Invalid_Build_Options", "cl_int"),

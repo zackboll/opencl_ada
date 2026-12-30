@@ -100,6 +100,7 @@ Images.Operations|Copy_From_Buffer|1.0|clEnqueueCopyBufferToImage clFinish clGet
 Programs|Create_From_Source|1.0|clCreateProgramWithSource|-|-
 Programs|Close Finalize|1.0|clReleaseProgram|-|-
 Programs|Is_Open Borrow|-|-|-|-
+Programs|Is_Failed_Link|-|-|-|-
 Programs|Associated_Context|1.0|clGetProgramInfo|CL_PROGRAM_CONTEXT|-
 Programs|Reference_Count|1.0|clGetProgramInfo|CL_PROGRAM_REFERENCE_COUNT|-
 Programs|Number_Of_Devices|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES|-
@@ -177,6 +178,9 @@ Programs.Binaries|Binary_Sizes Binary_Size|1.0|clGetProgramInfo|CL_PROGRAM_NUM_D
 Programs.Binaries|Binary_Type|1.2|clGetProgramInfo clGetProgramBuildInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_TYPE|-
 Programs.Binaries|Export_Binary|1.0|clGetProgramInfo|CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_SIZES CL_PROGRAM_BINARIES|allocation-limits
 Programs.Binaries|Create_From_Binary|1.1|clCreateProgramWithBinary clReleaseProgram clGetContextInfo|CL_CONTEXT_NUM_DEVICES CL_CONTEXT_DEVICES|allocation-limits
+Discovery.Devices|Linker_Available|1.2|clGetDeviceInfo|CL_DEVICE_LINKER_AVAILABLE|-
+Programs.Compilation|Compile|1.2|clGetProgramInfo clCompileProgram|CL_PROGRAM_CONTEXT CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES|allocation-limits online-compiler matching-OpenCL-C
+Programs.Compilation|Link|1.2|clGetContextInfo clGetProgramInfo clGetProgramBuildInfo clLinkProgram|CL_CONTEXT_NUM_DEVICES CL_CONTEXT_DEVICES CL_PROGRAM_CONTEXT CL_PROGRAM_NUM_DEVICES CL_PROGRAM_DEVICES CL_PROGRAM_BINARY_TYPE|allocation-limits online-linker
 Images.Mapping|Map#1 Map#2|1.0|clEnqueueMapImage clRetainMemObject clRetainCommandQueue clReleaseMemObject clReleaseCommandQueue clGetImageInfo clGetMemObjectInfo clGetCommandQueueInfo|CL_IMAGE_FORMAT CL_IMAGE_ELEMENT_SIZE CL_IMAGE_WIDTH CL_IMAGE_HEIGHT CL_MEM_CONTEXT CL_QUEUE_CONTEXT|image-support managed-format
 Images.Mapping|Is_Mapped Width Height Element_Size Row_Pitch Access_Mode State Status Read Write|-|-|-|-
 Images.Mapping|Unmap|1.0|clEnqueueUnmapMemObject|-|-

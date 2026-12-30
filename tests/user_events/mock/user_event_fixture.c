@@ -390,6 +390,10 @@ cl_int CL_API_CALL __wrap_clGetMemObjectInfo(cl_mem m, cl_mem_info key, size_t n
     check(key == CL_MEM_CONTEXT, "memory selector");
     return reply(n, v, written, &m->context, sizeof m->context);
 }
+long __wrap_clCompileProgram(void);
+long __wrap_clCompileProgram(void) { check(0, "unexpected clCompileProgram"); return 0; }
+long __wrap_clLinkProgram(void);
+long __wrap_clLinkProgram(void) { check(0, "unexpected clLinkProgram"); return 0; }
 cl_int CL_API_CALL __wrap_clGetKernelArgInfo(cl_kernel k, cl_uint i, cl_kernel_arg_info key,
                                            size_t n, void *v, size_t *written)
 {

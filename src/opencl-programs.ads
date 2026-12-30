@@ -42,6 +42,16 @@ package OpenCL.Programs is
    --  @param Owner The program owner.
    --  @return The local owner state without a native call.
 
+   function Is_Failed_Link (Owner : Program) return Boolean;
+   --  Whether Owner holds a program that Compilation.Link returned together
+   --  with CL_LINK_PROGRAM_FAILURE. Such an owner is open only for diagnosis:
+   --  query Build_Status and Build_Log, then Close it. It is not an executable
+   --  or library. Build, Compilation.Compile, use as a header or link input,
+   --  and kernel creation are rejected without a native call. A refused Close
+   --  keeps this state; a successful Close clears it.
+   --  @param Owner The program owner.
+   --  @return The local owner state without a native call; False if empty.
+
    function Borrow (Owner : Program) return Raw.Program;
    --  Borrow the handle without retaining it (null if empty). Do not release
    --  this reference or use the identity after the owner ceases to keep it live.
@@ -109,7 +119,10 @@ package OpenCL.Programs is
    --  an implementation-dependent duration; no timeout, cancellation or retry.
    --  The exact native build return status, including success, is present
    --  when compilation was called. Failure leaves the owner and diagnostics available.
-   --  @param Owner An open program, independent of its original Ada context owner.
+   --  A failed link is Invalid_Argument without a native call, so its original
+   --  status and log are not replaced.
+   --  @param Owner An open program, independent of its original Ada context
+   --         owner, for which Is_Failed_Link is False.
    --  @param Devices Distinct non-null borrowed identities associated with Owner.
    --  @param Options Compiler options, not parsed or rewritten.
    --  @param Budget Bounds input allocations and the membership query.
@@ -162,6 +175,8 @@ package OpenCL.Programs is
 private
    type Program is new Ada.Finalization.Limited_Controlled with record
       ID : Raw.Program := Raw.Null_Program;
+      From_Source : Boolean := False;
+      Failed_Link : Boolean := False;
    end record;
 
    overriding procedure Finalize (Owner : in out Program);

@@ -174,6 +174,13 @@ package OpenCL.Discovery.Devices is
    --  @param Budget Per-query byte and retry bounds.
    --  @return A validated inventory or a failure.
 
+   function Linker_Available (Item : Device; Budget : Limits := Default_Limits)
+                              return Availability.Result;
+   --  Query linker support independently of compiler support and version.
+   --  @param Item A live device.
+   --  @param Budget Bounds metadata storage.
+   --  @return The validated OpenCL 1.2 linker flag or a query failure.
+
    function Compiler_Available (Item : Device; Budget : Limits := Default_Limits)
                                  return Availability.Result;
    --  Query the device's native compiler-availability flag for source or IL.

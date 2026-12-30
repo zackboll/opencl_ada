@@ -17,7 +17,7 @@ def lower(registry, command):
         if not re.fullmatch(rf"CL_API_{kind.upper()}__VERSION_[1-3]_[0-2](?:_DEPRECATED)?", macro):
             raise Unsupported(f"unqualified C ABI annotation {macro}")
     def parameter(param):
-        if (command.name, param.name) == policy.SOURCE_PARAMETER:
+        if (command.name, param.name) in policy.SOURCE_PARAMETERS:
             return lower_declarator(registry, param.type, source_pointer=policy.SOURCE_POINTER)
         if (command.name, param.name) == policy.BINARY_PARAMETER:
             return lower_declarator(registry, param.type, binary_pointer=policy.BINARY_POINTER)
@@ -79,7 +79,7 @@ def emit(registry, command, name, types, overrides, callbacks=None):
         formals.claim(f"type {c_name}", override=ada_name)
     formals.claim("address package", override=target.ADDRESS.split(".")[0])
     formals.claim("C character package", override="Interfaces")
-    if command.name == policy.SOURCE_PARAMETER[0]:
+    if any(command.name == cmd for cmd, _ in policy.SOURCE_PARAMETERS):
         formals.claim("source element type", override=policy.SOURCE_POINTER)
     if command.name == policy.BINARY_PARAMETER[0]:
         formals.claim("binary element type", override=policy.BINARY_POINTER)

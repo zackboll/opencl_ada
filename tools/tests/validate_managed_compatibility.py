@@ -34,7 +34,7 @@ DEPENDENCIES = {
     ),
 }
 REQUIREMENTS = set("""
-    custom-filter:1.2 earlier:cl_khr_fp64 available-device optional:profiling optional:out-of-order
+    custom-filter:1.2 earlier:cl_khr_fp64 available-device online-linker optional:profiling optional:out-of-order
     loader:resolved-core allocation-limits valid-buffer-range online-compiler matching-OpenCL-C
     built-executable matching-kernel-parameter fp64-executable matching-local-parameter local-memory-budget
     supported-geometry profiling-enabled completed-command same-context-events dependency-list-budget staging-budget
@@ -73,6 +73,7 @@ RUNS = {
 }
 STATUSES = {"PASS", "FAIL", "NOT_SUPPORTED", "NOT_EXECUTED"}
 OPTIONAL_WITNESSES = {
+    "online-linker": "compilation",
     "fp64-executable": "execution",
     "loader:resolved-core": "modern-queue",
     "profiling-enabled": "profiling",

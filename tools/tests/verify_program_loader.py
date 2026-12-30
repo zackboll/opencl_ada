@@ -7,7 +7,7 @@ from ctypes import CDLL
 SYMBOLS = ("clCreateProgramWithSource", "clRetainProgram", "clReleaseProgram", "clBuildProgram",
            "clGetProgramInfo", "clGetProgramBuildInfo",
            # OPENCL-022: programs from binaries.
-           "clCreateProgramWithBinary")
+           "clCreateProgramWithBinary", "clCompileProgram", "clLinkProgram")
 
 if __name__ == "__main__":
     loader = CDLL("libOpenCL.so.1")

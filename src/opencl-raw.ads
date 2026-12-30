@@ -291,6 +291,12 @@ package OpenCL.Raw is
    Build_Error : constant Build_Status := -2;
    Build_In_Progress : constant Build_Status := -3;
    Compiler_Not_Available : constant Int := -3;
+   Device_Linker_Available : constant Device_Info := 16#103E#;
+   Compile_Program_Failure : constant Int := -15;
+   Link_Program_Failure : constant Int := -17;
+   Linker_Not_Available : constant Int := -16;
+   Invalid_Compiler_Options : constant Int := -66;
+   Invalid_Linker_Options : constant Int := -67;
    Build_Program_Failure : constant Int := -11;
    Invalid_Binary : constant Int := -42;
    Invalid_Build_Options : constant Int := -43;
@@ -831,6 +837,54 @@ package OpenCL.Raw is
      with Import, Convention => C, External_Name => "clBuildProgram";
    --  Device_List and Options are nullable under the native contract.
    --  A null Pfn_Notify selects synchronous compilation.
+
+   function Compile_Program
+     (Item                 : Program;
+      Num_Devices          : UInt;
+      Device_List          : access constant Device_ID;
+      Options              : access constant Interfaces.C.char;
+      Num_Input_Headers    : UInt;
+      Input_Headers        : access constant Program;
+      Header_Include_Names : access Source_Char_Pointer;
+      Pfn_Notify           : Program_Notify;
+      User_Data            : System.Address) return Int
+     with Import, Convention => C, External_Name => "clCompileProgram";
+   --  Pair each source header with one NUL-terminated include name.
+   --  With zero headers pass null for both arrays. Null notification waits.
+   --  @param Item Target source program.
+   --  @param Num_Devices Number of devices, zero for null Device_List.
+   --  @param Device_List First borrowed device identity, or null.
+   --  @param Options NUL-terminated compiler options, or null.
+   --  @param Num_Input_Headers Number of elements in each header array.
+   --  @param Input_Headers First source program handle, or null.
+   --  @param Header_Include_Names First pointer slot, or null.
+   --  @param Pfn_Notify Optional notification callback.
+   --  @param User_Data Callback data; null without notification.
+   --  @return Signed compilation status.
+
+   function Link_Program
+     (On_Context         : Context;
+      Num_Devices        : UInt;
+      Device_List        : access constant Device_ID;
+      Options            : access constant Interfaces.C.char;
+      Num_Input_Programs : UInt;
+      Input_Programs     : access constant Program;
+      Pfn_Notify         : Program_Notify;
+      User_Data          : System.Address;
+      Errcode_Ret        : access Int) return Program
+     with Import, Convention => C, External_Name => "clLinkProgram";
+   --  Link compiled objects or libraries. Null notification waits.
+   --  Check both the returned program and Errcode_Ret before claiming ownership.
+   --  @param On_Context Common input context.
+   --  @param Num_Devices Number of devices, zero for null Device_List.
+   --  @param Device_List First borrowed context device identity, or null.
+   --  @param Options NUL-terminated linker options, or null.
+   --  @param Num_Input_Programs Positive number of programs to link.
+   --  @param Input_Programs First handle in the ordered input array.
+   --  @param Pfn_Notify Optional notification callback.
+   --  @param User_Data Callback data; null without notification.
+   --  @param Errcode_Ret Optional writable native status.
+   --  @return The native program identity or null.
 
    function Get_Program_Info
      (Item                 : Program;

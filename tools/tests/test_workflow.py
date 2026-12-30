@@ -2,14 +2,25 @@
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+from verify_raw_baseline import BASELINES
+
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ("src/opencl-raw.ads", "generated/coverage.json", "generated/coverage.md")
+
+
+class BaselineTests(unittest.TestCase):
+    def test_shallow_checkout_fetches_every_raw_baseline(self):
+        # A full local clone has these commits even if the workflow omits one.
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        step = workflow.split("Verify exact prior Raw declarations")[1].split("verify_raw_baseline.py")[0]
+        self.assertEqual(sorted(re.findall(r"\b[0-9a-f]{40}\b", step)), sorted(BASELINES.values()))
 
 
 class WorkflowTests(unittest.TestCase):

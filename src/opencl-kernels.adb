@@ -33,7 +33,8 @@ package body OpenCL.Kernels is
       Length : constant Interfaces.Unsigned_64 := Name'Length;
    begin
       if Is_Open (Owner) or else Has_Pending_Cleanup (Owner)
-        or else not Programs.Is_Open (On_Program) or else Length = 0
+        or else not Programs.Is_Open (On_Program) or else Programs.Is_Failed_Link (On_Program)
+        or else Length = 0
       then
          Result := (Kind => R.Invalid_Argument, Status => <>);
       elsif Length >= Interfaces.Unsigned_64 (Max_Name_Bytes)

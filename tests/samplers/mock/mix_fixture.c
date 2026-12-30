@@ -166,6 +166,10 @@ cl_context CL_API_CALL __wrap_clCreateContext(const cl_context_properties *p, cl
 }
 cl_int CL_API_CALL __wrap_clReleaseContext(cl_context c)
 { check(c && c->refs, "release context"); --c->refs; return CL_SUCCESS; }
+void __wrap_clCompileProgram(void);
+void __wrap_clCompileProgram(void) { check(0, "unexpected clCompileProgram"); }
+void __wrap_clLinkProgram(void);
+void __wrap_clLinkProgram(void) { check(0, "unexpected clLinkProgram"); }
 cl_int CL_API_CALL __wrap_clGetKernelArgInfo(cl_kernel k, cl_uint i, cl_kernel_arg_info key,
                                            size_t n, void *v, size_t *written)
 {
