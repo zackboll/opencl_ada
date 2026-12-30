@@ -30,7 +30,7 @@ regression test for later generated declarations.
 | OPENCL-020 | Managed user events and explicit dependency signaling | [Qualification](qualification/opencl-020.md) of two user event commands, one-time signaling and gated-release restrictions; 66/89 cumulative OpenCL 1.2 commands |
 | OPENCL-022 | Managed program binaries | [Qualification](qualification/opencl-022.md) of bounded binary export and single-device import; merged before OPENCL-021, 67/89 cumulative OpenCL 1.2 commands |
 | OPENCL-025 | Blocking managed 2D image mapping | [Qualification](qualification/opencl-025.md) of pitched host access, retained owners, unmap completion and inaccessible maps |
-| OPENCL-021 | Device partitioning and managed sub-device ownership | [Qualification](qualification/opencl-021.md) of three partitioning commands, typed capability queries, a limited sub-device owner and live sub-device computation; 72/89 cumulative OpenCL 1.2 commands |
+| OPENCL-021 | Device partitioning and managed sub-device ownership | [Qualification](qualification/opencl-021.md) of three partitioning commands, typed capability queries, a limited sub-device owner and live sub-device computation; 74/89 cumulative OpenCL 1.2 commands |
 | Later | Initial release qualification and Alire crate preparation | Audit the complete managed workflow, public API, supported platforms and packaged examples |
 | Later | Extended programs and arguments, further image operations, samplers | Qualify each feature separately |
 | Later | High-level asynchronous callbacks, optional features and portability | Qualify callback state and actual context destruction independently; resolve optional calls only where supported |

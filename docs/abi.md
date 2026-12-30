@@ -460,3 +460,23 @@ in `tests/kernel_argument_info/abi` checks the pinned prototype including
 `CL_API_CALL`, layouts, all selected constants, full-width argument passing
 and signed status return against the generated Ada import. Availability of
 this loader symbol says nothing about a particular program's metadata.
+
+### Separate compilation (OPENCL-024)
+
+The [C oracle](../tests/compilation/abi/compilation_oracle.c) checks both
+`CL_API_CALL` prototypes against pinned headers at `CL_TARGET_OPENCL_VERSION=120`.
+`const cl_program *` and `const cl_device_id *` address arrays of handles,
+not arrays of pointers to handle slots. `const char **` addresses writable
+pointer slots to immutable bytes. Device and input counts are `cl_uint`;
+status is signed `cl_int`, returned directly for compilation and through a
+writable pointer for linking. `clLinkProgram` returns a `cl_program` by value.
+Both take the same nullable `CL_CALLBACK` program notification and `void *`
+as `clBuildProgram`. Wrapped forwarding tests and real loader export checks
+are separate; the complete legacy loader includes both commands.
+
+A `cl_uint` count declared too wide or signed can still arrive intact in a
+register, so forwarding tests alone do not qualify the declaration.
+[Compilation_Declarations](../tests/compilation/abi/compilation_declarations.ads)
+restates both Ada profiles as renamings, which are illegal unless every parameter
+type matches, and the oracle compares the size, alignment and range of `UInt`
+with the pinned `cl_uint`.

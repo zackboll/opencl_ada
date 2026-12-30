@@ -413,3 +413,36 @@ diagnostics that were matched as prefixes are now written out in full.
 
 Earlier runs do not qualify the integrated candidate. Its identities, local
 results and hosted evidence are in [PR #29](https://github.com/zackboll/opencl_ada/pull/29).
+
+## R1: integration with OPENCL-024
+
+PR #31 merged while the candidate above was being qualified. This integration
+merges main `4cc70e61a9d2a87d779ec67ea4b1a97cf4d028dc` into
+`e58eb1d10974fe0e54dca7c17abbf6bd1ed4eae5`. Changes relative to that main:
+
+| Inventory | Main | Integrated |
+| --- | ---: | ---: |
+| Cumulative OpenCL 1.0–1.2 commands | 71/89 | 74/89 |
+| Cumulative OpenCL 1.0–1.2 types | 57/65 | 59/65 |
+| Cumulative OpenCL 1.0–1.2 constants | 262/422 | 280/422 |
+| All generated commands | 72/252 | 75/252 |
+| All generated types | 64/249 | 66/249 |
+| All generated constants | 282/1334 | 300/1334 |
+| Managed operations and paths | 250 | 267 |
+| Direct managed loader imports | 61 | 64 |
+| Independent consumers | 23 | 24 |
+| Mutation suites | 22 | 23 |
+
+Both features' entries are kept in every shared inventory, and the Raw
+specification and coverage reports were regenerated from the pinned inputs. The
+partitioning fixture additionally forbids `clCompileProgram` and `clLinkProgram`.
+
+The Raw baseline check now also protects the merged OPENCL-024 declarations. It
+previously rewrote the two use-site lists that OPENCL-024 extended back to their
+older form, which would reject OPENCL-024 itself as a baseline. It now accepts
+each older row either unchanged or with exactly that extension.
+
+The campaign on `e58eb1d` completed with every gate passing. It qualifies that
+candidate only: every suite compiles the Raw specification, which this
+integration changes. The integrated candidate's identity, local results and
+hosted evidence are in [PR #29](https://github.com/zackboll/opencl_ada/pull/29).

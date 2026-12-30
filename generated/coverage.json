@@ -46,14 +46,14 @@
     },
     {
       "commands": {
-        "deferred": 4,
-        "generated": 9,
+        "deferred": 3,
+        "generated": 11,
         "registered": 15,
-        "unsupported": 2
+        "unsupported": 1
       },
       "constants": {
-        "deferred": 27,
-        "generated": 59,
+        "deferred": 21,
+        "generated": 65,
         "registered": 91,
         "unsupported": 5
       },
@@ -1351,7 +1351,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_2"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Compile_Program",
         "alias_of": null,
         "callback_type_dependencies": [
           "cl_program",
@@ -1373,8 +1373,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "pointer-to-pointer declarator",
-        "status": "unsupported"
+        "reason": null,
+        "status": "generated"
       },
       "clCreateAcceleratorINTEL": {
         "abi_annotations": {
@@ -5663,7 +5663,7 @@
         "abi_annotations": {
           "suffix": "CL_API_SUFFIX__VERSION_1_2"
         },
-        "ada": null,
+        "ada": "OpenCL.Raw.Link_Program",
         "alias_of": null,
         "callback_type_dependencies": [
           "cl_program",
@@ -5686,8 +5686,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "outside the declaration selection",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "clLogMessagesToStderrAPPLE": {
         "abi_annotations": {
@@ -10900,7 +10900,7 @@
         "status": "generated"
       },
       "CL_COMPILE_PROGRAM_FAILURE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Compile_Program_Failure",
         "expression": "-15",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -10912,8 +10912,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_COMPLETE": {
         "ada": "OpenCL.Raw.Complete",
@@ -13702,7 +13702,7 @@
         "status": "deferred"
       },
       "CL_DEVICE_LINKER_AVAILABLE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Device_Linker_Available",
         "expression": "0x103E",
         "form": "value",
         "group": "cl_device_info",
@@ -13714,8 +13714,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_DEVICE_LOCAL_FP_ATOMIC_ADD_EXT": {
         "ada": null,
@@ -18965,7 +18965,7 @@
         "status": "generated"
       },
       "CL_INVALID_COMPILER_OPTIONS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Compiler_Options",
         "expression": "-66",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -18977,8 +18977,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_CONTEXT": {
         "ada": "OpenCL.Raw.Invalid_Context",
@@ -19445,7 +19445,7 @@
         "status": "generated"
       },
       "CL_INVALID_LINKER_OPTIONS": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Invalid_Linker_Options",
         "expression": "-67",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -19457,8 +19457,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_INVALID_MEM_OBJECT": {
         "ada": "OpenCL.Raw.Invalid_Mem_Object",
@@ -20814,7 +20814,7 @@
         "status": "unsupported"
       },
       "CL_LINKER_NOT_AVAILABLE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Linker_Not_Available",
         "expression": "-16",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -20826,11 +20826,11 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_LINK_PROGRAM_FAILURE": {
-        "ada": null,
+        "ada": "OpenCL.Raw.Link_Program_Failure",
         "expression": "-17",
         "form": "value",
         "group": "ErrorCodes.0",
@@ -20842,8 +20842,8 @@
             "owner": "CL_VERSION_1_2"
           }
         ],
-        "reason": "integer expression recognized; Ada constant type not selected",
-        "status": "deferred"
+        "reason": null,
+        "status": "generated"
       },
       "CL_LOCAL": {
         "ada": null,
@@ -32937,7 +32937,9 @@
     {
       "ada": "OpenCL.Raw.Program_Notify",
       "for": [
-        "clBuildProgram.pfn_notify"
+        "clBuildProgram.pfn_notify",
+        "clCompileProgram.pfn_notify",
+        "clLinkProgram.pfn_notify"
       ],
       "kind": "callback type"
     },
@@ -32948,7 +32950,10 @@
     },
     {
       "ada": "OpenCL.Raw.Source_Char_Pointer",
-      "for": "clCreateProgramWithSource.strings",
+      "for": [
+        "clCreateProgramWithSource.strings",
+        "clCompileProgram.header_include_names"
+      ],
       "kind": "source pointer element"
     },
     {
@@ -32960,14 +32965,14 @@
   "target": "GNAT/Linux C ABI with OpenCL ICD; qualification recorded separately",
   "totals": {
     "commands": {
-      "deferred": 135,
-      "generated": 73,
+      "deferred": 134,
+      "generated": 75,
       "registered": 252,
-      "unsupported": 44
+      "unsupported": 43
     },
     "constants": {
-      "deferred": 971,
-      "generated": 294,
+      "deferred": 965,
+      "generated": 300,
       "registered": 1334,
       "unsupported": 69
     },

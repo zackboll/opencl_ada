@@ -26,6 +26,7 @@ project Partitioning_Tests is
             for Default_Switches ("Ada") use
               ("-pthread", "-Wl,--wrap=__gnat_malloc",
                "-Wl,--wrap=clBuildProgram",
+               "-Wl,--wrap=clCompileProgram",
                "-Wl,--wrap=clCreateBuffer",
                "-Wl,--wrap=clCreateCommandQueue",
                "-Wl,--wrap=clCreateContext",
@@ -74,6 +75,7 @@ project Partitioning_Tests is
                "-Wl,--wrap=clGetProgramInfo",
                "-Wl,--wrap=clGetSamplerInfo",
                "-Wl,--wrap=clGetSupportedImageFormats",
+               "-Wl,--wrap=clLinkProgram",
                "-Wl,--wrap=clReleaseCommandQueue",
                "-Wl,--wrap=clReleaseContext",
                "-Wl,--wrap=clReleaseDevice",

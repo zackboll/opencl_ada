@@ -1,0 +1,11 @@
+name = "opencl_separate_compilation"
+description = "Standalone OpenCL separate compilation, linking and execution example"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+executables = ["opencl_separate_compilation"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

@@ -55,8 +55,8 @@ def reports(registry, pins, emitted, dependencies):
                        [{"ada": f"OpenCL.Raw.{ada}", "kind": "property key", "for": name}
                         for name, (ada, _) in sorted(policy.PROPERTY_KEYS.items())] +
                        ([{"ada": f"OpenCL.Raw.{policy.SOURCE_POINTER}", "kind": "source pointer element",
-                          "for": ".".join(policy.SOURCE_PARAMETER)}]
-                        if policy.SOURCE_PARAMETER[0] in emitted["command"] else []) +
+                          "for": [".".join(pair) for pair in policy.SOURCE_PARAMETERS]}]
+                        if any(cmd in emitted["command"] for cmd, _ in policy.SOURCE_PARAMETERS) else []) +
                        ([{"ada": f"OpenCL.Raw.{policy.BINARY_POINTER}", "kind": "binary pointer element",
                           "for": ".".join(policy.BINARY_PARAMETER)}]
                         if policy.BINARY_PARAMETER[0] in emitted["command"] else []),

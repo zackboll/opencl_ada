@@ -303,6 +303,16 @@ This brings the inventory to 68 commands, 60 registry types, 257 registry
 constants and 14 synthesized declarations. `unsigned char` moves from
 unsupported to deferred: it is a dependency of an emitted mapping.
 
+### OPENCL-024: separate compilation
+
+The second authorized `const char **` site is exactly
+`clCompileProgram.header_include_names`. It shares `Source_Char_Pointer`
+with `clCreateProgramWithSource.strings`. Both new 1.2 commands use
+`Program_Notify`; callback signature conflicts still fail generation.
+The two new imports are both mandatory core 1.2 symbols. With OPENCL-025
+below, the inventory is 71 commands (70 through 1.2), 60 types, 264 constants
+and 14 helpers.
+
 ### OPENCL-025: image mapping
 
 `policy.POINTER_RESULTS` admits exactly `clEnqueueMapBuffer` and
@@ -326,5 +336,5 @@ select the later `CL_KERNEL_ARG_TYPE_PIPE`. With OPENCL-025, totals are
 Select `clCreateSubDevices`, `clRetainDevice` and `clReleaseDevice`, six device
 selectors, four partition properties, six affinity bits and two errors. The
 partition property word is signed and pointer-sized; the affinity bitfield is
-unsigned and 64 bits. With OPENCL-025 and OPENCL-023, totals are 73 commands,
-66 registry types, 294 constants and 14 synthesized declarations.
+unsigned and 64 bits. With OPENCL-023, OPENCL-024 and OPENCL-025, totals are
+75 commands, 66 registry types, 300 constants and 14 synthesized declarations.

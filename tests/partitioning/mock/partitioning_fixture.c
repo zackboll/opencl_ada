@@ -486,7 +486,8 @@ cl_int CL_API_CALL __wrap_clGetCommandQueueInfo(cl_command_queue q, cl_command_q
 /* --- Forbidden imports ------------------------------------------------------ */
 #define FORBID(n) long __wrap_##n(void); \
     long __wrap_##n(void) { check(0, "unexpected native call: " #n); return 0; }
-FORBID(clBuildProgram) FORBID(clCreateBuffer) FORBID(clCreateContextFromType)
+FORBID(clBuildProgram) FORBID(clCompileProgram) FORBID(clLinkProgram)
+FORBID(clCreateBuffer) FORBID(clCreateContextFromType)
 FORBID(clCreateImage) FORBID(clCreateImage2D) FORBID(clCreateImage3D)
 FORBID(clCreateKernel) FORBID(clCreateProgramWithBinary) FORBID(clCreateProgramWithSource) FORBID(clCreateSampler)
 FORBID(clCreateUserEvent) FORBID(clEnqueueBarrierWithWaitList) FORBID(clEnqueueCopyBuffer)

@@ -159,6 +159,25 @@ cl_program CL_API_CALL clCreateProgramWithSource(cl_context c, cl_uint n, const 
     return &program;
 }
 
+cl_int CL_API_CALL clCompileProgram(cl_program p, cl_uint n, const cl_device_id *d, const char *options,
+                                   cl_uint count, const cl_program *headers, const char **names,
+                                   void (CL_CALLBACK *cb)(cl_program, void *), void *user)
+{
+    (void)p; (void)n; (void)d; (void)options; (void)count; (void)headers; (void)names; (void)cb; (void)user;
+    check(0, "unexpected separate compilation");
+    return CL_INVALID_OPERATION;
+}
+
+cl_program CL_API_CALL clLinkProgram(cl_context c, cl_uint n, const cl_device_id *d, const char *options,
+                                    cl_uint count, const cl_program *inputs,
+                                    void (CL_CALLBACK *cb)(cl_program, void *), void *user, cl_int *status)
+{
+    (void)c; (void)n; (void)d; (void)options; (void)count; (void)inputs; (void)cb; (void)user;
+    check(0, "unexpected separate link");
+    if (status) *status = CL_INVALID_OPERATION;
+    return NULL;
+}
+
 cl_int CL_API_CALL clBuildProgram(cl_program p, cl_uint n, const cl_device_id *d, const char *options,
                                  void (CL_CALLBACK *cb)(cl_program, void *), void *user)
 {

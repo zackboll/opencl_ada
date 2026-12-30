@@ -37,7 +37,7 @@ package OpenCL.Kernels is
    --  is invalid. The runtime validates the name and executable. No implicit
    --  build or Ada retain of the program or context occurs.
    --  @param Owner An empty kernel owner; unchanged on failure.
-   --  @param On_Program An open managed program.
+   --  @param On_Program An open managed program, not a failed link.
    --  @param Name The exact function name bytes, with any valid lower bound.
    --  @param Result The creation outcome and native status when available.
    --  @param Max_Name_Bytes The native storage budget, including the NUL.

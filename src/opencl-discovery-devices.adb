@@ -221,6 +221,9 @@ package body OpenCL.Discovery.Devices is
    function Available (Item : Device; Budget : Limits := Default_Limits)
                         return Availability.Result is (Boolean_Info (Item, CL.Device_Available, Budget));
 
+   function Linker_Available (Item : Device; Budget : Limits := Default_Limits)
+                               return Availability.Result is (Boolean_Info (Item, CL.Device_Linker_Available, Budget));
+
    function Compiler_Available (Item : Device; Budget : Limits := Default_Limits)
                                  return Availability.Result is (Boolean_Info (Item, CL.Device_Compiler_Available, Budget));
 
