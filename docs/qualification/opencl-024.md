@@ -351,7 +351,11 @@ fixture acquires a real program for the failed link and refuses to build it.
 | Corrected | pass |
 
 The second row shows that the new fixture and the ordinary builds below agree
-with the reviewed behavior, so only the failed-link build differs.
+with the reviewed behavior, so only the failed-link build differs. That row is
+a focused development control, not a campaign step. The campaign repeated the
+first row with the committed fixture and unchanged reviewed production sources
+(`reproduction.log`) and the last row with the corrected production sources
+(`native-compilation.log`).
 
 **Evidence.** The fixture now counts every metadata query, release attempt and
 build as well as compiles and links. A rejected build must leave all of these
@@ -405,3 +409,78 @@ Totals are computed from each tree:
 
 Every increase over the reviewed commit comes from main, except the second name
 for the OPENCL-022-R1 baseline. The correction itself adds only the mutation.
+
+### Local qualification results
+
+The corrected, integrated candidate was
+`675711294164bc1dc306ef4e81e543143b610ef2`, tree
+`b18811d9ff26f536b5caa8e61de8bad3219fb4e9`. The campaign verified both clean
+qualification copies against those identities. A trial merge into the
+incorporated main produced the same tree. A fetch after the campaign confirmed
+that main was still `7893fdb9`; #28 and #29 were still open and #30 was fully
+incorporated. No additional merge or native rerun was needed.
+
+**All 35 campaign steps passed** on Linux x86-64, 2026-12-29 21:45:46 to
+22:38:11 EST, with GNAT 16.1.0, GPRbuild 26.0.1 and Alire 2.1.1. The service
+`opencl-024-r2-qualification.service` was limited to four CPUs and 6 GiB;
+the Ubuntu 24.04 container was limited to four CPUs and 10 GiB. The local
+evidence directory is `~/opencl-024-r2-evidence/campaign/`. `COMPLETE` records
+exit 0; every entry in `results` agrees with its own zero `.status` and has a
+matching `.log`. No required step was missing or incomplete. `service.log`
+records the campaign sequence.
+
+| Gate | Recorded passing steps | Result |
+| --- | --- | --- |
+| Identity and integrity | `identity`, `pins`, `shallow-baselines`, `python`, `inventories`, `workflows`, `python310` | Pinned inputs and regeneration were clean. All 20 exact Raw baselines passed, including a depth-1 workflow run. The 132 generator/workflow tests and 15 compatibility qualification tests passed locally and on Python 3.10. The 244-operation inventory, loader exports and `actionlint` passed. All 21 sharded suites are assigned once per architecture. |
+| Native focused checks | `native-build`, `reproduction`, `native-compilation`, `native-image-mapping`, `deterministic`, `native-consumer` | Reviewed failure reproduced; corrected ABI, forwarding, ownership, guard and live checks passed. Compilation mock and image mapping mock and guard each passed 20 consecutive runs. Both feature consumers passed on PoCL 6.0. |
+| Ubuntu and native full checks | `ubuntu-build`, `ubuntu-tests`, `repeats`, `ubuntu-consumers`, `ubuntu-no-platform`, `native-tests`, `native-consumers` | Full test action on PoCL 5.0-2.1build3 and PoCL 6.0, with 60 direct imports each, all core 1.2 or earlier. The nine Ubuntu deterministic programs each passed 20 runs. The empty-ICD path passed. Each runtime passed all 22 consumers from both checkout and Ada-only staging. |
+| Simulator | `simulator` | Oclgrind 21.10 gate and both sets of 22 consumers passed under the simulator-specific assertions below. |
+| Documentation | `gnatdoc`, `site`, `repeat-site`, `reproducible`, `site-controls`, `site-browser` | GNATdoc completed with 487 warnings. Both builds produced the same 36 files: 32 HTML pages (28 public API pages), assets and metadata. All 22 examples, 14 negative controls and desktop/mobile Chromium checks passed. |
+| Mutations and controls | `mutations-1`, `mutations-2`, `mutations-3`, `mutations-4`, `sampler-controls`, `mutation-totals` | All 21 sharded suites and the separate sampler runner passed. The queue gate completed in shard 2 (20 cases, 60.9 s); the earlier interrupted focused invocation is not used as evidence. |
+| Final campaign checks | `whitespace`, `clean-ubuntu` | Committed ranges were clean, the trial merge tree matched the candidate, and both qualification copies were clean. |
+
+The compilation runner passed **72 cases**: 66 production mutations, 3 fixture
+controls and 3 unmodified controls. The new production mutant removes the
+failed-link guard and was rejected at the forbidden `clBuildProgram` call with
+`failed link built`. The other suites contribute 691 cases under the R1
+counting convention (including 50 sampler cases and 9 resolver mutations),
+plus 29 OPENCL-025 production mutations, for **792**. The image mapping runner
+also requires three unmodified passes (ABI, mock and guard) and a foreign-fault
+rejection control: **796** including those four checks. Counts are per distinct
+case, not multiplied by repeated runs or runtime profiles.
+
+OPENCL-025's high-bit ABI probe, odd-pitch mock, both guard placements and their
+negative controls passed. The five read mutants accepted by the sentinel mock
+were rejected by the guard profile; an unrelated `SIGSEGV` was not counted as
+a detection. The independent image mapping consumer passed for all four
+formats on both PoCL versions and Oclgrind: logical row bytes 6, 24, 24 and 96
+with native strides 11, 44, 44 and 176. Those are tightly packed 11-pixel image
+rows, not evidence of native padding.
+
+### Expected deviations and remaining limitations
+
+- Both PoCL versions verified direct and library links (256 bytes each after
+  closing inputs). Invalid source returned -15 with logs of 396 bytes (PoCL
+  6.0) and 330 bytes (PoCL 5.0); unresolved externals returned -17 with no
+  program. The failed-link owner path and the prohibition on building it are
+  therefore qualified by the deterministic fixture, not by a live failed-link
+  handle.
+- Oclgrind 21.10 passed the positive links but returned -11 for invalid source
+  (286-byte log), accepted the unresolved external and does not qualify
+  angle-bracket embedded includes. Its five other expected `FAIL:` observations
+  were the attributed kernel string, accepted overlapping aliased sub-buffer
+  copy, accepted misaligned sub-buffer, unbuilt-program status -46 instead of
+  -45, and successful profiling on a non-profiling queue. These are simulator
+  deviations, not passing conformance checks or failed campaign steps.
+- Live compilation uses one device. No OpenCL 1.2 hardware or GPU was tested;
+  local runs are x86-64 only. Both hosted native architectures and their
+  mutation shards remain mandatory. The other scope limits above still apply.
+
+### Newly executed and retained evidence
+
+All 35 steps were newly executed on the R2 candidate; no earlier campaign
+results were credited. The earlier records and the interrupted queue log are
+not substituted for current evidence. The final record commit changes only
+this file: the native, simulator, consumer and mutation results are retained
+from the candidate above. Final-head documentation, browser, integrity and
+merge-tree checks are reported on PR #31.
