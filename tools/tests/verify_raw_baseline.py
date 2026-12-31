@@ -29,7 +29,8 @@ BASELINES = {"OPENCL-004": "35f4535ccaca9357a2f4dc6c1a4258c3443661d3",
              "OPENCL-022-R1 merge": "b315db9dea9e9ffbb6bee89af503f8dcf3c974a4",
              "OPENCL-025-R1 merge": "7893fdb9b5b8a670fb9b6f06236586e8a709839a",
              "OPENCL-025-R1": "c91a226c477e251764fc5c3db6ad4082d36e4439",
-             "OPENCL-023 merge": "973008863fb4383e339a84f8127ff6f978142026"}
+             "OPENCL-023 merge": "973008863fb4383e339a84f8127ff6f978142026",
+             "OPENCL-024 merge": "4cc70e61a9d2a87d779ec67ea4b1a97cf4d028dc"}
 
 
 def git(*args):
@@ -81,17 +82,19 @@ def verify(label, base):
                 actual = new["symbols"][kind][name]
                 if actual != row:
                     raise ValueError(f"changed {label} selected {kind}: {name}")
-    # OPENCL-024 reuses two existing declarations. Normalize only these
-    # exact additive use-site lists; do not relax declaration equality.
+    # OPENCL-024 reuses two existing declarations. Accept only these exact
+    # additive use-site lists; do not relax declaration equality. A baseline
+    # that already has the longer list must match it unchanged.
+    def extended(row):
+        if row["ada"] == "OpenCL.Raw.Program_Notify" and row["for"] == ["clBuildProgram.pfn_notify"]:
+            return {**row, "for": ["clBuildProgram.pfn_notify", "clCompileProgram.pfn_notify",
+                                   "clLinkProgram.pfn_notify"]}
+        if row["ada"] == "OpenCL.Raw.Source_Char_Pointer" and row["for"] == "clCreateProgramWithSource.strings":
+            return {**row, "for": ["clCreateProgramWithSource.strings", "clCompileProgram.header_include_names"]}
+        return row
+
     helpers = new["synthesized"]
-    for row in helpers:
-        if row["ada"] == "OpenCL.Raw.Program_Notify" and row["for"] == [
-                "clBuildProgram.pfn_notify", "clCompileProgram.pfn_notify", "clLinkProgram.pfn_notify"]:
-            row["for"] = ["clBuildProgram.pfn_notify"]
-        if row["ada"] == "OpenCL.Raw.Source_Char_Pointer" and row["for"] == [
-                "clCreateProgramWithSource.strings", "clCompileProgram.header_include_names"]:
-            row["for"] = "clCreateProgramWithSource.strings"
-    if any(row not in helpers for row in old["synthesized"]):
+    if any(row not in helpers and extended(row) not in helpers for row in old["synthesized"]):
         raise ValueError(f"changed {label} synthesized declarations")
     git("diff", "--exit-code", base, "--", "upstream/khronos", "LICENSE")
     print(f"PASS: exact {label} declarations, coverage identities, pins and license preserved")

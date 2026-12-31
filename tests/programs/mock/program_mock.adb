@@ -372,6 +372,61 @@ procedure Program_Mock is
       Close (Owner);
    end Builds_And_Diagnostics;
 
+   --  Build admits exactly the identities the program reports. The fixture
+   --  stands for a root (0), two of its sub-devices (1, 2) and a sub-device
+   --  of the first (3); any device query made to relate them aborts.
+   procedure Sub_Device_Admission is
+      Root : constant D.Device := A;
+      First : constant D.Device := Z;
+      Sibling : constant D.Device := Other;
+      Nested : constant D.Device := V.View (Dev (3));
+
+      --  The close-on-failure mutant requires a variable actual for Build.
+      procedure Rejected (Owner : in out P.Program; Devices : DD.Device_List; Label : String) is
+         Before : constant T.unsigned := Calls (Build);
+      begin
+         Outcome (P.Build (Owner, Devices), R.Invalid_Argument);
+         Check (Calls (Build) = Before, Label & " reached the compiler"); Pass;
+      end Rejected;
+   begin
+      declare
+         Parent : C.Context;
+         Owner : P.Program;
+      begin
+         New_Context (Parent, [First]);
+         New_Program (Owner, Parent);
+         Check (P.Associated_Devices (Owner).Value = [First], "associated sub-device");
+         Rejected (Owner, [Sibling], "unlisted sibling");
+         Rejected (Owner, [Root], "unlisted root");
+         Rejected (Owner, [Nested], "unlisted nested sub-device");
+         Rejected (Owner, [First, Sibling], "listed device with unlisted sibling");
+         Expect_Build (P.Borrow (Owner), 1, Dev (1), CL.Null_Device, System.Null_Address, CL.Success);
+         Outcome (P.Build (Owner, [First]), Native => (True, CL.Success)); Pass;
+      end;
+      declare
+         Parent : C.Context;
+         Owner : P.Program;
+      begin
+         New_Context (Parent, [First, Sibling]);
+         New_Program (Owner, Parent);
+         Expect_Build (P.Borrow (Owner), 2, Dev (2), Dev (1), System.Null_Address, CL.Success);
+         Outcome (P.Build (Owner, [Sibling, First]), Native => (True, CL.Success)); Pass;
+      end;
+      --  A runtime reporting the root for a sub-device context (seen on PoCL).
+      declare
+         Parent : C.Context;
+         Owner : P.Program;
+      begin
+         New_Context (Parent, [First]);
+         New_Program (Owner, Parent);
+         Meta (P.Borrow (Owner), 8);
+         Check (P.Associated_Devices (Owner).Value = [Root], "reported root");
+         Rejected (Owner, [First], "sub-device missing from the reported list");
+         Expect_Build (P.Borrow (Owner), 1, Dev (0), CL.Null_Device, System.Null_Address, CL.Success);
+         Outcome (P.Build (Owner, P.Associated_Devices (Owner).Value), Native => (True, CL.Success)); Pass;
+      end;
+   end Sub_Device_Admission;
+
    procedure Concurrent is
       Parent_A, Parent_Z : C.Context;
       X, Y : P.Program;
@@ -408,6 +463,7 @@ begin
    Creation;
    Attachments_And_References;
    Builds_And_Diagnostics;
+   Sub_Device_Admission;
    Concurrent;
    Done;
    Ada.Text_IO.Put_Line ("PASS:" & Scenarios'Image & " deterministic program scenarios");

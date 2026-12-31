@@ -9,6 +9,7 @@ clCreateKernel
 clCreateProgramWithBinary
 clCreateProgramWithSource
 clCreateSampler
+clCreateSubDevices
 clCreateUserEvent
 clEnqueueBarrierWithWaitList
 clEnqueueCopyBuffer
@@ -48,12 +49,14 @@ clGetSupportedImageFormats
 clLinkProgram
 clReleaseCommandQueue
 clReleaseContext
+clReleaseDevice
 clReleaseEvent
 clReleaseKernel
 clReleaseMemObject
 clReleaseProgram
 clReleaseSampler
 clRetainCommandQueue
+clRetainDevice
 clRetainMemObject
 clRetainSampler
 clSetKernelArg

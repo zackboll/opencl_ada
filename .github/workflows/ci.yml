@@ -211,6 +211,17 @@ jobs:
       - name: Repeat deterministic user event scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/user_events/bin/user_event_mock || exit; done
+      - name: Repeat deterministic device partitioning scenarios 20 times
+        run: |
+          for i in $(seq 20); do timeout -k 5 30 ./tests/partitioning/bin/partitioning_mock || exit; done
+      - name: Require equal and by-counts partitioning on the native runtime
+        env:
+          OCL_ICD_VENDORS: /etc/OpenCL/vendors/pocl.icd
+        run: |
+          timeout -k 5 90 ./tests/partitioning/bin/partitioning_live --require-equally-and-counts
+          cc -std=c11 -Wall -Wextra -Werror -I upstream/khronos/headers \
+              tests/qualification/opencl12_partitioning.c -lOpenCL -o "$RUNNER_TEMP/opencl12_partitioning"
+          timeout -k 5 45 "$RUNNER_TEMP/opencl12_partitioning"
       - name: Repeat deterministic asynchronous execution scenarios 20 times
         run: |
           for i in $(seq 20); do timeout -k 5 30 ./tests/execution/bin/execution_mock --async || exit; done
@@ -260,7 +271,8 @@ jobs:
             b315db9dea9e9ffbb6bee89af503f8dcf3c974a4 \
             7893fdb9b5b8a670fb9b6f06236586e8a709839a \
             c91a226c477e251764fc5c3db6ad4082d36e4439 \
-            973008863fb4383e339a84f8127ff6f978142026
+            973008863fb4383e339a84f8127ff6f978142026 \
+            4cc70e61a9d2a87d779ec67ea4b1a97cf4d028dc
           python3 tools/tests/verify_raw_baseline.py
       - name: Check integrated patch whitespace
         env:

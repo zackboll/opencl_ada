@@ -1,0 +1,14 @@
+--  SPDX-License-Identifier: Apache-2.0
+with "opencl_ada";
+
+project OpenCL_Device_Partitioning is
+   for Languages use ("Ada");
+   for Source_Dirs use ("src");
+   for Object_Dir use "obj";
+   for Exec_Dir use "bin";
+   for Main use ("opencl_device_partitioning.adb");
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa");
+   end Compiler;
+end OpenCL_Device_Partitioning;

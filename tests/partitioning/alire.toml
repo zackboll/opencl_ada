@@ -1,0 +1,11 @@
+name = "opencl_partitioning_tests"
+description = "Device partitioning ABI, ownership and sub-device computation"
+version = "0.1.0-dev"
+licenses = "Apache-2.0"
+project-files = ["partitioning_tests.gpr"]
+
+[[depends-on]]
+opencl_ada = "*"
+
+[[pins]]
+opencl_ada = { path = "../.." }

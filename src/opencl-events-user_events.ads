@@ -11,7 +11,7 @@ package OpenCL.Events.User_Events is
    --  PENDING USER EVENTS RESTRICT RELEASE. While commands wait on an
    --  unsignaled user event, OpenCL leaves the behavior of releasing any
    --  non-event object undefined: queues, buffers, images, samplers, kernels,
-   --  programs and contexts. That includes Close, scope exit, rollback after a
+   --  programs, contexts and sub-devices. That includes Close, scope exit, rollback after a
    --  rejected enqueue and argument replacement. Signal first. This package
    --  cannot detect or enforce that rule for other owners.
    --

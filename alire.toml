@@ -103,3 +103,8 @@ command = ["sh", "run.sh"]
 type = "test"
 directory = "tests/image_mapping"
 command = ["sh", "run.sh"]
+
+[[actions]]
+type = "test"
+directory = "tests/partitioning"
+command = ["sh", "run.sh"]

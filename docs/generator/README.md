@@ -330,3 +330,11 @@ The selectors that would collide with a qualifier type use an `_Info` suffix.
 Existing scalar, bitfield, pointer and signed status lowering suffices. Do not
 select the later `CL_KERNEL_ARG_TYPE_PIPE`. With OPENCL-025, totals are
 70 commands, 64 registry types, 276 constants and 14 synthesized declarations.
+
+### OPENCL-021: device partitioning
+
+Select `clCreateSubDevices`, `clRetainDevice` and `clReleaseDevice`, six device
+selectors, four partition properties, six affinity bits and two errors. The
+partition property word is signed and pointer-sized; the affinity bitfield is
+unsigned and 64 bits. With OPENCL-023, OPENCL-024 and OPENCL-025, totals are
+75 commands, 66 registry types, 300 constants and 14 synthesized declarations.
